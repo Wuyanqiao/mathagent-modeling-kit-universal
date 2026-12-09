@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>集成学习：Bagging / Boosting / Stacking（黑白打印）</title>
+<!-- 模板画廊 26·集成学习：Bagging / Boosting / Stacking（ensemble-learning）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 46px 14px 46px 14px 46px 16px 46px 14px 46px 14px 46px 16px 46px 14px 46px 14px 46px 8px;grid-template-rows:8px minmax(20px,auto) 10px minmax(43px,auto) 20px minmax(30px,auto) 14px minmax(30px,auto) 20px minmax(42px,auto) 14px minmax(42px,auto) 12px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.cyl{position:relative;border-radius:50% / 5px;padding-top:15px;padding-bottom:10px}
+.n.cyl::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:10px;box-sizing:border-box;border:1px solid;border-color:inherit;border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:ensemble-learning/print" data-mh-template="ensemble-learning">
+<div class="g">
+<div class="rule rv" data-id="sep1" style="grid-area:2/7/13/8"></div>
+<div class="rule rv" data-id="sep2" style="grid-area:2/13/13/14"></div>
+<div class="n cyl ac" data-id="da" data-mh-node="true" data-mh-col="c1-5" data-mh-row="r3-3" style="grid-area:4/2/5/7">训练集 𝐷</div>
+<div class="n ac" data-id="la1" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/2/9/3">树 1</div>
+<div class="n ac" data-id="la2" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/4/9/5">树 2</div>
+<div class="n ac" data-id="la3" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/6/9/7">树 3</div>
+<div class="n ac" data-id="ca" data-mh-node="true" data-mh-col="c1-5" data-mh-row="r9-9" style="grid-area:10/2/11/7">多数投票<span class="s">回归时取平均</span></div>
+<div class="n out ac" data-id="oa" data-mh-node="true" data-mh-col="c1-5" data-mh-row="r11-11" style="grid-area:12/2/13/7">最终预测<span class="s">主要压低方差</span></div>
+<div class="n cyl ac" data-id="db" data-mh-node="true" data-mh-col="c7-11" data-mh-row="r3-3" style="grid-area:4/8/5/13">训练集 𝐷</div>
+<div class="n ac" data-id="lb1" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/8/9/9">树 1</div>
+<div class="n ac" data-id="lb2" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/10/9/11">树 2</div>
+<div class="n ac" data-id="lb3" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/12/9/13">树 3</div>
+<div class="n ac" data-id="cbb" data-mh-node="true" data-mh-col="c7-11" data-mh-row="r9-9" style="grid-area:10/8/11/13">加权求和<span class="s">权重看各轮的准确率</span></div>
+<div class="n out ac" data-id="ob" data-mh-node="true" data-mh-col="c7-11" data-mh-row="r11-11" style="grid-area:12/8/13/13">最终预测<span class="s">主要压低偏差</span></div>
+<div class="n cyl ac" data-id="dc" data-mh-node="true" data-mh-col="c13-17" data-mh-row="r3-3" style="grid-area:4/14/5/19">训练集 𝐷</div>
+<div class="n ac" data-id="kc" data-mh-node="true" data-mh-col="c13-17" style="grid-area:6/14/7/19">5 折交叉验证</div>
+<div class="n ac" data-id="lc1" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/14/9/15">树</div>
+<div class="n ac" data-id="lc2" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/16/9/17">SVM</div>
+<div class="n ac" data-id="lc3" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/18/9/19">KNN</div>
+<div class="n key ac" data-id="cc" data-mh-node="true" data-mh-focus="true" data-mh-col="c13-17" data-mh-row="r9-9" style="grid-area:10/14/11/19">元学习器<span class="s">逻辑回归，输入 3 列预测</span></div>
+<div class="n out ac" data-id="oc" data-mh-node="true" data-mh-col="c13-17" data-mh-row="r11-11" style="grid-area:12/14/13/19">最终预测<span class="s">取各模型所长</span></div>
+<div class="mini msq" data-id="sa1" style="grid-area:6/2/7/3;justify-self:center;align-self:center;width:28px;height:28px;grid-template-columns:repeat(3,8px);grid-auto-rows:8px;gap:2px"><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div></div>
+<div class="mini msq" data-id="sa2" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:28px;height:28px;grid-template-columns:repeat(3,8px);grid-auto-rows:8px;gap:2px"><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div></div>
+<div class="mini msq" data-id="sa3" style="grid-area:6/6/7/7;justify-self:center;align-self:center;width:28px;height:28px;grid-template-columns:repeat(3,8px);grid-auto-rows:8px;gap:2px"><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div></div>
+<div class="mini mbars" data-id="sb1" style="grid-area:6/8/7/9;justify-self:center;align-self:center;width:37px;height:28px;gap:3px"><div style="width:5px;height:8.1px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:8.1px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:8.1px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:8.1px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:8.1px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div></div>
+<div class="mini mbars" data-id="sb2" style="grid-area:6/10/7/11;justify-self:center;align-self:center;width:37px;height:28px;gap:3px"><div style="width:5px;height:5.4px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:20.2px;background:var(--accent)"></div><div style="width:5px;height:5.4px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:5.4px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:16.2px;background:var(--accent)"></div></div>
+<div class="mini mbars" data-id="sb3" style="grid-area:6/12/7/13;justify-self:center;align-self:center;width:37px;height:28px;gap:3px"><div style="width:5px;height:4px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:10.8px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:25.6px;background:var(--accent)"></div><div style="width:5px;height:4px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:5px;height:9.4px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div></div>
+<div class="e s-main bl" data-edge="fa" style="grid-area:5/4/6/5;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="fa" style="grid-area:5/2/6/5;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="fa" style="grid-area:5/2/6/3;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="fa" style="grid-area:6/2/7/3;margin-left:22.5px;margin-right:22.5px;margin-bottom:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="fa" style="grid-area:5/4/7/5;margin-left:22.5px;margin-right:22.5px;margin-bottom:29px"></div>
+<div class="e s-main bt" data-edge="fa" style="grid-area:5/4/6/7;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="fa" style="grid-area:5/6/6/7;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="fa" style="grid-area:6/6/7/7;margin-left:22.5px;margin-right:22.5px;margin-bottom:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="ea1" style="grid-area:6/2/8/3;margin-left:22.5px;margin-right:22.5px;margin-top:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="ea2" style="grid-area:6/4/8/5;margin-left:22.5px;margin-right:22.5px;margin-top:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="ea3" style="grid-area:6/6/8/7;margin-left:22.5px;margin-right:22.5px;margin-top:29px"></div>
+<div class="e s-main bl" data-edge="ga" style="grid-area:9/2/10/3;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="ga" style="grid-area:9/2/10/5;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="ga" style="grid-area:9/4/10/5;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="ga" style="grid-area:9/4/10/5;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="ga" style="grid-area:9/6/10/7;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="ga" style="grid-area:9/4/10/7;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="xa" style="grid-area:11/4/12/5;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="fb" style="grid-area:5/10/6/11;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="fb" style="grid-area:5/8/6/11;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="fb" style="grid-area:5/8/6/9;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="fb" style="grid-area:6/8/7/9;margin-left:22.5px;margin-right:22.5px;margin-bottom:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="fb" style="grid-area:5/10/7/11;margin-left:22.5px;margin-right:22.5px;margin-bottom:29px"></div>
+<div class="e s-main bt" data-edge="fb" style="grid-area:5/10/6/13;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="fb" style="grid-area:5/12/6/13;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="fb" style="grid-area:6/12/7/13;margin-left:22.5px;margin-right:22.5px;margin-bottom:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="eb1" style="grid-area:6/8/8/9;margin-left:22.5px;margin-right:22.5px;margin-top:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="eb2" style="grid-area:6/10/8/11;margin-left:22.5px;margin-right:22.5px;margin-top:29px"></div>
+<div class="e s-main bl a-d-l" data-edge="eb3" style="grid-area:6/12/8/13;margin-left:22.5px;margin-right:22.5px;margin-top:29px"></div>
+<div class="e s-main bt a-r" data-edge="nb1" style="grid-area:8/9/9/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="nb2" style="grid-area:8/11/9/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="gb" style="grid-area:9/8/10/9;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="gb" style="grid-area:9/8/10/11;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="gb" style="grid-area:9/10/10/11;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="gb" style="grid-area:9/10/10/11;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="gb" style="grid-area:9/12/10/13;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="gb" style="grid-area:9/10/10/13;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="xb" style="grid-area:11/10/12/11;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="kc0" style="grid-area:5/16/6/17;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="fc" style="grid-area:7/16/8/17;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="fc" style="grid-area:7/14/8/17;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="fc" style="grid-area:7/14/8/15;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="fc" style="grid-area:7/16/8/17;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="fc" style="grid-area:7/16/8/19;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="fc" style="grid-area:7/18/8/19;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="gc" style="grid-area:9/14/10/15;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="gc" style="grid-area:9/14/10/17;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="gc" style="grid-area:9/16/10/17;align-self:end;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="gc" style="grid-area:9/16/10/17;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl" data-edge="gc" style="grid-area:9/18/10/19;align-self:start;height:calc(50% + 0.5px);margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bt" data-edge="gc" style="grid-area:9/16/10/19;align-self:center;height:0;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="xc" style="grid-area:11/16/12/17;margin-left:22.5px;margin-right:22.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="ha" style="grid-area:2/2/3/7">a<span class="s si">Bagging：并行抽样</span></div>
+<div class="tx lv-num al inl c-text" data-id="hb" style="grid-area:2/8/3/13">b<span class="s si">Boosting：串行加权</span></div>
+<div class="tx lv-num al inl c-text" data-id="hc" style="grid-area:2/14/3/19">c<span class="s si">Stacking：两层学习</span></div>
+<div class="tx lv-note al vm" data-id="foot" style="grid-area:14/2/15/19">a 栏深色方格是每棵树抽到的样本（有放回抽样）<span class="ln">b 栏柱高是样本权重：上一轮分错的样本，下一轮权重变大</span></div>
+</div>
+</div>
+</body>
+</html>

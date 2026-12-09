@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>化学反应网络与动力学（连串—平行反应）（期刊蓝）</title>
+<!-- 模板画廊 176·化学反应网络与动力学（连串—平行反应）（reaction-kinetics）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 70px 26px 70px 26px 70px 20px 210px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(56.5px,auto) 30px minmax(42px,auto) 14px minmax(19.5px,auto) 2px minmax(56.5px,auto) 12px minmax(56.5px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.ell{border-radius:50%}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:reaction-kinetics/blue" data-mh-template="reaction-kinetics">
+<div class="g">
+<div class="n ell ac" data-id="sA" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/2/5/3;justify-self:center;align-self:center;width:70px;height:36px;padding:0">反应物 𝐴</div>
+<div class="n out ell ac" data-id="sB" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r3-3" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:70px;height:36px;padding:0">中间体 𝐵</div>
+<div class="n ell ac" data-id="sC" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/6/5/7;justify-self:center;align-self:center;width:70px;height:36px;padding:0">产物 𝐶</div>
+<div class="n ell ac" data-id="sD" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:70px;height:36px;padding:0">副产物 𝐷</div>
+<div class="n al" data-id="n1" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9">速率方程<span class="s">\(\mathrm{d}C_A/\mathrm{d}t = -k_1 C_A\)<br>\(\mathrm{d}C_B/\mathrm{d}t = k_1 C_A - (k_2 + k_3) C_B\)</span></div>
+<div class="n al" data-id="n2" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">温度依赖（Arrhenius）<span class="s">\(k_i = A_i \exp(-E_i / RT)\)</span></div>
+<div class="n key al" data-id="n3" data-mh-node="true" data-mh-focus="true" data-mh-col="c7-7" style="grid-area:10/8/11/9">参数估计<span class="s">用实验浓度拟合 \(k_i\)、\(E_i\)<br>\(\min \sum (C^{\mathrm{exp}} - C^{\mathrm{mod}})^2\)</span></div>
+<div class="n al" data-id="n4" data-mh-node="true" data-mh-col="c7-7" style="grid-area:12/8/13/9">最佳停留时间（𝐵 峰值）<span class="s">\(t^* = \ln(k_1/k') / (k_1 - k')\)<br>其中 \(k' = k_2 + k_3\)</span></div>
+<svg class="mini" data-id="cv" style="grid-area:10/2/13/7;justify-self:start;align-self:start;width:262px;height:102px" width="262" height="102" viewBox="0 0 262 102"><polyline points="16.5,87 16.5,8.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="16.5,2 20.05,9.6 12.95,9.6" style="fill:var(--axis)"/><polyline points="16,86.5 229.4,86.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="236,86.5 228.4,90.05 228.4,82.95" style="fill:var(--axis)"/><polyline points="20,6 26.7,20.5 33.3,32.4 40,42.1 46.7,50.1 53.3,56.6 60,61.9 66.7,66.3 73.3,69.8 80,72.8 86.7,75.2 93.3,77.1 100,78.7 106.7,80.1 113.3,81.1 120,82 126.7,82.7 133.3,83.3 140,83.8 146.7,84.2 153.3,84.5 160,84.8 166.7,85 173.3,85.2 180,85.3 186.7,85.5 200,85.6 220,85.8" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="20,86 26.7,85.8 33.3,85.2 40,84.3 46.7,83.3 53.3,82.1 60,80.9 66.7,79.7 73.3,78.5 80,77.3 86.7,76.2 93.3,75.1 100,74.1 106.7,73.1 113.3,72.2 120,71.4 126.7,70.6 133.3,69.9 140,69.3 146.7,68.7 153.3,68.1 160,67.7 166.7,67.2 173.3,66.8 180,66.4 186.7,66.1 193.3,65.8 200,65.5 206.7,65.3 213.3,65.1 220,64.9" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="20,86 26.7,85.4 33.3,83.9 40,81.8 46.7,79.2 53.3,76.3 60,73.3 66.7,70.2 73.3,67.2 80,64.2 86.7,61.4 93.3,58.7 100,56.1 106.7,53.7 113.3,51.5 120,49.4 126.7,47.5 133.3,45.8 140,44.2 146.7,42.7 153.3,41.4 160,40.1 166.7,39 173.3,38 180,37.1 186.7,36.3 193.3,35.5 200,34.8 206.7,34.2 213.3,33.7 220,33.2" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="20,86 26.7,72.3 33.3,62.5 40,55.9 46.7,51.5 53.3,49 60,47.9 66.7,47.8 73.3,48.5 80,49.7 86.7,51.3 93.3,53.1 100,55.1 106.7,57.1 113.3,59.2 120,61.2 126.7,63.1 133.3,65 140,66.8 146.7,68.4 153.3,70 160,71.4 166.7,72.8 173.3,74 180,75.1 186.7,76.2 193.3,77.1 200,78 206.7,78.8 213.3,79.5 220,80.1" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="64,50 64,86" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><text class="skl f-text" x="34" y="14" text-anchor="start">𝐴</text><text class="skl f-text" x="64" y="40" text-anchor="middle">𝐵</text><text class="skl f-text" x="226" y="33" text-anchor="start">𝐶</text><text class="skl f-text" x="226" y="65" text-anchor="start">𝐷</text><text class="skl f-text2" x="20" y="95" text-anchor="middle">0</text><text class="skl f-text2" x="64" y="95" text-anchor="middle">峰值时刻</text><text class="skl f-text2" x="220" y="95" text-anchor="end">时间 𝑡</text></svg>
+<div class="e s-main bt a-r" data-edge="r_1" style="grid-area:4/3/5/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="r_2" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bl a-d-l" data-edge="r_3" style="grid-area:4/4/7/5;margin-left:34.5px;margin-right:34.5px;margin-top:46.25px;margin-bottom:39px"></div>
+<div class="e s-main bl a-d-l" data-edge="m1" style="grid-area:5/8/6/9;margin-left:104.5px;margin-right:104.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="m2" style="grid-area:7/8/10/9;margin-left:104.5px;margin-right:104.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="m3" style="grid-area:11/8/12/9;margin-left:104.5px;margin-right:104.5px"></div>
+<div class="e s-minor bt a-r" data-edge="fit" style="grid-area:10/7/11/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/7">a<span class="s si">反应网络</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:2/8/3/9">c<span class="s si">动力学模型</span></div>
+<div class="tx lv-note ac vt" data-id="k1" style="grid-area:4/3/5/4;justify-self:center;align-self:start">\(k_1\)</div>
+<div class="tx lv-note ac vt" data-id="k2" style="grid-area:4/5/5/6;justify-self:center;align-self:start">\(k_2\)</div>
+<div class="tx lv-note al vm" data-id="k3" style="grid-area:5/4/6/5;padding:0px 0px 0px 41px;justify-self:start;align-self:center">\(k_3\)</div>
+<div class="tx lv-note al vm" data-id="cond" style="grid-area:6/2/7/3">Pt/C 催化<span class="s">300 °C</span></div>
+<div class="tx lv-note al vm" data-id="goal" style="grid-area:6/6/7/7">目标：<span class="s">𝐵 收率最高</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:8/2/9/7">b<span class="s si">浓度—时间曲线（示意）</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:14/2/15/9">b 中曲线由速率方程积分得到，虚线箭头表示与实验数据比对拟合；条件与速率常数为示意</div>
+</div>
+</div>
+</body>
+</html>

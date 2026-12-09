@@ -1,0 +1,614 @@
+"""Runtime discovery, health doctor, subprocess execution, and selective runtime extraction."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+from typing import Any
+
+from . import config, paths
+
+RUNTIME_COMPONENT_PREFIXES = {
+    "python": "runtime/python/",
+    "texlive": "runtime/texlive/",
+    "node": "runtime/node/",
+    "drawio": "runtime/draw.io/",
+    "pandoc": "runtime/pandoc/",
+    "git": "runtime/git/",
+}
+
+
+def find_runtime_python(rt: Path | None = None) -> Path | None:
+    rt = rt or config.resolve_runtime_dir()
+    if not rt:
+        return None
+    for cand in (rt / "python" / "python.exe", rt / "python" / "bin" / "python3"):
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _find_playwright_node(rt: Path | None = None) -> str | None:
+    """Locate bundled Node.js shipped inside Playwright's Python driver as zero-install fallback."""
+    candidates: list[Path] = []
+    if rt:
+        candidates.extend([
+            rt / "python" / "Lib" / "site-packages" / "playwright" / "driver" / "node.exe",
+            rt / "python" / "Lib" / "site-packages" / "playwright" / "driver" / "node",
+        ])
+    try:
+        spec = importlib.util.find_spec("playwright")
+        if spec and spec.origin:
+            pw_root = Path(spec.origin).resolve().parent
+            candidates.extend([
+                pw_root / "driver" / "node.exe",
+                pw_root / "driver" / "node",
+            ])
+    except Exception:
+        pass
+    for cand in candidates:
+        if cand.is_file():
+            return str(cand.resolve())
+    return None
+
+
+def find_binary(name: str, rt: Path | None = None) -> str | None:
+    rt = rt or config.resolve_runtime_dir()
+    if rt:
+        checks: dict[str, list[Path]] = {
+            "node": [rt / "node" / "node.exe", rt / "node" / "bin" / "node"],
+            "pandoc": [rt / "pandoc" / "pandoc.exe", rt / "pandoc" / "pandoc"],
+            "drawio": [rt / "draw.io" / "draw.io.exe", rt / "draw.io" / "drawio"],
+            "xelatex": [
+                rt / "texlive" / "bin" / "windows" / "xelatex.exe",
+                rt / "texlive" / "bin" / "win32" / "xelatex.exe",
+                rt / "texlive" / "bin" / "x86_64-linux" / "xelatex",
+                rt / "texlive" / "bin" / "universal-darwin" / "xelatex",
+            ],
+            "pdflatex": [
+                rt / "texlive" / "bin" / "windows" / "pdflatex.exe",
+                rt / "texlive" / "bin" / "win32" / "pdflatex.exe",
+                rt / "texlive" / "bin" / "x86_64-linux" / "pdflatex",
+                rt / "texlive" / "bin" / "universal-darwin" / "pdflatex",
+            ],
+            "bibtex": [
+                rt / "texlive" / "bin" / "windows" / "bibtex.exe",
+                rt / "texlive" / "bin" / "win32" / "bibtex.exe",
+                rt / "texlive" / "bin" / "x86_64-linux" / "bibtex",
+                rt / "texlive" / "bin" / "universal-darwin" / "bibtex",
+            ],
+            "latexmk": [
+                rt / "texlive" / "bin" / "windows" / "latexmk.exe",
+                rt / "texlive" / "bin" / "win32" / "latexmk.exe",
+                rt / "texlive" / "bin" / "x86_64-linux" / "latexmk",
+                rt / "texlive" / "bin" / "universal-darwin" / "latexmk",
+            ],
+            "git": [rt / "git" / "cmd" / "git.exe", rt / "git" / "bin" / "git"],
+        }
+        for c in checks.get(name, []):
+            if c.is_file():
+                return str(c)
+    aliases = {"drawio": ["draw.io", "drawio"]}.get(name, [name])
+    for alias in aliases:
+        found = shutil.which(alias)
+        if found:
+            return found
+    if name == "node":
+        for std_path in (
+            r"C:\Program Files\nodejs\node.exe",
+            r"D:\Program Files\nodejs\node.exe",
+            r"D:\nodejs\node.exe",
+            "/opt/homebrew/bin/node",
+            "/usr/local/bin/node",
+        ):
+            if Path(std_path).is_file():
+                return std_path
+        pw_node = _find_playwright_node(rt)
+        if pw_node:
+            return pw_node
+    return None
+
+
+def check_html_renderer(rt: Path | None = None) -> dict[str, Any]:
+    """Check whether HTML->Vector PDF diagram export (Electron / Playwright / Chromium) is ready."""
+    el_exe = os.environ.get("MH_ELECTRON_EXE", "").strip()
+    if el_exe and Path(el_exe).is_file():
+        return {"ready": True, "backend": "electron", "binary": el_exe}
+    # Check Chromium/Edge/Chrome availability
+    browser_exe = None
+    if sys.platform == "win32":
+        for p in (
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        ):
+            if Path(p).is_file():
+                browser_exe = p
+                break
+    elif sys.platform == "darwin":
+        for p in (
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        ):
+            if Path(p).is_file():
+                browser_exe = p
+                break
+    else:
+        for nm in ("chromium", "chromium-browser", "google-chrome", "microsoft-edge"):
+            found = shutil.which(nm)
+            if found:
+                browser_exe = found
+                break
+
+    active_py = select_python(prefer_runtime=True)
+    has_pw = False
+    try:
+        if Path(active_py).resolve() == Path(sys.executable).resolve():
+            has_pw = importlib.util.find_spec("playwright") is not None
+        else:
+            p = subprocess.run(
+                [active_py, "-c", "import importlib.util; print(1 if importlib.util.find_spec('playwright') else 0)"],
+                capture_output=True, text=True, timeout=15,
+            )
+            has_pw = p.returncode == 0 and p.stdout.strip() == "1"
+    except Exception:
+        has_pw = False
+
+    if has_pw:
+        return {"ready": True, "backend": "playwright", "binary": browser_exe or "bundled-chromium"}
+    if browser_exe:
+        return {"ready": True, "backend": "cli-chromium", "binary": browser_exe}
+    return {"ready": False, "backend": "none", "binary": None}
+
+
+def select_python(prefer_runtime: bool = True) -> str:
+    """Choose best Python interpreter (defaults to bundled 307-pkg scientific Python when mounted)."""
+    if prefer_runtime:
+        rt_py = find_runtime_python()
+        if rt_py:
+            return str(rt_py)
+    return sys.executable
+
+
+def check_packages(python_exe: str | None = None) -> dict[str, bool]:
+    pkgs = [
+        "numpy", "scipy", "pandas", "matplotlib", "seaborn",
+        "sklearn", "statsmodels", "networkx", "pulp",
+        "docx", "pptx", "fitz", "PIL", "openpyxl",
+    ]
+    if not python_exe or Path(python_exe).resolve() == Path(sys.executable).resolve():
+        return {p: importlib.util.find_spec(p) is not None for p in pkgs}
+    probe = (
+        "import importlib.util, json; "
+        f"pkgs={pkgs!r}; "
+        "print(json.dumps({p: importlib.util.find_spec(p) is not None for p in pkgs}))"
+    )
+    try:
+        proc = subprocess.run([python_exe, "-c", probe], capture_output=True, text=True, timeout=20)
+        if proc.returncode == 0:
+            return json.loads(proc.stdout.strip())
+    except Exception:
+        pass
+    return {p: False for p in pkgs}
+
+
+def check_host_packages() -> dict[str, bool]:
+    return check_packages(sys.executable)
+
+
+def run_python_script(
+    script_path: Path,
+    args: list[str],
+    *,
+    cwd: Path | None = None,
+    extra_env: dict[str, str] | None = None,
+    prefer_runtime: bool = True,
+    timeout: int | None = None,
+    capture: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    py = select_python(prefer_runtime=prefer_runtime)
+    env = config.build_tool_env(extra=extra_env, workspace=cwd)
+    cmd = [py, "-X", "utf8", str(script_path), *args]
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        timeout=timeout,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=capture,
+    )
+
+
+def run_python_args(
+    args: list[str],
+    *,
+    cwd: Path | None = None,
+    extra_env: dict[str, str] | None = None,
+    prefer_runtime: bool = True,
+) -> int:
+    """Run arbitrary Python command/script using the full scientific modeling Python runtime."""
+    py = select_python(prefer_runtime=prefer_runtime)
+    env = config.build_tool_env(extra=extra_env, workspace=cwd)
+    proc = subprocess.run([py, "-X", "utf8", *args], cwd=str(cwd) if cwd else None, env=env)
+    return int(proc.returncode)
+
+
+def doctor_report() -> dict[str, Any]:
+    cfg = config.load_config()
+    rt = config.resolve_runtime_dir(cfg)
+    env = config.build_tool_env(cfg=cfg)
+    host_pkgs = check_host_packages()
+
+    binaries = {
+        name: find_binary(name, rt=rt)
+        for name in ("node", "xelatex", "pdflatex", "bibtex", "latexmk", "pandoc", "drawio", "git")
+    }
+    rt_py = find_runtime_python(rt)
+    active_py = str(rt_py) if rt_py else sys.executable
+    active_pkgs = check_packages(active_py) if rt_py else host_pkgs
+
+    assets_status = {}
+    for label, p in (
+        ("figure_gallery", paths.FIGURE_GALLERY_DIR / "index.json"),
+        ("recipe_gallery", paths.RECIPE_GALLERY_DIR / "index.json"),
+        ("ref_gallery", paths.REF_GALLERY_DIR / "index.json"),
+        ("cns_gallery", paths.CNS_GALLERY_DIR / "cns_index.json"),
+        ("contest_rules", paths.CONTEST_RULES_FILE),
+        ("docx_cn_engine", paths.DOCX_ENGINE_DIR / "package.json"),
+        ("docx_style_profiles", paths.DOCX_PROFILES_DIR),
+        ("journal_registry", paths.JOURNAL_REGISTRY_FILE),
+        ("latex_templates_zh", paths.LATEX_TEMPLATES_DIR / "zh"),
+        ("latex_templates_en", paths.LATEX_TEMPLATES_DIR / "en"),
+    ):
+        if label == "cns_gallery":
+            pal_p = paths.CNS_GALLERY_DIR / "cns_palettes.json"
+            assets_status[label] = {
+                "exists": p.exists() and pal_p.exists(),
+                "path": str(p),
+                "palettes_path": str(pal_p),
+            }
+        else:
+            assets_status[label] = {"exists": p.exists(), "path": str(p)}
+
+    ai_roles = {
+        "reviewer": {
+            "configured": bool(env.get("OPENAI_API_KEY")),
+            "base_url": env.get("OPENAI_BASE_URL", ""),
+            "model": env.get("REVIEWER_MODEL_ID", ""),
+            "api_key": config.mask_secret(env.get("OPENAI_API_KEY", "")),
+        },
+        "vision": {
+            "configured": bool(env.get("EDITOR_AI_API_KEY")),
+            "base_url": env.get("EDITOR_AI_BASE_URL", ""),
+            "model": env.get("EDITOR_AI_MODEL_ID", ""),
+            "api_key": config.mask_secret(env.get("EDITOR_AI_API_KEY", "")),
+        },
+        "image": {
+            "configured": bool(env.get("GPT_IMAGE_API_KEY")),
+            "protocol": env.get("GPT_IMAGE_PROTOCOL", "auto"),
+            "base_url": env.get("GPT_IMAGE_BASE_URL", ""),
+            "model": env.get("GPT_IMAGE_MODEL_ID", ""),
+            "api_key": config.mask_secret(env.get("GPT_IMAGE_API_KEY", "")),
+        },
+        "scholar": {
+            "configured": bool(env.get("AMINER_API_KEY")),
+            "base_url": env.get("AMINER_BASE_URL", "https://datacenter.aminer.cn"),
+            "model": "aminer",
+            "api_key": config.mask_secret(env.get("AMINER_API_KEY", "")),
+        },
+    }
+
+    html_cap = check_html_renderer(rt)
+    word_engine_ready = bool(
+        binaries["node"]
+        and (paths.DOCX_ENGINE_DIR / "md_to_docx.js").is_file()
+        and (paths.DOCX_ENGINE_DIR / "node_modules").is_dir()
+    )
+    capabilities = {
+        "word_math_engine": {
+            "ready": word_engine_ready,
+            "node": binaries["node"],
+            "engine_dir": str(paths.DOCX_ENGINE_DIR),
+        },
+        "html_pdf_renderer": html_cap,
+        "pptx_exporter": {
+            "ready": bool(active_pkgs.get("pptx") and html_cap["ready"]),
+            "python_pptx": bool(active_pkgs.get("pptx")),
+            "html_backend": html_cap.get("backend"),
+        },
+        "drawio_exporter": {"ready": bool(binaries["drawio"]), "binary": binaries["drawio"]},
+        "latex_compiler": {
+            "ready": bool(binaries["xelatex"] or binaries["pdflatex"]),
+            "xelatex": binaries["xelatex"],
+            "pdflatex": binaries["pdflatex"],
+        },
+    }
+
+    missing_science = [k for k in ("numpy", "scipy", "pandas", "matplotlib") if not active_pkgs.get(k)]
+    recommendations: list[str] = []
+    if missing_science:
+        recommendations.append(
+            f"Active scientific Python lacks {missing_science}. Run one-command setup: `setup.cmd` or `mma setup`"
+        )
+    if not word_engine_ready:
+        recommendations.append("Word native formula engine (docx-cn-engine) lacks Node.js; install Node.js or run `mma runtime extract --components node`")
+    if not html_cap["ready"]:
+        recommendations.append("HTML->PDF diagram renderer unavailable; install Playwright or Chrome/Edge for `paper-figure-html`")
+    if not active_pkgs.get("pptx"):
+        recommendations.append("python-pptx not installed in active Python; install `python-pptx>=1.0.2` for native editable .pptx export")
+    if not binaries["drawio"]:
+        recommendations.append("draw.io CLI not found; run `setup.cmd` or `mma setup` to extract bundled draw.io")
+    if not binaries["xelatex"]:
+        recommendations.append("xelatex not found; install MiKTeX/TeX Live or run `mma setup --with-texlive`")
+    if not ai_roles["reviewer"]["configured"]:
+        recommendations.append(f"Optional: edit {paths.USER_CONFIG_FILE} to add base_url/api_key for external reviewer & vision QC")
+
+    try:
+        cfg_exists = paths.USER_CONFIG_FILE.is_file()
+    except OSError:
+        cfg_exists = False
+
+    return {
+        "kit_root": str(paths.KIT_ROOT),
+        "config_file": str(paths.USER_CONFIG_FILE),
+        "config_exists": cfg_exists,
+        "host_python": {"executable": sys.executable, "version": sys.version.split()[0]},
+        "runtime_dir": str(rt) if rt else None,
+        "runtime_python": str(rt_py) if rt_py else None,
+        "active_compute_python": active_py,
+        "portable_zip_detected": str(paths.find_portable_zip()) if paths.find_portable_zip() else None,
+        "binaries": binaries,
+        "capabilities": capabilities,
+        "host_packages": host_pkgs,
+        "active_packages": active_pkgs,
+        "assets": assets_status,
+        "ai_roles": ai_roles,
+        "recommendations": recommendations,
+    }
+
+
+def extract_runtime_from_zip(
+    zip_path: Path,
+    components: list[str],
+    dest_root: Path | None = None,
+) -> dict[str, Any]:
+    """Selectively extract runtime components (python/drawio/pandoc/texlive/node/git) from portable zip."""
+    dest_root = (dest_root or (paths.KIT_ROOT / "runtime")).resolve()
+    dest_root.mkdir(parents=True, exist_ok=True)
+    selected: list[tuple[str, str]] = []
+    for c in components:
+        key = c.strip().lower()
+        if key not in RUNTIME_COMPONENT_PREFIXES:
+            raise ValueError(f"Unknown component: {c}. Valid: {sorted(RUNTIME_COMPONENT_PREFIXES)}")
+        selected.append((key, RUNTIME_COMPONENT_PREFIXES[key]))
+
+    extracted = {k: 0 for k, _ in selected}
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for info in zf.infolist():
+            if info.filename.endswith("/"):
+                continue
+            for key, pref in selected:
+                comp_sub = pref[len("runtime/"):]
+                marker = f"/runtime/{comp_sub}"
+                if info.filename.startswith(pref):
+                    rel = info.filename[len("runtime/"):]
+                elif marker in info.filename:
+                    idx = info.filename.index(marker)
+                    rel = info.filename[idx + len("/runtime/"):]
+                else:
+                    continue
+                target = dest_root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                extracted[key] += 1
+                break
+    return {"runtime_dir": str(dest_root), "extracted_files": extracted}
+
+
+def compile_latex_paper(
+    workspace: Path,
+    *,
+    main: str = "paper/main.tex",
+    engine: str = "",
+) -> dict[str, Any]:
+    """Compile a LaTeX competition paper (xelatex/pdflatex + automatic bibtex) and update progress ledger."""
+    from . import progress
+
+    ws = workspace.resolve()
+    main_tex = (ws / main).resolve()
+    if not main_tex.is_file():
+        return {"ok": False, "error": f"LaTeX main file not found: {main_tex}"}
+
+    eff_engine = (engine or "").strip()
+    if not eff_engine:
+        spec_p = ws / ".mh" / "writing_spec.json"
+        if spec_p.is_file():
+            try:
+                eff_engine = json.loads(spec_p.read_text(encoding="utf-8")).get("tex_engine") or "xelatex"
+            except Exception:
+                eff_engine = "xelatex"
+        else:
+            eff_engine = "xelatex"
+
+    tex_bin = find_binary(eff_engine)
+    if not tex_bin:
+        return {
+            "ok": False,
+            "engine": eff_engine,
+            "error": f"'{eff_engine}' not found. Install MiKTeX/TeX Live or run `mma runtime extract --components texlive`.",
+        }
+
+    bib_bin = find_binary("bibtex")
+    env = config.build_tool_env(workspace=ws)
+    tex_dir = main_tex.parent
+    stem = main_tex.stem
+
+    def run_step(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            cmd,
+            cwd=str(tex_dir),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
+
+    tex_cmd = [tex_bin, "-interaction=nonstopmode", "-file-line-error", main_tex.name]
+    run_step(tex_cmd)
+    if bib_bin and (tex_dir / f"{stem}.aux").is_file():
+        aux_txt = (tex_dir / f"{stem}.aux").read_text(encoding="utf-8", errors="replace")
+        if "\\bibdata" in aux_txt:
+            run_step([bib_bin, stem])
+    run_step(tex_cmd)
+    p3 = run_step(tex_cmd)
+
+    pdf_out = tex_dir / f"{stem}.pdf"
+    ok = p3.returncode == 0 and pdf_out.is_file()
+    progress.append_event(
+        ws,
+        "compile",
+        f"LaTeX 编译{'成功' if ok else '失败'} ({eff_engine}): {pdf_out.name if ok else main_tex.name}",
+        stage="compile",
+    )
+    progress.write_progress_markdown(ws)
+    return {
+        "ok": ok,
+        "engine": eff_engine,
+        "main_tex": str(main_tex),
+        "pdf": str(pdf_out) if pdf_out.is_file() else None,
+        "returncode": p3.returncode,
+        "tail_log": (p3.stdout or "")[-1500:],
+    }
+
+
+def export_docx_paper(
+    workspace: Path,
+    *,
+    source: str = "paper/main.md",
+    output: str = "paper/main.docx",
+    profile: str = "",
+    run_precheck: bool = True,
+) -> dict[str, Any]:
+    """Run optional docx_precheck and export Markdown paper to Word (.docx) with native OMML equations."""
+    from . import progress
+
+    ws = workspace.resolve()
+    src_p = (ws / source).resolve()
+    out_p = (ws / output).resolve()
+    if not src_p.is_file():
+        return {"ok": False, "error": f"Markdown source not found: {src_p}"}
+
+    eff_profile = (profile or "").strip()
+    if not eff_profile:
+        spec_p = ws / ".mh" / "writing_spec.json"
+        if spec_p.is_file():
+            try:
+                eff_profile = str(json.loads(spec_p.read_text(encoding="utf-8")).get("docx_profile") or "")
+            except Exception:
+                eff_profile = ""
+
+    precheck_res = None
+    if run_precheck:
+        pre = run_python_script(
+            paths.VENDOR_TOOLS_DIR / "docx_precheck.py",
+            [str(src_p), "--json"],
+            cwd=ws,
+            capture=True,
+            timeout=60,
+        )
+        try:
+            precheck_res = json.loads(pre.stdout)
+        except Exception:
+            precheck_res = {"returncode": pre.returncode, "stdout": pre.stdout[-800:], "stderr": pre.stderr[-400:]}
+
+    args = ["--source", str(src_p), "--output", str(out_p), "--workspace", str(ws)]
+    if eff_profile:
+        prof_path = Path(eff_profile)
+        if not prof_path.is_file():
+            prof_path = paths.DOCX_PROFILES_DIR / eff_profile
+        if prof_path.is_file():
+            args += ["--profile", str(prof_path)]
+
+    proc = run_python_script(
+        paths.VENDOR_TOOLS_DIR / "docx_export.py",
+        args,
+        cwd=ws,
+        capture=True,
+        timeout=180,
+    )
+    ok = proc.returncode == 0 and out_p.is_file()
+    progress.append_event(
+        ws,
+        "compile",
+        f"Word 导出{'成功' if ok else '失败'}: {out_p.name}",
+        stage="compile",
+    )
+    progress.write_progress_markdown(ws)
+    return {
+        "ok": ok,
+        "source": str(src_p),
+        "docx": str(out_p) if out_p.is_file() else None,
+        "profile": eff_profile or "default",
+        "precheck": precheck_res,
+        "returncode": proc.returncode,
+        "stdout": (proc.stdout or "")[-1200:],
+        "stderr": (proc.stderr or "")[-1200:],
+    }
+
+
+def run_workspace_python(
+    workspace: Path,
+    script: str,
+    *,
+    args: list[str] | None = None,
+    timeout_seconds: int = 120,
+) -> dict[str, Any]:
+    """Run a Python script strictly inside workspace using the bundled scientific runtime with timeout cap."""
+    import time
+
+    ws = workspace.resolve()
+    target = (ws / script).resolve()
+    try:
+        target.relative_to(ws)
+    except ValueError:
+        return {"ok": False, "error": f"Security block: script '{script}' escapes workspace '{ws}'"}
+    if not target.is_file() or target.suffix.lower() != ".py":
+        return {"ok": False, "error": f"Python script not found inside workspace: {target}"}
+
+    capped_timeout = max(5, min(int(timeout_seconds), 300))
+    t0 = time.monotonic()
+    try:
+        proc = run_python_script(
+            target,
+            [str(a) for a in (args or [])],
+            cwd=ws,
+            capture=True,
+            timeout=capped_timeout,
+        )
+        elapsed = round(time.monotonic() - t0, 2)
+        return {
+            "ok": proc.returncode == 0,
+            "script": str(target.relative_to(ws).as_posix()),
+            "returncode": proc.returncode,
+            "elapsed_seconds": elapsed,
+            "stdout": (proc.stdout or "")[-4000:],
+            "stderr": (proc.stderr or "")[-2000:],
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "ok": False,
+            "script": str(target.relative_to(ws).as_posix()),
+            "error": f"Timed out after {capped_timeout}s",
+            "elapsed_seconds": round(time.monotonic() - t0, 2),
+        }

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>风险矩阵（可能性 × 影响分级）（雾蓝灰）</title>
+<!-- 模板画廊 132·风险矩阵（可能性 × 影响分级）（risk-matrix）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent;--seq1:#E6EBF0;--seq2:#BDC3D2;--seq3:#8E9AAE;--seq4:#67758A;--seq5:#3C4E69}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 14px 2px 14px 4px 131px 28px 24px 4px 132px 6px 34px 6px 137px 8px;grid-template-rows:8px minmax(17px,auto) 12px minmax(18px,auto) 4px minmax(18px,auto) 4px minmax(18px,auto) 4px minmax(18px,auto) 4px minmax(18px,auto) 4px minmax(21px,auto) 10px minmax(15px,auto) 2px minmax(15px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-stage.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-6.15px;border-left:10.8px solid var(--c);border-top:4.65px solid transparent;border-bottom:4.65px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:risk-matrix/mist" data-mh-template="risk-matrix">
+<div class="g">
+<div class="grp" data-id="reg" style="grid-area:4/8/15/15;margin:-8px"></div>
+<svg class="mini" data-id="yt" style="grid-area:4/4/15/5;justify-self:center;align-self:start;width:14px;height:131px" width="14" height="131" viewBox="0 0 14 131"><text class="skl f-text2" x="7" y="13.5" text-anchor="middle">5</text><text class="skl f-text2" x="7" y="39.5" text-anchor="middle">4</text><text class="skl f-text2" x="7" y="65.5" text-anchor="middle">3</text><text class="skl f-text2" x="7" y="91.5" text-anchor="middle">2</text><text class="skl f-text2" x="7" y="117.5" text-anchor="middle">1</text></svg>
+<svg class="mini" data-id="mxc" style="grid-area:4/6/15/7;justify-self:center;align-self:start;width:131px;height:131px" width="131" height="131" viewBox="0 0 131 131"><rect x="0.5" y="0.5" width="26" height="26" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="26.5" y="0.5" width="26" height="26" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="52.5" y="0.5" width="26" height="26" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="78.5" y="0.5" width="26" height="26" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="104.5" y="0.5" width="26" height="26" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="26.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="26.5" y="26.5" width="26" height="26" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="52.5" y="26.5" width="26" height="26" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="78.5" y="26.5" width="26" height="26" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="104.5" y="26.5" width="26" height="26" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="52.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="26.5" y="52.5" width="26" height="26" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="52.5" y="52.5" width="26" height="26" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="78.5" y="52.5" width="26" height="26" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="104.5" y="52.5" width="26" height="26" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="78.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="26.5" y="78.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="52.5" y="78.5" width="26" height="26" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="78.5" y="78.5" width="26" height="26" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="104.5" y="78.5" width="26" height="26" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="104.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="26.5" y="104.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="52.5" y="104.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="78.5" y="104.5" width="26" height="26" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="104.5" y="104.5" width="26" height="26" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/></svg>
+<svg class="mini" data-id="mk" style="grid-area:4/6/15/7;justify-self:center;align-self:start;width:131px;height:131px" width="131" height="131" viewBox="0 0 131 131"><circle cx="117.5" cy="39.5" r="8" style="fill:var(--node-fill);stroke:var(--line);stroke-width:2"/><text class="skl f-text" x="117.5" y="39.5" text-anchor="middle">1</text><circle cx="91.5" cy="65.5" r="8" style="fill:var(--node-fill);stroke:var(--line);stroke-width:2"/><text class="skl f-text" x="91.5" y="65.5" text-anchor="middle">2</text><circle cx="39.5" cy="39.5" r="8" style="fill:var(--node-fill);stroke:var(--line);stroke-width:2"/><text class="skl f-text" x="39.5" y="39.5" text-anchor="middle">3</text><circle cx="65.5" cy="91.5" r="8" style="fill:var(--node-fill);stroke:var(--line);stroke-width:2"/><text class="skl f-text" x="65.5" y="91.5" text-anchor="middle">4</text><circle cx="39.5" cy="117.5" r="8" style="fill:var(--node-fill);stroke:var(--line);stroke-width:2"/><text class="skl f-text" x="39.5" y="117.5" text-anchor="middle">5</text><circle cx="65.5" cy="13.5" r="8" style="fill:var(--node-fill);stroke:var(--line);stroke-width:2"/><text class="skl f-text" x="65.5" y="13.5" text-anchor="middle">6</text></svg>
+<svg class="mini" data-id="xt" style="grid-area:16/6/17/7;justify-self:center;align-self:center;width:131px;height:15px" width="131" height="15" viewBox="0 0 131 15"><text class="skl f-text2" x="13.5" y="7.5" text-anchor="middle">1</text><text class="skl f-text2" x="39.5" y="7.5" text-anchor="middle">2</text><text class="skl f-text2" x="65.5" y="7.5" text-anchor="middle">3</text><text class="skl f-text2" x="91.5" y="7.5" text-anchor="middle">4</text><text class="skl f-text2" x="117.5" y="7.5" text-anchor="middle">5</text></svg>
+<div class="e s-stage bt a-r" data-edge="go" style="grid-area:4/7/15/8;align-self:center;height:0;margin-left:0px;margin-right:8px"></div>
+<div class="tx lv-title al vm" data-id="h_m" style="grid-area:2/2/3/7">(a) 风险矩阵</div>
+<div class="tx lv-note ac vm" data-id="yl" style="grid-area:4/2/15/3">可<span class="ln">能</span><span class="ln">性</span></div>
+<div class="tx lv-note ac vm" data-id="xl" style="grid-area:18/6/19/7">影响程度</div>
+<div class="tx lv-title al vm" data-id="h_r" style="grid-area:2/8/3/15">(b) 风险登记与应对</div>
+<div class="tx lv-body ac vm" data-id="n1" style="grid-area:4/8/5/9">1</div>
+<div class="tx lv-body al vm" data-id="v1" style="grid-area:4/10/5/11">盾构遇到孤石</div>
+<div class="tx lv-body ac vm c-accent" data-id="g1" style="grid-area:4/12/5/13">高</div>
+<div class="tx lv-note al vm" data-id="s1" style="grid-area:4/14/5/15">规避：超前地质钻探</div>
+<div class="tx lv-body ac vm" data-id="n6" style="grid-area:6/8/7/9">6</div>
+<div class="tx lv-body al vm" data-id="v6" style="grid-area:6/10/7/11">管线迁改滞后</div>
+<div class="tx lv-body ac vm c-accent" data-id="g6" style="grid-area:6/12/7/13">高</div>
+<div class="tx lv-note al vm" data-id="s6" style="grid-area:6/14/7/15">规避：提前协调产权方</div>
+<div class="tx lv-body ac vm" data-id="n2" style="grid-area:8/8/9/9">2</div>
+<div class="tx lv-body al vm" data-id="v2" style="grid-area:8/10/9/11">地表沉降超限</div>
+<div class="tx lv-body ac vm" data-id="g2" style="grid-area:8/12/9/13">较高</div>
+<div class="tx lv-note al vm" data-id="s2" style="grid-area:8/14/9/15">减轻：同步注浆加强</div>
+<div class="tx lv-body ac vm" data-id="n3" style="grid-area:10/8/11/9">3</div>
+<div class="tx lv-body al vm" data-id="v3" style="grid-area:10/10/11/11">材料价格上涨</div>
+<div class="tx lv-body ac vm" data-id="g3" style="grid-area:10/12/11/13">中</div>
+<div class="tx lv-note al vm" data-id="s3" style="grid-area:10/14/11/15">转移：合同调价条款</div>
+<div class="tx lv-body ac vm" data-id="n4" style="grid-area:12/8/13/9">4</div>
+<div class="tx lv-body al vm" data-id="v4" style="grid-area:12/10/13/11">雨季工期延误</div>
+<div class="tx lv-body ac vm" data-id="g4" style="grid-area:12/12/13/13">中</div>
+<div class="tx lv-note al vm" data-id="s4" style="grid-area:12/14/13/15">减轻：调整施工顺序</div>
+<div class="tx lv-body ac vm" data-id="n5" style="grid-area:14/8/15/9">5</div>
+<div class="tx lv-body al vm" data-id="v5" style="grid-area:14/10/15/11">设备一般故障</div>
+<div class="tx lv-body ac vm" data-id="g5" style="grid-area:14/12/15/13">低</div>
+<div class="tx lv-note al vm" data-id="s5" style="grid-area:14/14/15/15">接受：备品备件</div>
+<div class="tx lv-note al vm" data-id="lg" style="grid-area:16/8/19/15;padding:0px 0px 0px 8px">可能性 × 影响：≥ 15 高，10–14 较高，5–9 中，&lt; 5 低</div>
+<div class="tx lv-note ar vm" data-id="foot" style="grid-area:20/2/21/15">圆圈内为风险编号，格子色深为风险等级（黑白版方块大）；评分为示意</div>
+</div>
+</div>
+</body>
+</html>

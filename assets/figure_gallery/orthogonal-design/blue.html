@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>正交试验设计（因素 × 水平 × 极差分析）（期刊蓝）</title>
+<!-- 模板画廊 182·正交试验设计（因素 × 水平 × 极差分析）（orthogonal-design）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent;--seq1:#DCEBF5;--seq2:#99C7E0;--seq3:#4C9CC9;--seq4:#0072B2;--seq5:#004A74}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 150px 22px 18px 4px 48px 6px 34px 22px 196px 8px;grid-template-rows:8px minmax(56.5px,auto) 22px minmax(19.5px,auto) 4px minmax(16px,auto) 2px minmax(136px,auto) 6px minmax(19.5px,auto) 8px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-point{fill:var(--point-text)}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:orthogonal-design/blue" data-mh-template="orthogonal-design">
+<div class="g">
+<div class="n ac" data-id="n1" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/2/3/3">确定因素与水平<span class="s">3 因素 × 3 水平</span></div>
+<div class="n ac" data-id="n2" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/4/3/9">正交表试验<span class="s">\(L_9(3^4)\)，共 9 次</span></div>
+<div class="n key ac" data-id="n3" data-mh-node="true" data-mh-focus="true" data-mh-row="r1-1" style="grid-area:2/10/3/11">极差分析<span class="s">\(R_j = \max K_j - \min K_j\)<br>主次 𝐴 &gt; 𝐶 &gt; 𝐵</span></div>
+<svg class="mini" data-id="ftab" style="grid-area:6/2/9/3;justify-self:start;align-self:start;width:150px;height:90px" width="150" height="90" viewBox="0 0 150 90"><polyline points="0,0.5 150,0.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="0,20.5 150,20.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="0,88.5 150,88.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text" x="0" y="11" text-anchor="start">因素</text><text class="skl f-text" x="92" y="11" text-anchor="middle">1</text><text class="skl f-text" x="116" y="11" text-anchor="middle">2</text><text class="skl f-text" x="140" y="11" text-anchor="middle">3</text><text class="skl f-text" x="0" y="32" text-anchor="start">𝐴 温度/°C</text><text class="skl f-text2" x="92" y="32" text-anchor="middle">60</text><text class="skl f-text2" x="116" y="32" text-anchor="middle">70</text><text class="skl f-text2" x="140" y="32" text-anchor="middle">80</text><text class="skl f-text" x="0" y="54" text-anchor="start">𝐵 时间/h</text><text class="skl f-text2" x="92" y="54" text-anchor="middle">2</text><text class="skl f-text2" x="116" y="54" text-anchor="middle">4</text><text class="skl f-text2" x="140" y="54" text-anchor="middle">6</text><text class="skl f-text" x="0" y="76" text-anchor="start">𝐶 浓度/%</text><text class="skl f-text2" x="92" y="76" text-anchor="middle">5</text><text class="skl f-text2" x="116" y="76" text-anchor="middle">10</text><text class="skl f-text2" x="140" y="76" text-anchor="middle">15</text></svg>
+<svg class="mini" data-id="hc" style="grid-area:6/6/7/7;justify-self:start;align-self:start;width:48px;height:15px" width="48" height="15" viewBox="0 0 48 15"><text class="skl f-text" x="8" y="7.5" text-anchor="middle">𝐴</text><text class="skl f-text" x="23" y="7.5" text-anchor="middle">𝐵</text><text class="skl f-text" x="38" y="7.5" text-anchor="middle">𝐶</text></svg>
+<svg class="mini" data-id="runs" style="grid-area:8/4/9/5;justify-self:start;align-self:start;width:18px;height:136px" width="18" height="136" viewBox="0 0 18 136"><text class="skl f-text2" x="9" y="8" text-anchor="middle">1</text><text class="skl f-text2" x="9" y="23" text-anchor="middle">2</text><text class="skl f-text2" x="9" y="38" text-anchor="middle">3</text><text class="skl f-text2" x="9" y="53" text-anchor="middle">4</text><text class="skl f-text2" x="9" y="68" text-anchor="middle">5</text><text class="skl f-text" x="9" y="83" text-anchor="middle">6</text><text class="skl f-text2" x="9" y="98" text-anchor="middle">7</text><text class="skl f-text2" x="9" y="113" text-anchor="middle">8</text><text class="skl f-text2" x="9" y="128" text-anchor="middle">9</text></svg>
+<svg class="mini" data-id="arr" style="grid-area:8/6/9/7;justify-self:start;align-self:start;width:46px;height:136px" width="46" height="136" viewBox="0 0 46 136"><rect x="0.5" y="0.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="0.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="0.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="15.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="15.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="15.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="30.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="30.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="30.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="45.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="45.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="45.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="60.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="60.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="60.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="75.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="75.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="75.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="90.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="90.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="90.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="105.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="105.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="105.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="120.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="15.5" y="120.5" width="15" height="15" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="120.5" width="15" height="15" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="1" y="76" width="14" height="14" style="fill:none;stroke:var(--point);stroke-width:2"/><rect x="16" y="76" width="14" height="14" style="fill:none;stroke:var(--point);stroke-width:2"/><rect x="31" y="76" width="14" height="14" style="fill:none;stroke:var(--point);stroke-width:2"/></svg>
+<svg class="mini" data-id="yv" style="grid-area:8/8/9/9;justify-self:start;align-self:start;width:34px;height:136px" width="34" height="136" viewBox="0 0 34 136"><text class="skl f-text2" x="34" y="8" text-anchor="end">70.6</text><text class="skl f-text2" x="34" y="23" text-anchor="end">69.2</text><text class="skl f-text2" x="34" y="38" text-anchor="end">70.3</text><text class="skl f-text2" x="34" y="53" text-anchor="end">77.4</text><text class="skl f-text2" x="34" y="68" text-anchor="end">79.5</text><text class="skl f-point" x="34" y="83" text-anchor="end">88.6</text><text class="skl f-text2" x="34" y="98" text-anchor="end">69.8</text><text class="skl f-text2" x="34" y="113" text-anchor="end">81.3</text><text class="skl f-text2" x="34" y="128" text-anchor="end">77.9</text></svg>
+<svg class="mini" data-id="eff" style="grid-area:6/10/9/11;justify-self:start;align-self:start;width:196px;height:153px" width="196" height="153" viewBox="0 0 196 153"><polyline points="0,40.5 188,40.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="0,74.5 188,74.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="12,69.8 32,10.9 52,38.4" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><polyline points="76,57 96,36.7 116,25.4" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><polyline points="140,19.2 160,45.9 180,54" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><circle cx="12" cy="69.8" r="2.5" style="fill:var(--node-fill);stroke:var(--accent);stroke-width:1"/><circle cx="32" cy="10.9" r="3" style="fill:var(--point)"/><circle cx="52" cy="38.4" r="2.5" style="fill:var(--node-fill);stroke:var(--accent);stroke-width:1"/><circle cx="76" cy="57" r="2.5" style="fill:var(--node-fill);stroke:var(--accent);stroke-width:1"/><circle cx="96" cy="36.7" r="2.5" style="fill:var(--node-fill);stroke:var(--accent);stroke-width:1"/><circle cx="116" cy="25.4" r="3" style="fill:var(--point)"/><circle cx="140" cy="19.2" r="3" style="fill:var(--point)"/><circle cx="160" cy="45.9" r="2.5" style="fill:var(--node-fill);stroke:var(--accent);stroke-width:1"/><circle cx="180" cy="54" r="2.5" style="fill:var(--node-fill);stroke:var(--accent);stroke-width:1"/><text class="skl f-text" x="32" y="84" text-anchor="middle">𝐴</text><text class="skl f-text" x="96" y="84" text-anchor="middle">𝐵</text><text class="skl f-text" x="160" y="84" text-anchor="middle">𝐶</text><text class="skl f-text2" x="188" y="33" text-anchor="end">均值</text><text class="skl f-text2" x="0" y="102" text-anchor="start">极差</text><rect x="44" y="96" width="94.4" height="10" style="fill:var(--accent)"/><rect x="44.5" y="114.5" width="54.8" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="44.5" y="132.5" width="49.6" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text" x="36" y="101" text-anchor="end">𝐴</text><text class="skl f-text" x="36" y="119" text-anchor="end">𝐶</text><text class="skl f-text" x="36" y="137" text-anchor="end">𝐵</text><text class="skl f-text2" x="143" y="101" text-anchor="start">11.8</text><text class="skl f-text2" x="104" y="119" text-anchor="start">7.0</text><text class="skl f-text2" x="99" y="137" text-anchor="start">6.3</text></svg>
+<div class="e s-main bt a-r" data-edge="s1" style="grid-area:2/3/3/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="s2" style="grid-area:2/9/3/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:4/2/5/3">a<span class="s si">因素水平表</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:4/4/5/9">b<span class="s si">正交表与指标</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:4/10/5/11">c<span class="s si">效应曲线与极差</span></div>
+<div class="tx lv-note al vb" data-id="blank" style="grid-area:8/2/9/3;justify-self:start;align-self:end">表头 1–3 为水平号；<span class="ln">\(L_9(3^4)\) 第 4 列不排因素，</span><span class="ln">作空白列估计误差</span></div>
+<div class="tx lv-note ac vm" data-id="hn" style="grid-area:6/4/7/5">号</div>
+<div class="tx lv-body ar vm" data-id="hy" style="grid-area:6/8/7/9">𝑦</div>
+<div class="tx lv-num al inl" data-id="best" style="grid-area:10/10/11/11">\(A_2 B_3 C_1\)<span class="s si">最优组合</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:12/2/13/11">b 中空白、浅、深格依次为水平 1、2、3（黑白版看方块大小），粗框为指标最好的一行；<span class="ln">c 中三点依次为水平 1–3，数据为示意</span></div>
+</div>
+</div>
+</body>
+</html>

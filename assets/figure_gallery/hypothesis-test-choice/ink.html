@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>统计检验方法选择决策图（墨白）</title>
+<!-- 模板画廊 50·统计检验方法选择决策图（hypothesis-test-choice）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 60px 8px 60px 8px 60px 8px 60px 8px 60px 8px 60px 8px 60px 8px 60px 8px;grid-template-rows:8px minmax(36px,auto) 0px minmax(14px,auto) 0px minmax(16px,auto) 0px minmax(36px,auto) 0px minmax(14px,auto) 0px minmax(16px,auto) 0px minmax(36px,auto) 0px minmax(14px,auto) 0px minmax(16px,auto) 0px minmax(36px,auto) 0px minmax(14px,auto) 0px minmax(16px,auto) 0px minmax(42px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:hypothesis-test-choice/ink" data-mh-template="hypothesis-test-choice">
+<div class="g">
+<div class="n ac" data-id="root" data-mh-node="true" style="grid-area:2/2/3/17;justify-self:center;align-self:center;width:120px;height:36px;padding:0">数据类型？</div>
+<div class="n ac" data-id="grp" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/2/9/13;justify-self:center;align-self:center;width:100px;height:36px;padding:0">比较几组？</div>
+<div class="n ac" data-id="exp" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/14/9/17;justify-self:center;align-self:center;width:116px;height:36px;padding:0">期望频数 ≥ 5？</div>
+<div class="n ac" data-id="pair" data-mh-node="true" data-mh-row="r13-13" style="grid-area:14/2/15/9;justify-self:center;align-self:center;width:100px;height:36px;padding:0">配对样本？</div>
+<div class="n ac" data-id="nv3" data-mh-node="true" data-mh-row="r13-13" style="grid-area:14/10/15/13;justify-self:center;align-self:center;width:116px;height:36px;padding:0">正态且方差齐？</div>
+<div class="n ac" data-id="dn" data-mh-node="true" data-mh-row="r19-19" style="grid-area:20/2/21/5;justify-self:center;align-self:center;width:100px;height:36px;padding:0">差值正态？</div>
+<div class="n ac" data-id="nv2" data-mh-node="true" data-mh-row="r19-19" style="grid-area:20/6/21/9;justify-self:center;align-self:center;width:116px;height:36px;padding:0">正态且方差齐？</div>
+<div class="n alt ac" data-id="lchi" data-mh-node="true" data-mh-row="r13-13" style="grid-area:14/14/15/15;justify-self:center;align-self:center;width:60px;height:36px;padding:0">卡方<span class="ln">检验</span></div>
+<div class="n alt ac" data-id="lfis" data-mh-node="true" data-mh-row="r13-13" style="grid-area:14/16/15/17;justify-self:center;align-self:center;width:60px;height:36px;padding:0">Fisher<span class="ln">精确检验</span></div>
+<div class="n alt ac" data-id="lano" data-mh-node="true" data-mh-row="r19-19" style="grid-area:20/10/21/11;justify-self:center;align-self:center;width:60px;height:36px;padding:0">单因素<span class="ln">方差分析</span></div>
+<div class="n alt ac" data-id="lkw" data-mh-node="true" data-mh-row="r19-19" style="grid-area:20/12/21/13;justify-self:center;align-self:center;width:60px;height:36px;padding:0">K–W<span class="ln">检验</span></div>
+<div class="n alt ac" data-id="lpt" data-mh-node="true" data-mh-row="r25-25" style="grid-area:26/2/27/3;justify-self:center;align-self:center;width:60px;height:36px;padding:0">配对<span class="ln">𝑡 检验</span></div>
+<div class="n alt ac" data-id="lsr" data-mh-node="true" data-mh-row="r25-25" style="grid-area:26/4/27/5;justify-self:center;align-self:center;width:60px;height:36px;padding:0">符号秩<span class="ln">检验</span></div>
+<div class="n alt ac" data-id="lit" data-mh-node="true" data-mh-row="r25-25" style="grid-area:26/6/27/7;justify-self:center;align-self:center;width:60px;height:36px;padding:0">独立样本<span class="ln">𝑡 检验</span></div>
+<div class="n key ac" data-id="lrs" data-mh-node="true" data-mh-focus="true" data-mh-row="r25-25" style="grid-area:26/8/27/9;justify-self:center;align-self:center;width:60px;height:36px;padding:0">秩和<span class="ln">检验</span></div>
+<div class="e s-main bl" data-edge="s0" style="grid-area:4/9/5/10;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s0" style="grid-area:3/9/4/10;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s0" style="grid-area:4/7/5/10;align-self:center;height:0;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s0" style="grid-area:4/7/5/8;align-self:end;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s0" style="grid-area:5/7/8/8;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s0" style="grid-area:4/9/5/16;align-self:center;height:0;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s0" style="grid-area:4/15/5/16;align-self:end;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s0" style="grid-area:5/15/8/16;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s1" style="grid-area:10/7/11/8;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s1" style="grid-area:9/7/10/8;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s1" style="grid-area:10/5/11/8;align-self:center;height:0;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s1" style="grid-area:10/5/11/6;align-self:end;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s1" style="grid-area:11/5/14/6;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s1" style="grid-area:10/7/11/12;align-self:center;height:0;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s1" style="grid-area:10/11/11/12;align-self:end;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s1" style="grid-area:11/11/14/12;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s2" style="grid-area:10/15/11/16;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s2" style="grid-area:9/15/10/16;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s2" style="grid-area:10/14/11/16;align-self:center;height:0;margin-left:29.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s2" style="grid-area:10/14/11/15;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s2" style="grid-area:11/14/14/15;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bt" data-edge="s2" style="grid-area:10/15/11/17;align-self:center;height:0;margin-left:3.5px;margin-right:29.5px"></div>
+<div class="e s-main bl" data-edge="s2" style="grid-area:10/16/11/17;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s2" style="grid-area:11/16/14/17;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl" data-edge="s3" style="grid-area:16/5/17/6;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s3" style="grid-area:15/5/16/6;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s3" style="grid-area:16/3/17/6;align-self:center;height:0;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s3" style="grid-area:16/3/17/4;align-self:end;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s3" style="grid-area:17/3/20/4;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s3" style="grid-area:16/5/17/8;align-self:center;height:0;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s3" style="grid-area:16/7/17/8;align-self:end;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s3" style="grid-area:17/7/20/8;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s4" style="grid-area:16/11/17/12;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s4" style="grid-area:15/11/16/12;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s4" style="grid-area:16/10/17/12;align-self:center;height:0;margin-left:29.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s4" style="grid-area:16/10/17/11;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s4" style="grid-area:17/10/20/11;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bt" data-edge="s4" style="grid-area:16/11/17/13;align-self:center;height:0;margin-left:3.5px;margin-right:29.5px"></div>
+<div class="e s-main bl" data-edge="s4" style="grid-area:16/12/17/13;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s4" style="grid-area:17/12/20/13;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl" data-edge="s5" style="grid-area:22/3/23/4;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s5" style="grid-area:21/3/22/4;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s5" style="grid-area:22/2/23/4;align-self:center;height:0;margin-left:29.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s5" style="grid-area:22/2/23/3;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s5" style="grid-area:23/2/27/3;margin-left:29.5px;margin-right:29.5px;margin-bottom:39px"></div>
+<div class="e s-main bt" data-edge="s5" style="grid-area:22/3/23/5;align-self:center;height:0;margin-left:3.5px;margin-right:29.5px"></div>
+<div class="e s-main bl" data-edge="s5" style="grid-area:22/4/23/5;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s5" style="grid-area:23/4/27/5;margin-left:29.5px;margin-right:29.5px;margin-bottom:39px"></div>
+<div class="e s-main bl" data-edge="s6" style="grid-area:22/7/23/8;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s6" style="grid-area:21/7/22/8;margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="s6" style="grid-area:22/6/23/8;align-self:center;height:0;margin-left:29.5px;margin-right:3.5px"></div>
+<div class="e s-main bl" data-edge="s6" style="grid-area:22/6/23/7;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s6" style="grid-area:23/6/27/7;margin-left:29.5px;margin-right:29.5px;margin-bottom:39px"></div>
+<div class="e s-main bt" data-edge="s6" style="grid-area:22/7/23/9;align-self:center;height:0;margin-left:3.5px;margin-right:29.5px"></div>
+<div class="e s-main bl" data-edge="s6" style="grid-area:22/8/23/9;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="s6" style="grid-area:23/8/27/9;margin-left:29.5px;margin-right:29.5px;margin-bottom:39px"></div>
+<div class="tx lv-note al vt" data-id="ttl" style="grid-area:2/2/3/5">检验方法选择<span class="s">按数据特点逐级判断</span></div>
+<div class="tx lv-note ar vm" data-id="y0" style="grid-area:6/6/7/7">数值型</div>
+<div class="tx lv-note al vm" data-id="n0x" style="grid-area:6/16/7/17">分类型</div>
+<div class="tx lv-note ar vm" data-id="y1" style="grid-area:12/4/13/5">两组</div>
+<div class="tx lv-note al vm" data-id="n1x" style="grid-area:12/12/13/13">多组</div>
+<div class="tx lv-note ar vm" data-id="y1e" style="grid-area:12/14/13/15;padding:0px 34px 0px 0px">是</div>
+<div class="tx lv-note al vm" data-id="n1e" style="grid-area:12/16/13/17;padding:0px 0px 0px 34px">否</div>
+<div class="tx lv-note ar vm" data-id="y2" style="grid-area:18/2/19/3">是</div>
+<div class="tx lv-note al vm" data-id="n2x" style="grid-area:18/8/19/9">否</div>
+<div class="tx lv-note ar vm" data-id="y2m" style="grid-area:18/10/19/11;padding:0px 34px 0px 0px">是</div>
+<div class="tx lv-note al vm" data-id="n2m" style="grid-area:18/12/19/13;padding:0px 0px 0px 34px">否</div>
+<div class="tx lv-note ar vm" data-id="y3" style="grid-area:24/2/25/3;padding:0px 34px 0px 0px">是</div>
+<div class="tx lv-note al vm" data-id="n3x" style="grid-area:24/4/25/5;padding:0px 0px 0px 34px">否</div>
+<div class="tx lv-note ar vm" data-id="y3i" style="grid-area:24/6/25/7;padding:0px 34px 0px 0px">是</div>
+<div class="tx lv-note al vm" data-id="n3i" style="grid-area:24/8/25/9;padding:0px 0px 0px 34px">否</div>
+<div class="tx lv-note al vb" data-id="foot" style="grid-area:22/10/27/17;padding:0px 0px 0px 2px">秩和检验即 Mann–Whitney 𝑈<span class="ln">符号秩即 Wilcoxon，K–W 即 Kruskal–Wallis</span><span class="ln">正态但方差不齐时改用 Welch 𝑡</span><span class="ln">多组配对：重复测量方差分析或 Friedman</span><span class="ln">粗框为本文选用（示意）</span></div>
+</div>
+</div>
+</body>
+</html>

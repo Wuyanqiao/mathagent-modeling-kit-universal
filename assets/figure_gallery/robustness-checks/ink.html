@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>稳健性检验汇总（替换变量—换样本—换模型—安慰剂）（墨白）</title>
+<!-- 模板画廊 143·稳健性检验汇总（替换变量—换样本—换模型—安慰剂）（robustness-checks）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 64px 8px 150px 12px 214px 12px 76px 8px;grid-template-rows:8px minmax(17px,auto) 6px minmax(18px,auto) 8px minmax(18px,auto) 2px minmax(18px,auto) 8px minmax(18px,auto) 2px minmax(18px,auto) 8px minmax(18px,auto) 2px minmax(18px,auto) 8px minmax(18px,auto) 2px minmax(18px,auto) 6px minmax(18px,auto) 20px minmax(17px,auto) 6px minmax(70px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:robustness-checks/ink" data-mh-template="robustness-checks">
+<div class="g">
+<div class="rule rh" data-id="rl0" style="grid-area:3/2/4/9"></div>
+<div class="rule rh" data-id="rl1" style="grid-area:5/2/6/9"></div>
+<div class="rule rh" data-id="rl2" style="grid-area:9/2/10/9"></div>
+<div class="rule rh" data-id="rl3" style="grid-area:13/2/14/9"></div>
+<div class="rule rh" data-id="rl4" style="grid-area:17/2/18/9"></div>
+<div class="rule rh" data-id="rl5" style="grid-area:21/2/22/9"></div>
+<svg class="mini" data-id="coef" style="grid-area:4/6/21/7;justify-self:center;align-self:start;width:214px;height:202px" width="214" height="202" viewBox="0 0 214 202"><polyline points="47.2,0 47.2,202" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="128.2,0 128.2,202" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="93.7,9 161.7,9" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><rect x="123.7" y="5" width="8" height="8" style="fill:var(--accent)"/><polyline points="85.9,35 161.7,35" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="123.8" cy="35" r="3" style="fill:var(--line)"/><polyline points="95,55 169.5,55" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="132.3" cy="55" r="3" style="fill:var(--line)"/><polyline points="89.1,81 162.3,81" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="125.7" cy="81" r="3" style="fill:var(--line)"/><polyline points="97,101 162.3,101" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="129.6" cy="101" r="3" style="fill:var(--line)"/><polyline points="76.7,127 159,127" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="117.9" cy="127" r="3" style="fill:var(--line)"/><polyline points="84.6,147 170.8,147" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="127.7" cy="147" r="3" style="fill:var(--line)"/><polyline points="86.5,173 157.1,173" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="121.8" cy="173" r="3" style="fill:var(--line)"/><polyline points="26.4,193 70.8,193" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="48.6" cy="193" r="3" style="fill:var(--line)"/></svg>
+<svg class="mini" data-id="tick" style="grid-area:22/6/23/7;justify-self:center;align-self:start;width:214px;height:18px" width="214" height="18" viewBox="0 0 214 18"><polyline points="47.2,0 47.2,3" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="47.2" y="10" text-anchor="middle">0</text><polyline points="112.5,0 112.5,3" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="112.5" y="10" text-anchor="middle">0.1</text><polyline points="177.8,0 177.8,3" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="177.8" y="10" text-anchor="middle">0.2</text><polyline points="0,0.5 214,0.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="plac" style="grid-area:26/2/27/7;justify-self:center;align-self:center;width:448px;height:70px" width="448" height="70" viewBox="0 0 448 70"><polyline points="40,64.5 420,64.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><rect x="50.5" y="62.4" width="10" height="1.1" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="62.5" y="60.3" width="10" height="3.2" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="74.5" y="57.1" width="10" height="6.4" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="86.5" y="51.9" width="10" height="11.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="98.5" y="45.6" width="10" height="17.9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="110.5" y="37.2" width="10" height="26.3" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="122.5" y="28.8" width="10" height="34.7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="134.5" y="20.4" width="10" height="43.1" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="146.5" y="14.1" width="10" height="49.4" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="158.5" y="9.9" width="10" height="53.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="170.5" y="9.9" width="10" height="53.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="182.5" y="14.1" width="10" height="49.4" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="194.5" y="20.4" width="10" height="43.1" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="206.5" y="28.8" width="10" height="34.7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="218.5" y="37.2" width="10" height="26.3" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="230.5" y="45.6" width="10" height="17.9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="242.5" y="51.9" width="10" height="11.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="254.5" y="57.1" width="10" height="6.4" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="266.5" y="60.3" width="10" height="3.2" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="278.5" y="62.4" width="10" height="1.1" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><polyline points="170.5,4 170.5,64" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="390.5,14 390.5,64" style="fill:none;stroke:var(--point);stroke-width:2;stroke-linejoin:round"/><text class="skl f-text" x="384" y="10" text-anchor="end">真实估计值</text><text class="skl f-text2" x="44" y="10" text-anchor="start">安慰剂估计值</text></svg>
+<div class="e s-dep bl a-d-l" data-edge="e1" style="grid-area:21/8/26/9;margin-left:37.5px;margin-right:37.5px"></div>
+<div class="tx lv-note al vm" data-id="h_c" style="grid-area:2/2/3/3">类别</div>
+<div class="tx lv-note al vm" data-id="h_i" style="grid-area:2/4/3/5">设定</div>
+<div class="tx lv-note ac vm" data-id="h_p" style="grid-area:2/6/3/7">系数与 95% CI</div>
+<div class="tx lv-note ar vm" data-id="h_v" style="grid-area:2/8/3/9">系数</div>
+<div class="tx lv-body al vm c-accent" data-id="k0" style="grid-area:4/2/5/3">基准</div>
+<div class="tx lv-body al vm" data-id="k1" style="grid-area:6/2/9/3">替换变量</div>
+<div class="tx lv-body al vm" data-id="k2" style="grid-area:10/2/13/3">调整样本</div>
+<div class="tx lv-body al vm" data-id="k3" style="grid-area:14/2/17/3">更换模型</div>
+<div class="tx lv-body al vm" data-id="k4" style="grid-area:18/2/21/3">其他检验</div>
+<div class="tx lv-body al vm c-text" data-id="i0" style="grid-area:4/4/5/5">基准回归（双向 FE）</div>
+<div class="tx lv-note al vm c-text" data-id="i1" style="grid-area:6/4/7/5">被解释变量换为 OP 法</div>
+<div class="tx lv-note al vm c-text" data-id="i2" style="grid-area:8/4/9/5">核心变量换为词频法</div>
+<div class="tx lv-note al vm c-text" data-id="i3" style="grid-area:10/4/11/5">剔除直辖市样本</div>
+<div class="tx lv-note al vm c-text" data-id="i4" style="grid-area:12/4/13/5">连续变量缩尾 1%</div>
+<div class="tx lv-note al vm c-text" data-id="i5" style="grid-area:14/4/15/5">改用系统 GMM</div>
+<div class="tx lv-note al vm c-text" data-id="i6" style="grid-area:16/4/17/5">标准误聚类到行业</div>
+<div class="tx lv-note al vm c-text" data-id="i7" style="grid-area:18/4/19/5">解释变量滞后一期</div>
+<div class="tx lv-note al vm c-text" data-id="i8" style="grid-area:20/4/21/5">安慰剂：随机处理组</div>
+<div class="tx lv-body ar vm c-text" data-id="v0" style="grid-area:4/8/5/9">0.124∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v1" style="grid-area:6/8/7/9">0.118∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v2" style="grid-area:8/8/9/9">0.131∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v3" style="grid-area:10/8/11/9">0.121∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v4" style="grid-area:12/8/13/9">0.127∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v5" style="grid-area:14/8/15/9">0.109∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v6" style="grid-area:16/8/17/9">0.124∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v7" style="grid-area:18/8/19/9">0.115∗∗∗</div>
+<div class="tx lv-note ar vm c-text2" data-id="v8" style="grid-area:20/8/21/9">0.003</div>
+<div class="tx lv-title al inl" data-id="pb" style="grid-area:24/2/25/7">安慰剂检验：随机分配处理 500 次<span class="s si">虚线为 0</span></div>
+<div class="tx lv-note ar vm" data-id="pn" style="grid-area:26/8/27/9">真实估计值<span class="ln">落在安慰剂</span><span class="ln">分布之外</span></div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:28/2/29/9">∗∗∗ 表示 1% 水平显著；每项检验只改一处设定；系数与分布均为示意</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>对比实验设计（基线 / 消融 / 本文）（雾蓝灰）</title>
+<!-- 模板画廊 39·对比实验设计（基线 / 消融 / 本文）（experiment-design）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 30px 0px 18px 0px 104px 10px 38px 0px 38px 0px 38px 0px 38px 16px 58px 6px 58px 6px 58px 8px;grid-template-rows:8px minmax(15px,auto) 4px minmax(30px,auto) 10px minmax(28px,auto) 4px minmax(28px,auto) 4px minmax(28px,auto) 20px minmax(28px,auto) 4px minmax(28px,auto) 20px minmax(30px,auto) 14px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:experiment-design/mist" data-mh-template="experiment-design">
+<div class="g">
+<div class="grp" data-id="gb" style="grid-area:6/2/11/21;margin:-8px"></div>
+<div class="grp" data-id="ga" style="grid-area:12/2/15/21;margin:-8px"></div>
+<div class="grp" data-id="gf" style="grid-area:16/2/17/21;margin:-8px"></div>
+<div class="n ac" data-id="b1" data-mh-node="true" data-mh-col="c5-5" style="grid-area:6/6/7/7">ARIMA</div>
+<div class="n ac" data-id="b2" data-mh-node="true" data-mh-col="c5-5" style="grid-area:8/6/9/7">LSTM</div>
+<div class="n ac" data-id="b3" data-mh-node="true" data-mh-col="c5-5" style="grid-area:10/6/11/7">GCN-LSTM</div>
+<div class="n ac" data-id="a1" data-mh-node="true" data-mh-col="c5-5" style="grid-area:12/6/13/7">去掉注意力</div>
+<div class="n ac" data-id="a2" data-mh-node="true" data-mh-col="c5-5" style="grid-area:14/6/15/7">去掉外部特征</div>
+<div class="n key ac" data-id="f1" data-mh-node="true" data-mh-focus="true" data-mh-col="c5-5" style="grid-area:16/6/17/7">本文方法</div>
+<svg class="mini" data-id="mods" style="grid-area:6/8/17/15;justify-self:start;align-self:start;width:152px;height:222px" width="152" height="222" viewBox="0 0 152 222"><rect x="14" y="9" width="10" height="10" style="fill:var(--accent)"/><rect x="52.5" y="9.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="90.5" y="9.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="128.5" y="9.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="14" y="41" width="10" height="10" style="fill:var(--accent)"/><rect x="52.5" y="41.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="90.5" y="41.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="128.5" y="41.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="14" y="73" width="10" height="10" style="fill:var(--accent)"/><rect x="52" y="73" width="10" height="10" style="fill:var(--accent)"/><rect x="90.5" y="73.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="128.5" y="73.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="14" y="121" width="10" height="10" style="fill:var(--accent)"/><rect x="52" y="121" width="10" height="10" style="fill:var(--accent)"/><rect x="90.5" y="121.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="128" y="121" width="10" height="10" style="fill:var(--accent)"/><rect x="14" y="153" width="10" height="10" style="fill:var(--accent)"/><rect x="52" y="153" width="10" height="10" style="fill:var(--accent)"/><rect x="90" y="153" width="10" height="10" style="fill:var(--accent)"/><rect x="128.5" y="153.5" width="9" height="9" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="14" y="202" width="10" height="10" style="fill:var(--accent)"/><rect x="52" y="202" width="10" height="10" style="fill:var(--accent)"/><rect x="90" y="202" width="10" height="10" style="fill:var(--accent)"/><rect x="128" y="202" width="10" height="10" style="fill:var(--accent)"/></svg>
+<svg class="mini" data-id="scores" style="grid-area:6/16/17/21;justify-self:start;align-self:start;width:186px;height:222px" width="186" height="222" viewBox="0 0 186 222"><rect x="2.5" y="9.5" width="51" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="66.5" y="9.5" width="51" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="130.5" y="9.5" width="6.3" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="2.5" y="41.5" width="40.7" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="66.5" y="41.5" width="44.1" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="130.5" y="41.5" width="27.4" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="2.5" y="73.5" width="33.6" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="66.5" y="73.5" width="38" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="130.5" y="73.5" width="38" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="2.5" y="121.5" width="30.1" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="66.5" y="121.5" width="34.2" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="130.5" y="121.5" width="41.2" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="2.5" y="153.5" width="32.1" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="66.5" y="153.5" width="36.5" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="130.5" y="153.5" width="46.1" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="2" y="202" width="26.9" height="10" style="fill:var(--accent)"/><rect x="66" y="202" width="31.4" height="10" style="fill:var(--accent)"/><rect x="130" y="202" width="52" height="10" style="fill:var(--accent)"/></svg>
+<div class="e s-dep bt" data-edge="abl1" style="grid-area:16/4/17/5;align-self:center;height:0;margin-left:13px;margin-right:0px"></div>
+<div class="e s-dep bl bt rtl" data-edge="abl1" style="grid-area:12/4/13/5;align-self:end;height:calc(50% + 0.5px);margin-left:8.5px;margin-right:5px"></div>
+<div class="e s-dep bl bb rbl" data-edge="abl1" style="grid-area:16/4/17/5;align-self:start;height:calc(50% + 0.5px);margin-left:8.5px;margin-right:5px"></div>
+<div class="e s-dep bl" data-edge="abl1" style="grid-area:13/4/16/5;margin-left:8.5px;margin-right:8.5px"></div>
+<div class="e s-dep bt a-r" data-edge="abl1" style="grid-area:12/4/13/5;align-self:center;height:0;margin-left:13px;margin-right:0px"></div>
+<div class="e s-dep bl bt rtl" data-edge="abl2" style="grid-area:14/4/15/5;align-self:end;height:calc(50% + 0.5px);margin-left:8.5px;margin-right:5px"></div>
+<div class="e s-dep bl" data-edge="abl2" style="grid-area:15/4/16/5;margin-left:8.5px;margin-right:8.5px"></div>
+<div class="e s-dep bt a-r" data-edge="abl2" style="grid-area:14/4/15/5;align-self:center;height:0;margin-left:13px;margin-right:0px"></div>
+<div class="tx lv-note ac vm" data-id="gb_t" style="grid-area:6/2/11/3">基线<span class="ln">方法</span></div>
+<div class="tx lv-note ac vm" data-id="ga_t" style="grid-area:12/2/15/3">消融<span class="ln">实验</span></div>
+<div class="tx lv-note ac vm" data-id="gf_t" style="grid-area:16/2/17/3">本文<span class="ln">方法</span></div>
+<div class="tx lv-note ac vb" data-id="h_grp" style="grid-area:2/6/5/7">组别</div>
+<div class="tx lv-note ac vm" data-id="h_mod" style="grid-area:2/8/3/15">模型组成</div>
+<div class="tx lv-note ac vm" data-id="h_met" style="grid-area:2/16/3/21">评价指标（条越短越好）</div>
+<div class="tx lv-note ac vb" data-id="hm1" style="grid-area:4/8/5/9">时序<span class="ln">编码</span></div>
+<div class="tx lv-note ac vb" data-id="hm2" style="grid-area:4/10/5/11">空间<span class="ln">图卷积</span></div>
+<div class="tx lv-note ac vb" data-id="hm3" style="grid-area:4/12/5/13">注意力</div>
+<div class="tx lv-note ac vb" data-id="hm4" style="grid-area:4/14/5/15">外部<span class="ln">特征</span></div>
+<div class="tx lv-note ac vb" data-id="hk1" style="grid-area:4/16/5/17">MAPE</div>
+<div class="tx lv-note ac vb" data-id="hk2" style="grid-area:4/18/5/19">RMSE</div>
+<div class="tx lv-note ac vb" data-id="hk3" style="grid-area:4/20/5/21">训练用时</div>
+<div class="tx lv-note al vm" data-id="foot" style="grid-area:18/2/19/21">实心方块＝含该模块；消融组由本文方法逐一去掉一个模块得到（左侧连线）。<span class="ln">各组用同一数据划分、重复 5 次取平均；条长按各列最大值归一（示意）</span></div>
+</div>
+</div>
+</body>
+</html>

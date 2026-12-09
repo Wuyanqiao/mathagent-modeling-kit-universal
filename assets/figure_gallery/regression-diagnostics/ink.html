@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>回归建模与诊断流程（墨白）</title>
+<!-- 模板画廊 47·回归建模与诊断流程（regression-diagnostics）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 112px 32px 54px 8px 54px 8px 54px 8px 54px 32px 120px 8px;grid-template-rows:8px minmax(17px,auto) 8px minmax(56.5px,auto) 16px minmax(28px,auto) 8px minmax(34px,auto) 4px minmax(18.5px,auto) 16px minmax(42px,auto) 14px minmax(14px,auto) 2px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-u-l::after{content:"";position:absolute;width:0;height:0;top:0;left:-4.05px;border-bottom:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-stage.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-6.15px;border-left:10.8px solid var(--c);border-top:4.65px solid transparent;border-bottom:4.65px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:regression-diagnostics/ink" data-mh-template="regression-diagnostics">
+<div class="g">
+<div class="grp" data-id="g1" style="grid-area:2/2/13/3;margin:-8px"></div>
+<div class="grp" data-id="g2" style="grid-area:2/4/13/11;margin:-8px"></div>
+<div class="grp" data-id="g3" style="grid-area:2/12/13/13;margin:-8px"></div>
+<div class="n ac" data-id="vars" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r3-3" style="grid-area:4/2/5/3">变量设定<span class="s">被解释变量 𝑦<br>解释、控制变量</span></div>
+<div class="n ac" data-id="sel" data-mh-node="true" data-mh-col="c1-1" style="grid-area:8/2/11/3">变量筛选<span class="s">逐步回归<br>或 LASSO</span></div>
+<div class="n key ac" data-id="ols" data-mh-node="true" data-mh-focus="true" data-mh-row="r3-3" style="grid-area:4/4/5/11">OLS 估计<span class="s">回归系数与标准误<br>拟合优度 𝑅²</span></div>
+<div class="n alt ac lv-note" data-id="d1" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/4/7/5">VIF</div>
+<div class="n alt ac lv-note" data-id="d2" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/6/7/7">White</div>
+<div class="n alt ac lv-note" data-id="d3" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/8/7/9">DW</div>
+<div class="n alt ac lv-note" data-id="d4" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/10/7/11">JB</div>
+<div class="n ac" data-id="fix" data-mh-node="true" data-mh-col="c11-11" style="grid-area:4/12/7/13">修正方法<span class="s">稳健标准误<br>加权最小二乘<br>替换核心变量<br>更换样本区间</span></div>
+<div class="n out ac" data-id="final" data-mh-node="true" data-mh-col="c11-11" style="grid-area:12/12/13/13">最终模型与解释<span class="s">系数与稳健性</span></div>
+<svg class="mini" data-id="p1" style="grid-area:8/4/9/5;justify-self:center;align-self:center;width:50px;height:34px" width="50" height="34" viewBox="0 0 50 34"><polyline points="0,33.5 50,33.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><rect x="3.5" y="22.5" width="6" height="10" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="13.5" y="18.5" width="6" height="14" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="23" y="2" width="7" height="31" style="fill:var(--accent)"/><rect x="33.5" y="24.5" width="6" height="8" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="43.5" y="20.5" width="5" height="12" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><polyline points="0,10 50,10" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="p2" style="grid-area:8/6/9/7;justify-self:center;align-self:center;width:50px;height:34px" width="50" height="34" viewBox="0 0 50 34"><polyline points="0,17 50,17" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="2,14 48,1" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="2,20 48,33" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><circle cx="4" cy="16" r="1.5" style="fill:var(--line2)"/><circle cx="8" cy="19" r="1.5" style="fill:var(--line2)"/><circle cx="13" cy="14" r="1.5" style="fill:var(--line2)"/><circle cx="17" cy="21" r="1.5" style="fill:var(--line2)"/><circle cx="22" cy="11" r="1.5" style="fill:var(--line2)"/><circle cx="26" cy="23" r="1.5" style="fill:var(--line2)"/><circle cx="31" cy="9" r="1.5" style="fill:var(--line2)"/><circle cx="35" cy="25" r="1.5" style="fill:var(--line2)"/><circle cx="40" cy="6" r="1.5" style="fill:var(--line2)"/><circle cx="44" cy="28" r="1.5" style="fill:var(--line2)"/><circle cx="47" cy="4" r="1.5" style="fill:var(--line2)"/><circle cx="46" cy="31" r="1.5" style="fill:var(--line2)"/></svg>
+<svg class="mini" data-id="p3" style="grid-area:8/8/9/9;justify-self:center;align-self:center;width:50px;height:34px" width="50" height="34" viewBox="0 0 50 34"><line x1="0" y1="33.5" x2="50" y2="33.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,16.5 7.1,11.9 12.2,8.4 17.3,10.7 22.4,15.9 27.6,21.1 32.7,24 37.8,21.7 42.9,16.5 48,11.3" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/></svg>
+<div class="mini mbars" data-id="p4" style="grid-area:8/10/9/11;justify-self:center;align-self:center;width:50px;height:34px;gap:1.3px"><div style="width:6px;height:4.6px;background:var(--bar-base)"></div><div style="width:6px;height:12.5px;background:var(--bar-base)"></div><div style="width:6px;height:23.8px;background:var(--bar-base)"></div><div style="width:6px;height:31.7px;background:var(--bar-base)"></div><div style="width:6px;height:22.4px;background:var(--bar-base)"></div><div style="width:6px;height:11.2px;background:var(--bar-base)"></div><div style="width:6px;height:4px;background:var(--bar-base)"></div></div>
+<svg class="mini" data-id="coef" style="grid-area:8/12/9/13;justify-self:center;align-self:center;width:120px;height:34px" width="120" height="34" viewBox="0 0 120 34"><polyline points="14,0 14,34" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="44,5 98,5" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><circle cx="71" cy="5" r="3" style="fill:var(--accent)"/><polyline points="38,13 96,13" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="67" cy="13" r="2.5" style="fill:var(--line)"/><polyline points="48,21 104,21" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="76" cy="21" r="2.5" style="fill:var(--line)"/><polyline points="34,29 100,29" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="67" cy="29" r="2.5" style="fill:var(--line)"/></svg>
+<div class="e s-main bl a-d-l" data-edge="a1" style="grid-area:5/2/8/3;margin-left:55.5px;margin-right:55.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="a2" style="grid-area:11/2/12/3;margin-left:55.5px;margin-right:55.5px"></div>
+<div class="e s-main bl" data-edge="b1" style="grid-area:5/7/6/8;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:3.5px"></div>
+<div class="e s-main bt" data-edge="b1" style="grid-area:5/4/6/8;align-self:center;height:0;margin-left:26.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="b1" style="grid-area:5/4/6/5;align-self:end;height:calc(50% + 0.5px);margin-left:26.5px;margin-right:26.5px"></div>
+<div class="e s-main bt" data-edge="b1" style="grid-area:5/6/6/8;align-self:center;height:0;margin-left:26.5px;margin-right:3.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="b1" style="grid-area:5/6/6/7;align-self:end;height:calc(50% + 0.5px);margin-left:26.5px;margin-right:26.5px"></div>
+<div class="e s-main bt" data-edge="b1" style="grid-area:5/7/6/9;align-self:center;height:0;margin-left:3.5px;margin-right:26.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="b1" style="grid-area:5/8/6/9;align-self:end;height:calc(50% + 0.5px);margin-left:26.5px;margin-right:26.5px"></div>
+<div class="e s-main bt" data-edge="b1" style="grid-area:5/7/6/11;align-self:center;height:0;margin-left:3.5px;margin-right:26.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="b1" style="grid-area:5/10/6/11;align-self:end;height:calc(50% + 0.5px);margin-left:26.5px;margin-right:26.5px"></div>
+<div class="e s-stage bt a-r" data-edge="s1" style="grid-area:2/3/13/4;align-self:center;height:0;margin-left:8px;margin-right:8px"></div>
+<div class="e s-stage bt a-r" data-edge="s2" style="grid-area:2/11/13/12;align-self:center;height:0;margin-left:8px;margin-right:8px"></div>
+<div class="e s-minor br bb rbr" data-edge="fb" style="grid-area:14/12/15/13;align-self:start;height:calc(50% + 0.5px);margin-left:56px;margin-right:59.5px"></div>
+<div class="e s-minor bl" data-edge="fb" style="grid-area:13/12/14/13;margin-left:59.5px;margin-right:59.5px;margin-top:8px"></div>
+<div class="e s-minor bt" data-edge="fb" style="grid-area:14/8/15/13;align-self:center;height:0;margin-left:0px;margin-right:64px"></div>
+<div class="e s-minor bl bb rbl" data-edge="fb" style="grid-area:14/7/15/8;align-self:start;height:calc(50% + 0.5px);margin-left:3.5px;margin-right:0px"></div>
+<div class="e s-minor bl a-u-l" data-edge="fb" style="grid-area:13/7/14/8;margin-left:3.5px;margin-right:3.5px;margin-top:8px"></div>
+<div class="tx lv-title al vm" data-id="h1" style="grid-area:2/2/3/3">变量与模型设定</div>
+<div class="tx lv-title al vm" data-id="h2" style="grid-area:2/4/3/11">估计与诊断</div>
+<div class="tx lv-title al vm" data-id="h3" style="grid-area:2/12/3/13">修正与稳健性</div>
+<div class="tx lv-body ac vm" data-id="eq" style="grid-area:12/2/13/3">𝑦 = 𝑋𝛽 + 𝜀</div>
+<div class="tx lv-note ac vm" data-id="q1" style="grid-area:10/4/11/5">共线性</div>
+<div class="tx lv-note ac vm" data-id="q2" style="grid-area:10/6/11/7">异方差</div>
+<div class="tx lv-note ac vm" data-id="q3" style="grid-area:10/8/11/9">自相关</div>
+<div class="tx lv-note ac vm" data-id="q4" style="grid-area:10/10/11/11">正态性</div>
+<div class="tx lv-note ac vm" data-id="pass" style="grid-area:12/4/13/11">四项都通过即可解释系数，否则先修正</div>
+<div class="tx lv-note ac vm" data-id="coefc" style="grid-area:10/12/11/13">系数与区间（示意）</div>
+<div class="tx lv-note ac vm" data-id="fbl" style="grid-area:16/4/17/13">诊断不过：修正后重新估计</div>
+</div>
+</div>
+</body>
+</html>

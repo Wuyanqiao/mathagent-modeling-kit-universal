@@ -1,0 +1,229 @@
+﻿\documentclass[UTF8,a4paper,zihao=-4,AutoFakeBold]{ctexart}
+% ABSTRACT_PROFILE=stats
+% ============================================================================
+% 全国大学生统计建模大赛论文模板（依据 2026 年第十二届大赛参赛须知）
+%   · 默认生成匿名版（官方提交用）：不排封面、不排致谢；PDF 中不得出现学校、
+%     队员、指导老师等任何身份信息。
+%   · 取消下方 \mhfulltrue 的注释才排封面与致谢——只作 Word/存档参考的完整版，
+%     不能作为官方提交 PDF。
+%   · 英文摘要默认不写；工作区说明（CLAUDE.md）含 MH_STATS_EN_ABSTRACT=1 时，
+%     才取消 \mhenabstracttrue 的注释并写英文摘要。
+%   · 顺序：摘要页 →（英文摘要）→ 目录 → 表格和插图清单 → 正文（页码从 1 起，
+%     正文首页再排题目）→ 参考文献 → 附录 →（完整版）致谢。
+%   · 版式：A4，上下 2.54 cm、左右 3.17 cm；正文宋体小四、固定 24 磅行距（表格单倍）、
+%     段前段后 0、首行缩进 2 字符；标题层次 一、（黑体小三）/（一）（楷体四号）/
+%     1.（宋体小四加粗）/①（宋体小四，用 \ssection{...}）；图题置图下、表题置表上，
+%     均为宋体小四，“图1”与图名之间空两格；图、表、公式全文连续编号，公式编号 (1) 右对齐。
+% ============================================================================
+\newif\ifmhfull        % 完整版开关：默认 false = 匿名版
+\newif\ifmhenabstract  % 英文摘要开关：默认 false = 不写英文摘要
+% \mhfulltrue
+% \mhenabstracttrue
+% 论文题目只在这里填一次：摘要页、正文首页和完整版封面共用。
+\newcommand{\mhpapertitle}{[论文标题]}
+
+\usepackage[a4paper,top=2.54cm,bottom=2.54cm,left=3.17cm,right=3.17cm]{geometry}
+% 固定 24 磅行距：小四（12 bp）的基本行距是 14.4 bp，14.4 bp × 1.6667 ≈ 24 bp。
+% ⛔ 不要改这里的行距、字号或页边距来“挤”摘要或正文。
+\linespread{1.6667}
+\setlength{\parskip}{0pt}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKfamilyfont{fsgb}{fsGB2312.ttf}
+\newcommand{\fsgb}{\CJKfamily{fsgb}}
+\setCJKfamilyfont{fzxbsong}{fzxbsongti.TTF}
+\newcommand{\fzxbsong}{\CJKfamily{fzxbsong}}
+% ⛔ 固定中文引号字体：防加粗段引号跟随 \textbf→黑体、开引号字形像后引号。
+%   正文用 \songti(宋体系)，引号锁 SimSun 与正文一致；加粗/西文环境字形都开闭分明。
+%   ⛔ 用 \setCJKfamilyfont+\CJKfamily 机制(加粗段有效)，不用 \newCJKfontfamily(加粗段失效)。
+\setCJKfamilyfont{mhquote}[AutoFakeBold]{SimSun}
+\usepackage{newunicodechar}
+\newunicodechar{“}{{\CJKfamily{mhquote}\char"201C}}
+\newunicodechar{”}{{\CJKfamily{mhquote}\char"201D}}
+\newunicodechar{‘}{{\CJKfamily{mhquote}\char"2018}}
+\newunicodechar{’}{{\CJKfamily{mhquote}\char"2019}}
+\ctexset{autoindent=2em}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{needspace}
+\usepackage{etoolbox}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{threeparttable}
+% 图题、表题：宋体小四；“图1”“表1”与名称之间空两格；表题写在表格上方、图题写在图下方。
+\DeclareCaptionLabelFormat{mhlabel}{#1#2}
+\DeclareCaptionLabelSeparator{mhtwo}{\hspace{2em}}
+\captionsetup{font=normalsize,labelformat=mhlabel,labelsep=mhtwo,justification=centering,skip=6pt}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+% 表格内单倍行距（官方：全文固定 24 磅，表格除外）。
+\AtBeginEnvironment{table}{\linespread{1}\selectfont}
+\AtBeginEnvironment{longtable}{\linespread{1}\selectfont}
+\newcolumntype{C}[1]{>{\zihao{5}\songti\centering\arraybackslash}p{#1}}
+
+\usepackage{titlesec}
+\usepackage{pifont}
+% 标题行固定 24 磅；段前段后 0。中文字体字身较高，标题紧接标题时 TeX 会自动加大间距，
+% 这里在标题内部关掉该补偿，使标题与上一行的基线距离也恰为 24 磅（正文不受影响）。
+\newcommand{\mhfixedline}{\setlength{\baselineskip}{24bp}\setlength{\lineskiplimit}{-\maxdimen}}
+\ctexset{
+    section={format={\heiti\zihao{-3}\mhfixedline},name={,、},aftername={},number=\chinese{section},beforeskip=0pt,afterskip=0pt},
+    subsection={format={\kaishu\zihao{4}\mhfixedline},name={（,）},aftername={},number=\chinese{subsection},beforeskip=0pt,afterskip=0pt},
+    subsubsection={format={\songti\zihao{-4}\bfseries\mhfixedline},aftername={},number=\arabic{subsubsection}.,beforeskip=0pt,afterskip=0pt}
+}
+\titlespacing{\section}{0pt}{0pt}{0pt}
+\titlespacing{\subsection}{2em}{0pt}{0pt}
+\titlespacing{\subsubsection}{2em}{0pt}{0pt}
+% 第四级标题 ①②③（宋体小四）：\ssection{标题}
+% 带圈数字按中文字符排（用宋体字形），否则会落到西文字体里缺字。
+\xeCJKsetcharclass{"2460}{"2473}{1}
+\newcounter{ssection}[subsubsection]
+\renewcommand{\thessection}{{\songti\symbol{\numexpr"245F+\value{ssection}\relax}}}
+\newcommand{\ssection}[1]{%
+  \par\noindent\hspace*{2em}\refstepcounter{ssection}{\songti\thessection#1}\par
+}
+\setlength{\parindent}{2em}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\thepage}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\thepage}}
+
+\usepackage{hyperref}
+\hypersetup{hidelinks,pdfauthor={},pdfsubject={},pdfkeywords={}}
+% 参考文献：上标顺序编码（GB/T 7714—2015），正文直接用 \cite{key}。
+\usepackage[numbers,square,super,sort&compress]{natbib}
+\setlength{\bibsep}{0pt}
+\renewcommand{\bibfont}{\songti\zihao{-4}}
+
+\usepackage{setspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{listings}
+% 代码清单的行号与边框收在版心内（官方页边距：上下 2.54 cm、左右 3.17 cm，行号不得伸进左边距）。
+\lstset{language=Python,basicstyle=\small\ttfamily,breaklines=true,frame=single,numbers=left,numberstyle=\tiny,numbersep=6pt,xleftmargin=2.5em,xrightmargin=0.5em,showstringspaces=false,columns=flexible,keepspaces=true}
+
+% 前置部分与后置部分的标题：黑体四号、居中。
+\newcommand{\mhfronttitle}[1]{\section*{\centering\heiti\zihao{4} #1}}
+\newcommand{\mhbackmattertitle}[1]{\clearpage\phantomsection\addcontentsline{toc}{section}{#1}\mhfronttitle{#1}}
+\renewcommand{\bibsection}{\phantomsection\addcontentsline{toc}{section}{参考文献}\mhfronttitle{参考文献}}
+% 目录到三级标题；“表格和插图清单”一个总标题，先列表格、后列插图。
+\setcounter{tocdepth}{3}
+\usepackage{titletoc}
+\titlecontents{section}[0pt]{\songti\zihao{-4}}{\thecontentslabel}{}{\titlerule*[0.5pc]{.}\contentspage}
+\titlecontents{subsection}[2em]{\songti\zihao{-4}}{\thecontentslabel}{}{\titlerule*[0.5pc]{.}\contentspage}
+\titlecontents{subsubsection}[4em]{\songti\zihao{-4}}{\thecontentslabel\hspace{0.4em}}{}{\titlerule*[0.5pc]{.}\contentspage}
+% 编号放进定宽盒：“表9”“表10”之后的名称起点对齐，编号与名称之间至少空两格。
+\titlecontents{table}[0pt]{\songti\zihao{-4}}{\makebox[4.5em][l]{\tablename\thecontentslabel}}{}{\titlerule*[0.5pc]{.}\contentspage}
+\titlecontents{figure}[0pt]{\songti\zihao{-4}}{\makebox[4.5em][l]{\figurename\thecontentslabel}}{}{\titlerule*[0.5pc]{.}\contentspage}
+\makeatletter
+\renewcommand{\tableofcontents}{\mhfronttitle{目\hspace{1em}录}\@starttoc{toc}}
+\renewcommand{\listoftables}{\mhfronttitle{表格和插图清单}\@starttoc{lot}}
+\renewcommand{\listoffigures}{\par\@starttoc{lof}}
+\makeatother
+
+
+\begin{document}
+
+% ==================== 封面（仅完整版；匿名版不排）====================
+\ifmhfull
+\pagenumbering{gobble}
+\thispagestyle{empty}
+{\heiti\zihao{3} 作品编号：TJJM}\par
+\vspace*{5.5cm}
+\begin{center}
+\fzxbsong
+{\zihao{-2} \textbf{[竞赛年份]}年（第[届数]届）全国大学生统计建模大赛}\\
+\vspace*{20pt}
+{\zihao{1}参~赛~作~品}
+\end{center}\par
+\vspace*{4.5cm}
+\begin{center}
+\zihao{-3}\fsgb
+\renewcommand{\arraystretch}{2}
+\setlength{\tabcolsep}{5mm}
+\begin{tabular}{r>{\centering\arraybackslash}p{9cm}}
+参赛学校：&[学校名称]\\\cline{2-2}
+论文题目：&\mhpapertitle\\\cline{2-2}
+参赛队员：&[队员1]~[队员2]~[队员3]\\\cline{2-2}
+指导老师：&[指导老师]\\\cline{2-2}
+\end{tabular}
+\end{center}
+\clearpage
+\fi
+
+% ==================== 摘要页 ====================
+\pagenumbering{Roman}
+\pdfbookmark[1]{摘要}{mh-abstract}
+{\centering\fzxbsong\zihao{3}\mhfixedline \mhpapertitle\par}
+\section*{\centering\heiti\zihao{4} 摘要}
+
+[中文摘要内容：500--700 字，与关键词收在本页；按研究问题分段，每段以“研究问题一”或“针对研究问题一”开头，写明具名方法与真实数值结果，各用 1--3 处加粗突出关键方法/结果；使用模拟数据时如实写明]
+
+\noindent{\heiti 关键词：}[关键词1]；[关键词2]；[关键词3]；[关键词4]；[关键词5]
+
+% ==================== 英文摘要（仅开关打开时）====================
+\ifmhenabstract
+\clearpage
+\pdfbookmark[1]{Abstract}{mh-abstract-en}
+\section*{\centering\zihao{4}\bfseries Abstract}
+
+[English abstract: faithful to the same methods, data and numerical results as the Chinese abstract]
+
+\noindent\textbf{Keywords:} [keyword1]; [keyword2]; [keyword3]; [keyword4]; [keyword5]
+\fi
+
+% ==================== 目录（到三级标题）====================
+\clearpage
+\pdfbookmark[1]{目录}{mh-toc}
+\tableofcontents
+
+% ==================== 表格和插图清单（先表后图）====================
+\clearpage
+\pdfbookmark[1]{表格和插图清单}{mh-lists}
+\listoftables
+\listoffigures
+
+% ==================== 正文（页码从 1 起，正文首页再排题目）====================
+\clearpage
+\pagenumbering{arabic}
+\label{mh:body-start}
+{\centering\fzxbsong\zihao{3}\mhfixedline \mhpapertitle\par}
+
+% 章节文件：按 TOPIC_PLAN.md 的“论文结构”设计（问题描述、指标选择、数据描述、模型建立、
+% 求解和检验、结果分析解释、结论建议），文件名和数量可按实际调整，并同步这里的 \input。
+\input{sections/1_introduction.tex}
+\input{sections/2_method.tex}
+\input{sections/3_data.tex}
+\input{sections/4_analysis.tex}
+\input{sections/5_results.tex}
+\input{sections/6_conclusion.tex}
+\label{mh:body-end}
+
+% ==================== 参考文献 ====================
+\bibliographystyle{gbt7714-numerical}
+\bibliography{references}
+
+% ==================== 附录 ====================
+\mhbackmattertitle{附录}
+
+[附录内容：核心代码、补充表格等]
+
+% ==================== 致谢（仅完整版；匿名版不排）====================
+\ifmhfull
+\mhbackmattertitle{致谢}
+
+[致谢内容]
+\fi
+
+\end{document}

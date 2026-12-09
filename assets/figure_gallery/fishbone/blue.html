@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>鱼骨图 / 因果分析（期刊蓝）</title>
+<!-- 模板画廊 36·鱼骨图 / 因果分析（fishbone）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 16px 0px 52px 0px 40px 0px 40px 4px 52px 0px 40px 0px 40px 4px 52px 0px 40px 0px 40px 14px 100px 8px;grid-template-rows:8px minmax(15px,auto) 4px minmax(28px,auto) 0px minmax(20px,auto) 0px minmax(20px,auto) 0px minmax(20px,auto) 0px minmax(16px,auto) 0px minmax(20px,auto) 0px minmax(20px,auto) 0px minmax(20px,auto) 0px minmax(28px,auto) 12px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-stage.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-6.15px;border-left:10.8px solid var(--c);border-top:4.65px solid transparent;border-bottom:4.65px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:fishbone/blue" data-mh-template="fishbone">
+<div class="g">
+<div class="n ac" data-id="t1" data-mh-node="true" data-mh-col="c5-7" data-mh-row="r3-3" style="grid-area:4/6/5/9">用户行为</div>
+<div class="n ac" data-id="d1" data-mh-node="true" data-mh-col="c5-7" data-mh-row="r19-19" style="grid-area:20/6/21/9">外部环境</div>
+<div class="n ac" data-id="t2" data-mh-node="true" data-mh-col="c11-13" data-mh-row="r3-3" style="grid-area:4/12/5/15">车辆供给</div>
+<div class="n ac" data-id="d2" data-mh-node="true" data-mh-col="c11-13" data-mh-row="r19-19" style="grid-area:20/12/21/15">站点布局</div>
+<div class="n ac" data-id="t3" data-mh-node="true" data-mh-col="c17-19" data-mh-row="r3-3" style="grid-area:4/18/5/21">调度策略</div>
+<div class="n ac" data-id="d3" data-mh-node="true" data-mh-col="c17-19" data-mh-row="r19-19" style="grid-area:20/18/21/21">信息预测</div>
+<div class="n key ac" data-id="head" data-mh-node="true" data-mh-focus="true" style="grid-area:10/22/15/23">早高峰热点站<span class="ln">无车可借</span></div>
+<svg class="mini" data-id="bones" style="grid-area:6/4/19/21;justify-self:start;align-self:start;width:404px;height:136px" width="404" height="136" viewBox="0 0 404 136"><polyline points="92,0 132,68" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="92,136 132,68" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="228,0 268,68" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="228,136 268,68" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="364,0 404,68" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="364,136 404,68" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="2,19.5 103.5,19.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="2,76.5 127,76.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="2,39.5 115.2,39.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="2,96.5 115.2,96.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="2,59.5 127,59.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="2,116.5 103.5,116.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="138,19.5 239.5,19.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="138,76.5 263,76.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="138,39.5 251.2,39.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="138,96.5 251.2,96.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="138,59.5 263,59.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="138,116.5 239.5,116.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="274,19.5 375.5,19.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="274,76.5 399,76.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="274,39.5 387.2,39.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="274,96.5 387.2,96.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="274,59.5 399,59.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="274,116.5 375.5,116.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/></svg>
+<div class="e s-stage bt a-r" data-edge="spine" style="grid-area:12/4/13/22;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-note ac vm" data-id="k1" style="grid-area:2/6/3/9">需求侧</div>
+<div class="tx lv-note ac vm" data-id="k2" style="grid-area:2/12/3/15">供给侧</div>
+<div class="tx lv-note ac vm" data-id="k3" style="grid-area:2/18/3/21">运营侧</div>
+<div class="tx lv-note al vm" data-id="tail" style="grid-area:12/2/13/3"></div>
+<div class="tx lv-note ac vb" data-id="hq" style="grid-area:8/22/9/23">待分析的问题</div>
+<div class="tx lv-num ac vt" data-id="kpi" style="grid-area:16/22/21/23;padding:4px 0px 0px 0px">23%<span class="s">早高峰缺车站点<br>占比（示意）</span></div>
+<div class="tx lv-note al vm" data-id="foot" style="grid-area:22/4/23/23">每条小骨写一个能用数据检验的原因；先按三类归并，再逐条量化排序（示意）</div>
+<div class="tx lv-note ar vb" data-id="t11" style="grid-area:6/4/7/7;padding:0px 4px 2px 0px">通勤集中早高峰</div>
+<div class="tx lv-note ar vb" data-id="t12" style="grid-area:8/4/9/7;padding:0px 4px 2px 0px">潮汐单向出行</div>
+<div class="tx lv-note ar vb" data-id="t13" style="grid-area:10/4/11/7;padding:0px 4px 2px 0px">短途接驳需求大</div>
+<div class="tx lv-note ar vt" data-id="d11" style="grid-area:14/4/15/7;padding:2px 4px 0px 0px">降雨与气温变化</div>
+<div class="tx lv-note ar vt" data-id="d12" style="grid-area:16/4/17/7;padding:2px 4px 0px 0px">地铁换乘客流</div>
+<div class="tx lv-note ar vt" data-id="d13" style="grid-area:18/4/19/7;padding:2px 4px 0px 0px">节假日出行波动</div>
+<div class="tx lv-note ar vb" data-id="t21" style="grid-area:6/10/7/13;padding:0px 4px 2px 0px">故障车占用车位</div>
+<div class="tx lv-note ar vb" data-id="t22" style="grid-area:8/10/9/13;padding:0px 4px 2px 0px">投放总量不足</div>
+<div class="tx lv-note ar vb" data-id="t23" style="grid-area:10/10/11/13;padding:0px 4px 2px 0px">车辆周转偏慢</div>
+<div class="tx lv-note ar vt" data-id="d21" style="grid-area:14/10/15/13;padding:2px 4px 0px 0px">热点站容量偏小</div>
+<div class="tx lv-note ar vt" data-id="d22" style="grid-area:16/10/17/13;padding:2px 4px 0px 0px">站点间距过大</div>
+<div class="tx lv-note ar vt" data-id="d23" style="grid-area:18/10/19/13;padding:2px 4px 0px 0px">地铁口缺少站点</div>
+<div class="tx lv-note ar vb" data-id="t31" style="grid-area:6/16/7/19;padding:0px 4px 2px 0px">以夜间调度为主</div>
+<div class="tx lv-note ar vb" data-id="t32" style="grid-area:8/16/9/19;padding:0px 4px 2px 0px">调度车辆有限</div>
+<div class="tx lv-note ar vb" data-id="t33" style="grid-area:10/16/11/19;padding:0px 4px 2px 0px">调度路线固定</div>
+<div class="tx lv-note ar vt" data-id="d31" style="grid-area:14/16/15/19;padding:2px 4px 0px 0px">需求预测滞后</div>
+<div class="tx lv-note ar vt" data-id="d32" style="grid-area:16/16/17/19;padding:2px 4px 0px 0px">数据更新延迟</div>
+<div class="tx lv-note ar vt" data-id="d33" style="grid-area:18/16/19/19;padding:2px 4px 0px 0px">缺少实时监测</div>
+</div>
+</div>
+</body>
+</html>

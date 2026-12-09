@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>倾向得分匹配（PSM）流程（雾蓝灰）</title>
+<!-- 模板画廊 140·倾向得分匹配（PSM）流程（psm-matching）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 168px 16px 168px 16px 168px 8px;grid-template-rows:8px minmax(19.5px,auto) 8px minmax(56.5px,auto) 12px minmax(104px,auto) 4px minmax(15px,auto) 24px minmax(56.5px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:psm-matching/mist" data-mh-template="psm-matching">
+<div class="g">
+<div class="n ac" data-id="n1" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/2/5/3">Logit 估计倾向得分<span class="s">𝑒(𝑥) = 𝑃(𝐷 = 1 | 𝑥)<br>协变量：规模、年龄等</span></div>
+<div class="n key ac" data-id="n2" data-mh-node="true" data-mh-focus="true" data-mh-row="r3-3" style="grid-area:4/4/5/5">1 : 1 近邻匹配<span class="s">卡尺 0.05，有放回<br>剔除共同支撑域外样本</span></div>
+<div class="n ac" data-id="n3" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/6/5/7">平衡性检验<span class="s">标准化偏差 &lt; 10%<br>匹配后 𝑡 检验不显著</span></div>
+<div class="n out ac" data-id="att" data-mh-node="true" style="grid-area:10/4/11/7">估计平均处理效应 ATT<span class="s">\(\mathrm{ATT} = E(Y_1 - Y_0 | D = 1)\)<br>再换核匹配、半径匹配复核</span></div>
+<svg class="mini" data-id="dist" style="grid-area:6/2/7/3;justify-self:center;align-self:center;width:168px;height:104px" width="168" height="104" viewBox="0 0 168 104"><polyline points="25.5,4 25.5,100" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="141.5,4 141.5,100" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><rect x="12" y="48" width="13" height="4" style="fill:var(--accent)"/><rect x="26.5" y="44" width="13" height="8" style="fill:var(--accent)"/><rect x="41" y="40" width="13" height="12" style="fill:var(--accent)"/><rect x="55.5" y="34" width="13" height="18" style="fill:var(--accent)"/><rect x="70" y="26" width="13" height="26" style="fill:var(--accent)"/><rect x="84.5" y="20" width="13" height="32" style="fill:var(--accent)"/><rect x="99" y="16" width="13" height="36" style="fill:var(--accent)"/><rect x="113.5" y="22" width="13" height="30" style="fill:var(--accent)"/><rect x="128" y="30" width="13" height="22" style="fill:var(--accent)"/><rect x="142.5" y="40" width="13" height="12" style="fill:var(--accent)"/><rect x="12.5" y="53.5" width="12" height="39" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="27" y="53.5" width="12" height="35" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="41.5" y="53.5" width="12" height="29" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="56" y="53.5" width="12" height="23" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="70.5" y="53.5" width="12" height="17" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="85" y="53.5" width="12" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="99.5" y="53.5" width="12" height="7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="114" y="53.5" width="12" height="4" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="128.5" y="53.5" width="12" height="2" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="143" y="53.5" width="12" height="1" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><polyline points="8,52.5 162,52.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text" x="30" y="10" text-anchor="start">处理组</text><text class="skl f-text2" x="138" y="94" text-anchor="end">对照组</text></svg>
+<svg class="mini" data-id="match" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:168px;height:104px" width="168" height="104" viewBox="0 0 168 104"><text class="skl f-text" x="0" y="8" text-anchor="start">处理组</text><polyline points="0,24.5 168,24.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="0,79.5 168,79.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="0" y="96" text-anchor="start">对照组</text><polyline points="30,28 34,76" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="62,28 66,76" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="95,28 99,76" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="128,28 131,76" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><circle cx="30" cy="24.5" r="3.5" style="fill:var(--accent)"/><circle cx="62" cy="24.5" r="3.5" style="fill:var(--accent)"/><circle cx="95" cy="24.5" r="3.5" style="fill:var(--accent)"/><circle cx="128" cy="24.5" r="3.5" style="fill:var(--accent)"/><circle cx="16" cy="79.5" r="3.5" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="34" cy="79.5" r="3.5" style="fill:var(--line)"/><circle cx="48" cy="79.5" r="3.5" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="66" cy="79.5" r="3.5" style="fill:var(--line)"/><circle cx="82" cy="79.5" r="3.5" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="99" cy="79.5" r="3.5" style="fill:var(--line)"/><circle cx="113" cy="79.5" r="3.5" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="131" cy="79.5" r="3.5" style="fill:var(--line)"/><circle cx="152" cy="79.5" r="3.5" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/></svg>
+<svg class="mini" data-id="love" style="grid-area:6/6/7/7;justify-self:center;align-self:center;width:168px;height:104px" width="168" height="104" viewBox="0 0 168 104"><text class="skl f-text" x="0" y="10" text-anchor="start">规模</text><text class="skl f-text" x="0" y="27" text-anchor="start">年龄</text><text class="skl f-text" x="0" y="44" text-anchor="start">杠杆率</text><text class="skl f-text" x="0" y="61" text-anchor="start">ROA</text><text class="skl f-text" x="0" y="78" text-anchor="start">行业</text><polyline points="70.5,2 70.5,86" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="51.5,2 51.5,86" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="89.5,2 89.5,86" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="78,10 146,10" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="68,27 125,27" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="85,44 114,44" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="77,61 139,61" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="64,78 101,78" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><circle cx="150" cy="10" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="129" cy="27" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="118" cy="44" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="142" cy="61" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="104" cy="78" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="78" cy="10" r="3.5" style="fill:var(--accent)"/><circle cx="64" cy="27" r="3.5" style="fill:var(--accent)"/><circle cx="81" cy="44" r="3.5" style="fill:var(--accent)"/><circle cx="74" cy="61" r="3.5" style="fill:var(--accent)"/><circle cx="60" cy="78" r="3.5" style="fill:var(--accent)"/><circle cx="56" cy="97" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><text class="skl f-text2" x="64" y="97" text-anchor="start">匹配前</text><circle cx="114" cy="97" r="3.5" style="fill:var(--accent)"/><text class="skl f-text2" x="122" y="97" text-anchor="start">匹配后</text></svg>
+<div class="e s-main bt a-r" data-edge="e1" style="grid-area:4/3/5/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e2" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:9/6/10/7;margin-left:83.5px;margin-right:83.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">估计倾向得分</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/5">b<span class="s si">卡尺内近邻匹配</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:2/6/3/7">c<span class="s si">平衡性检验</span></div>
+<div class="tx lv-note ac vm" data-id="c1" style="grid-area:8/2/9/3">虚线之间为共同支撑域</div>
+<div class="tx lv-note ac vm" data-id="c2" style="grid-area:8/4/9/5">实心点为配上的对照样本</div>
+<div class="tx lv-note ac vm" data-id="c3" style="grid-area:8/6/9/7">标准化偏差，点线为 ±10%</div>
+<div class="tx lv-note al vm" data-id="lim" style="grid-area:10/2/11/3">PSM 只能平衡可观测变量；<span class="ln">不可观测的混杂要配合 DID、</span><span class="ln">工具变量等方法</span></div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:12/2/13/7">示例：处理组 412 家、对照组 3 680 家企业，匹配后 405 对；分布与数字均为示意</div>
+</div>
+</div>
+</body>
+</html>

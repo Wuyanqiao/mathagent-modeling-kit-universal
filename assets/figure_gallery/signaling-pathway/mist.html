@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>信号通路 / 作用机制示意（雾蓝灰）</title>
+<!-- 模板画廊 105·信号通路 / 作用机制示意（signaling-pathway）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 40px 16px 128px 24px 128px 24px 128px 8px;grid-template-rows:8px minmax(44px,auto) 14px minmax(56px,auto) 14px minmax(28px,auto) 14px minmax(28px,auto) 20px minmax(28px,auto) 16px minmax(100px,auto) 16px minmax(28px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.ell{border-radius:50%}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.b{font-size:13px}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.t-d-l::after{content:"";position:absolute;bottom:0;left:-5.5px;width:10px;height:1px;background:var(--c)}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:signaling-pathway/mist" data-mh-template="signaling-pathway">
+<div class="g">
+<div class="n ell ac" data-id="lig" data-mh-node="true" data-mh-col="c5-5" style="grid-area:2/6/3/7;justify-self:center;align-self:center;width:80px;height:28px;padding:0">生长因子</div>
+<div class="n key ac" data-id="drug" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:100px;height:28px;padding:0">PI3K 抑制剂</div>
+<div class="n ac" data-id="pik" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7;justify-self:center;align-self:center;width:96px;height:28px;padding:0">PI3K</div>
+<div class="n ac" data-id="akt" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7;justify-self:center;align-self:center;width:96px;height:28px;padding:0">AKT</div>
+<div class="n ac" data-id="mtor" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5;justify-self:center;align-self:center;width:96px;height:28px;padding:0">mTOR</div>
+<div class="n ac" data-id="bad" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r9-9" style="grid-area:10/6/11/7;justify-self:center;align-self:center;width:96px;height:28px;padding:0">BAD / FOXO</div>
+<div class="n ac" data-id="gsk" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r7-7" style="grid-area:8/8/9/9;justify-self:center;align-self:center;width:96px;height:28px;padding:0">GSK-3β</div>
+<div class="n ac" data-id="bcat" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r9-9" style="grid-area:10/8/11/9;justify-self:center;align-self:center;width:96px;height:28px;padding:0">β-catenin</div>
+<div class="n ac" data-id="tcf" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r11-11" style="grid-area:12/8/13/9;justify-self:center;align-self:center;width:110px;height:36px;padding:0">TCF/LEF<span class="s">靶基因 c-Myc</span></div>
+<div class="n ac" data-id="prot" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r11-11" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:100px;height:28px;padding:0">蛋白质合成</div>
+<div class="n out ac" data-id="ef1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r13-13" style="grid-area:14/4/15/5;justify-self:center;align-self:center;width:100px;height:28px;padding:0">细胞生长</div>
+<div class="n out ac" data-id="ef2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r13-13" style="grid-area:14/6/15/7;justify-self:center;align-self:center;width:100px;height:28px;padding:0">细胞凋亡</div>
+<div class="n out ac" data-id="ef3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r13-13" style="grid-area:14/8/15/9;justify-self:center;align-self:center;width:100px;height:28px;padding:0">细胞增殖</div>
+<svg class="mini" data-id="mem" style="grid-area:4/4/5/9;justify-self:center;align-self:center;width:432px;height:56px" width="432" height="56" viewBox="0 0 432 56"><rect x="0" y="23" width="432" height="10" style="fill:var(--alt-fill)"/><polyline points="0,23 432,23" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="0,33 432,33" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><ellipse cx="216" cy="28" rx="23" ry="27.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl b f-text" x="216" y="21" text-anchor="middle">受体</text><text class="skl f-text2" x="216" y="36" text-anchor="middle">RTK</text></svg>
+<svg class="mini" data-id="nuc" style="grid-area:12/4/13/9;justify-self:center;align-self:center;width:432px;height:100px;pointer-events:none" width="432" height="100" viewBox="0 0 432 100"><ellipse cx="362" cy="50" rx="68" ry="49" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;pointer-events:visiblePainted"/><text class="skl f-text2" x="340" y="22" text-anchor="middle" style="pointer-events:visiblePainted">细胞核</text></svg>
+<svg class="mini" data-id="leg" style="grid-area:2/8/3/9;justify-self:start;align-self:center;width:128px;height:44px" width="128" height="44" viewBox="0 0 128 44"><polyline points="18,7 37.4,7" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="44,7 36.4,10.55 36.4,3.45" style="fill:var(--line)"/><text class="skl f-text2" x="50" y="7" text-anchor="start">促进</text><polyline points="18,22 43.5,22" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><line x1="43.5" y1="27" x2="43.5" y2="17" style="stroke:var(--line);stroke-width:1"/><text class="skl f-text2" x="50" y="22" text-anchor="start">抑制</text><polyline points="18,37 37.4,37" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polygon points="44,37 36.4,40.55 36.4,33.45" style="fill:var(--line2)"/><text class="skl f-text2" x="50" y="37" text-anchor="start">间接作用</text></svg>
+<svg class="mini" data-id="i1" style="grid-area:6/4/7/7;justify-self:center;align-self:center;width:280px;height:28px;pointer-events:none" width="280" height="28" viewBox="0 0 280 28"><polyline points="114,14 164.5,14" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round;pointer-events:visiblePainted"/><line x1="164.5" y1="19" x2="164.5" y2="9" style="stroke:var(--line);stroke-width:1;pointer-events:visiblePainted"/></svg>
+<svg class="mini" data-id="i2" style="grid-area:8/6/9/9;justify-self:center;align-self:center;width:280px;height:28px;pointer-events:none" width="280" height="28" viewBox="0 0 280 28"><polyline points="112,14 164.5,14" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round;pointer-events:visiblePainted"/><line x1="164.5" y1="19" x2="164.5" y2="9" style="stroke:var(--line);stroke-width:1;pointer-events:visiblePainted"/></svg>
+<svg class="mini" data-id="i3" style="grid-area:8/8/11/9;justify-self:center;align-self:center;width:128px;height:76px;pointer-events:none" width="128" height="76" viewBox="0 0 128 76"><polyline points="64,28 64,44.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round;pointer-events:visiblePainted"/><line x1="59" y1="44.5" x2="69" y2="44.5" style="stroke:var(--line);stroke-width:1;pointer-events:visiblePainted"/></svg>
+<div class="e s-main bl a-d-l" data-edge="a1" style="grid-area:2/6/4/7;margin-left:63.5px;margin-right:63.5px;margin-top:36px"></div>
+<div class="e s-main bl a-d-l" data-edge="a2" style="grid-area:5/6/6/7;margin-left:63.5px;margin-right:63.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="a3" style="grid-area:7/6/8/7;margin-left:63.5px;margin-right:63.5px"></div>
+<div class="e s-main bt" data-edge="a4" style="grid-area:8/4/9/7;align-self:center;height:0;margin-left:68px;margin-right:112px"></div>
+<div class="e s-main bl bt rtl" data-edge="a4" style="grid-area:8/4/9/5;align-self:end;height:calc(50% + 0.5px);margin-left:63.5px;margin-right:60px"></div>
+<div class="e s-main bl a-d-l" data-edge="a4" style="grid-area:9/4/10/5;margin-left:63.5px;margin-right:63.5px"></div>
+<div class="e s-main bl t-d-l" data-edge="i4" style="grid-area:9/6/10/7;margin-left:63.5px;margin-right:63.5px;margin-bottom:3px"></div>
+<div class="e s-main bl a-d-l" data-edge="a5" style="grid-area:11/8/13/9;margin-left:63.5px;margin-right:63.5px;margin-bottom:68px"></div>
+<div class="e s-minor bl a-d-l" data-edge="a7" style="grid-area:11/4/13/5;margin-left:63.5px;margin-right:63.5px;margin-bottom:64px"></div>
+<div class="e s-main bl a-d-l" data-edge="a8" style="grid-area:12/4/14/5;margin-left:63.5px;margin-right:63.5px;margin-top:64px"></div>
+<div class="e s-main bl a-d-l" data-edge="a9" style="grid-area:11/6/14/7;margin-left:63.5px;margin-right:63.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="a10" style="grid-area:12/8/14/9;margin-left:63.5px;margin-right:63.5px;margin-top:68px"></div>
+<div class="tx lv-note al vm" data-id="r_ex" style="grid-area:2/2/3/3">胞外</div>
+<div class="tx lv-note al vm" data-id="r_mb" style="grid-area:4/2/5/3">细胞膜</div>
+<div class="tx lv-note al vm" data-id="r_cy" style="grid-area:6/2/11/3">胞质</div>
+<div class="tx lv-note al vm" data-id="l_in" style="grid-area:11/8/12/9;padding:0px 0px 0px 70px;justify-self:start;align-self:center">入核</div>
+</div>
+</div>
+</body>
+</html>

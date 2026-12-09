@@ -1,0 +1,188 @@
+{
+ "version": 1,
+ "note": "Layout references for the AI figure pipeline (house style 4). Each figure is a CC BY 4.0 journal figure and is used only as a composition skeleton; text, data, shapes and colours are never copied. The prompt says so in its REFERENCE section. Files are pinned by sha256; a mismatch means the image is not sent. Attribution and changes: THIRD_PARTY_NOTICES.md in this folder.",
+ "license_allowed": [
+  "CC BY 4.0",
+  "CC BY 3.0"
+ ],
+ "not_assigned": {
+  "scene_strip": "S24 (Science 2020) withheld: its licence statement contradicts itself (CC BY 4.0 plus a non-commercial clause); scene_strip is drawn from text only."
+ },
+ "refs": {
+  "hero_orbit": {
+   "id": "S18b",
+   "source_figure": "S18",
+   "file": "ref_en1_hero_orbit__S18b.png",
+   "sha256": "ef2b5fdf0d9263cda9fd00e2af696aba3718e1a07dbfe2f0078061a8d4b0ac2d",
+   "size": [
+    1445,
+    855
+   ],
+   "bytes": 239104,
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "authors": "Belsky DW, Caspi A, Arseneault L, et al.",
+   "title": "Quantification of the pace of biological aging in humans through a blood test, the DunedinPoAm DNA methylation algorithm",
+   "journal": "eLife",
+   "year": 2020,
+   "figure": "Figure 1",
+   "part": "lower half of Figure 1",
+   "doi": "10.7554/eLife.54870",
+   "url": "https://doi.org/10.7554/eLife.54870",
+   "copyright": "© 2020, Belsky et al",
+   "changes": "Cropped to the lower half (the central gear and five satellites); the upper timeline, line chart and divider removed; alpha channel removed; converted to PNG.",
+   "ref_note_en": "REFERENCE: the attached image is a published journal figure (CC BY 4.0) given only as a layout reference. Borrow only its skeleton: one central hub, short thick spokes at clock positions, and unboxed satellites around it. Make the hub much larger than in the reference. No round icon badges, and no titles or lines of text of the reference's kind: satellites carry only what FIGURE lists. Copy none of its text, icons, people or subject matter.",
+   "credit": "Belsky DW, Caspi A, Arseneault L, et al. Quantification of the pace of biological aging in humans through a blood test, the DunedinPoAm DNA methylation algorithm. eLife 2020, Figure 1 (lower half of Figure 1), doi:10.7554/eLife.54870. © 2020, Belsky et al. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: Cropped to the lower half (the central gear and five satellites); the upper timeline, line chart and divider removed; alpha channel removed; converted to PNG."
+  },
+  "ring_cycle": {
+   "id": "S05a_flat",
+   "source_figure": "S05",
+   "file": "ref_en2_ring_cycle__S05a_flat.png",
+   "sha256": "b28ca336b11614c8fa7db1ff98b3f8d30669d7d90dfdcc34c81849ead8fc6ba5",
+   "size": [
+    763,
+    607
+   ],
+   "bytes": 34184,
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "authors": "M Bran A, Cox S, Schilter O, et al.",
+   "title": "Augmenting large language models with chemistry tools",
+   "journal": "Nature Machine Intelligence",
+   "year": 2024,
+   "figure": "Fig. 1a",
+   "part": "the ring in the middle of Fig. 1a",
+   "doi": "10.1038/s42256-024-00832-8",
+   "url": "https://doi.org/10.1038/s42256-024-00832-8",
+   "copyright": "© The Author(s) 2024",
+   "changes": "Cropped to the ring in the middle of panel a (with its short in and out arrows and the note box below), about 5:4; the text lists at left and right and the third-party photograph at right lie outside the crop; converted to grayscale and the purple-to-pink gradient of the ring and other saturated areas flattened to one flat gray; alpha channel removed; converted to PNG. The original figure also contains a third-party photograph (IBM Research, CC BY-ND 2.0), which was cropped out and is not distributed.",
+   "ref_note_en": "REFERENCE: the attached image is a published journal figure (CC BY 4.0), turned into flat gray, given only as a layout reference. Borrow its skeleton only: one thick segmented ring as the backbone, step names outside the ring and written horizontally, and a core object in the centre. Use the flat solid ring colours that the Colours line gives, never a gradient, and draw the centre object much larger. Ignore its arrows and lines outside the ring and the note box under it. Copy none of its text, icons or subject matter.",
+   "credit": "M Bran A, Cox S, Schilter O, et al. Augmenting large language models with chemistry tools. Nature Machine Intelligence 2024, Fig. 1a (the ring in the middle of Fig. 1a), doi:10.1038/s42256-024-00832-8. © The Author(s) 2024. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: Cropped to the ring in the middle of panel a (with its short in and out arrows and the note box below), about 5:4; the text lists at left and right and the third-party photograph at right lie outside the crop; converted to grayscale and the purple-to-pink gradient of the ring and other saturated areas flattened to one flat gray; alpha channel removed; converted to PNG. The original figure also contains a third-party photograph (IBM Research, CC BY-ND 2.0), which was cropped out and is not distributed."
+  },
+  "mosaic_panels": {
+   "id": "S01",
+   "source_figure": "S01",
+   "file": "ref_en3_mosaic_panels__S01.png",
+   "sha256": "651665ed9c6337ff6a7b4131b079439a0091fed0e7db153dccd2dfefa66be822",
+   "size": [
+    1536,
+    1163
+   ],
+   "bytes": 654590,
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "authors": "Jin S, Guerrero-Juarez CF, Zhang L, et al.",
+   "title": "Inference and analysis of cell-cell communication using CellChat",
+   "journal": "Nature Communications",
+   "year": 2021,
+   "figure": "Fig. 1",
+   "part": "whole Fig. 1",
+   "doi": "10.1038/s41467-021-21246-9",
+   "url": "https://doi.org/10.1038/s41467-021-21246-9",
+   "copyright": "© The Author(s) 2021",
+   "changes": "Panel letters a-e and the QR code painted out in white; scaled down to a long side of 1536 px; converted to PNG.",
+   "ref_note_en": "REFERENCE: the attached image is a published journal figure (CC BY 4.0) given only as a layout reference. Its upper panels are nearly equal; do not copy that: the panel that FIGURE makes the largest is clearly the largest, placed where FIGURE says. Borrow only: panels of different kinds of drawing, each with a short bold title and small directly labelled items, and a full-width strip at the bottom when FIGURE asks for one. Do not copy its black frames or grey title strips, and ignore its rainbow colour rows, legends and axis plots. Copy none of its text, letters, data or subject matter.",
+   "credit": "Jin S, Guerrero-Juarez CF, Zhang L, et al. Inference and analysis of cell-cell communication using CellChat. Nature Communications 2021, Fig. 1 (whole Fig. 1), doi:10.1038/s41467-021-21246-9. © The Author(s) 2021. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: Panel letters a-e and the QR code painted out in white; scaled down to a long side of 1536 px; converted to PNG."
+  },
+  "cutaway_zoom": {
+   "id": "S01a",
+   "source_figure": "S01",
+   "file": "ref_zh3_cutaway_zoom__S01a.png",
+   "sha256": "fc3e91fb02170e5b63c09d6abe91c37cda40f093f2b0ccf3c2a23a8d7946861c",
+   "size": [
+    898,
+    560
+   ],
+   "bytes": 88342,
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "authors": "Jin S, Guerrero-Juarez CF, Zhang L, et al.",
+   "title": "Inference and analysis of cell-cell communication using CellChat",
+   "journal": "Nature Communications",
+   "year": 2021,
+   "figure": "Fig. 1",
+   "part": "panel a of Fig. 1",
+   "doi": "10.1038/s41467-021-21246-9",
+   "url": "https://doi.org/10.1038/s41467-021-21246-9",
+   "copyright": "© The Author(s) 2021",
+   "changes": "Cropped to panel a; the QR code painted out in white; converted to PNG.",
+   "ref_note_en": "REFERENCE: the attached image is a published journal figure (CC BY 4.0) given only as a layout reference. Borrow its skeleton only: one large flat cross-section on one side with a horizontal layer band crossing it, no shading and no 3D, and labels right next to the parts. Unlike the reference, the parts carry the flat colours that the Colours line gives, not outline only. Ignore its pie charts, legend and logo: the other side holds only what FIGURE puts there. The reference has no magnified inset; draw the circular inset as FIGURE says. Ignore its vertical and rotated text and its outer frame. Copy none of its text, data, icons or subject matter.",
+   "credit": "Jin S, Guerrero-Juarez CF, Zhang L, et al. Inference and analysis of cell-cell communication using CellChat. Nature Communications 2021, Fig. 1 (panel a of Fig. 1), doi:10.1038/s41467-021-21246-9. © The Author(s) 2021. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: Cropped to panel a; the QR code painted out in white; converted to PNG."
+  },
+  "time_spine": {
+   "id": "S12a",
+   "source_figure": "S12",
+   "file": "ref_en4_time_spine__S12a.png",
+   "sha256": "e4d012fc61d42616167150d48413c320152eeda95d47b26ab2cc889e6b5dd0c3",
+   "size": [
+    1536,
+    675
+   ],
+   "bytes": 168998,
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "authors": "Kotani D, Oki E, Nakamura Y, et al.",
+   "title": "Molecular residual disease and efficacy of adjuvant chemotherapy in patients with colorectal cancer",
+   "journal": "Nature Medicine",
+   "year": 2023,
+   "figure": "Fig. 1a",
+   "part": "panel a of Fig. 1",
+   "doi": "10.1038/s41591-022-02115-4",
+   "url": "https://doi.org/10.1038/s41591-022-02115-4",
+   "copyright": "© The Author(s) 2023",
+   "changes": "Cropped to panel a (the study-design timeline); panel b (the CONSORT flow) and the letter a removed; scaled down to a long side of 1536 px; converted to PNG.",
+   "ref_note_en": "REFERENCE: the attached image is a published journal figure (CC BY 4.0) given only as a layout reference. Borrow its skeleton only: a few steps at the left, then one long heavy time axis across the full width with same-size small items hung at the ticks and time labels beside the ticks, and a result at the right end. Ignore its dashed outlines, its grey rounded group box with three stacked boxes, the light boxes branching above and below the axis, and its legend. Copy none of its text, data, objects or subject matter.",
+   "credit": "Kotani D, Oki E, Nakamura Y, et al. Molecular residual disease and efficacy of adjuvant chemotherapy in patients with colorectal cancer. Nature Medicine 2023, Fig. 1a (panel a of Fig. 1), doi:10.1038/s41591-022-02115-4. © The Author(s) 2023. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: Cropped to panel a (the study-design timeline); panel b (the CONSORT flow) and the letter a removed; scaled down to a long side of 1536 px; converted to PNG."
+  },
+  "map_canvas": {
+   "id": "S28",
+   "source_figure": "S28",
+   "file": "ref_zh2_map_canvas__S28.png",
+   "sha256": "2f8e2dca28ee2060ede2760c2d4e64e79d419f280b4776e8b0c3798bf37cfcb0",
+   "size": [
+    757,
+    267
+   ],
+   "bytes": 237452,
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "authors": "Gatto M, Bertuzzo E, Mari L, et al.",
+   "title": "Spread and dynamics of the COVID-19 epidemic in Italy: Effects of emergency containment measures",
+   "journal": "PNAS",
+   "year": 2020,
+   "figure": "Fig. 5",
+   "part": "whole Fig. 5",
+   "doi": "10.1073/pnas.2004978117",
+   "url": "https://doi.org/10.1073/pnas.2004978117",
+   "copyright": "Copyright © 2020 the Author(s). Published by PNAS.",
+   "changes": "Panel letters A, B and C painted out in white; converted to PNG.",
+   "ref_note_en": "REFERENCE: the attached image is a published journal figure (CC BY 4.0) given only as a layout reference. Borrow its skeleton only: a flat map is the main element and fills most of the canvas, and model marks, arrows, nodes and small white tags sit directly on the map. Place the insets where FIGURE says. Ignore the grey shaded-relief terrain in its middle panel: draw the plan flat, like its right-hand outline map. Copy none of its text, letters, data, shapes or subject matter.",
+   "credit": "Gatto M, Bertuzzo E, Mari L, et al. Spread and dynamics of the COVID-19 epidemic in Italy: Effects of emergency containment measures. PNAS 2020, Fig. 5 (whole Fig. 5), doi:10.1073/pnas.2004978117. Copyright © 2020 the Author(s). Published by PNAS.. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: Panel letters A, B and C painted out in white; converted to PNG."
+  },
+  "ribbon_flow": {
+   "id": "S02",
+   "source_figure": "S02",
+   "file": "ref_zh4_ribbon_flow__S02.png",
+   "sha256": "79d75c3f476b36b647a5390637d91f8d0532e5b357d5fd9f7c04b566a5a0aa05",
+   "size": [
+    1000,
+    776
+   ],
+   "bytes": 181109,
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "authors": "Zhou Y, Zhou B, Pache L, et al.",
+   "title": "Metascape provides a biologist-oriented resource for the analysis of systems-level datasets",
+   "journal": "Nature Communications",
+   "year": 2019,
+   "figure": "Fig. 1",
+   "part": "whole Fig. 1",
+   "doi": "10.1038/s41467-019-09234-6",
+   "url": "https://doi.org/10.1038/s41467-019-09234-6",
+   "copyright": "© The Author(s) 2019",
+   "changes": "No content changes; converted to PNG.",
+   "ref_note_en": "REFERENCE: the attached image is a published journal figure (CC BY 4.0) given only as a layout reference. Its bars are separate rectangles joined by thin lines and they never merge; borrow only the light-to-deep steps of one colour family on parallel bars and the small round drawing riding on each bar. Draw continuous broad ribbons that split and merge as FIGURE says. Ignore its dashed frames, vertical text, thin connector lines and the result area on its right. Copy none of its text, data or subject matter.",
+   "credit": "Zhou Y, Zhou B, Pache L, et al. Metascape provides a biologist-oriented resource for the analysis of systems-level datasets. Nature Communications 2019, Fig. 1 (whole Fig. 1), doi:10.1038/s41467-019-09234-6. © The Author(s) 2019. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: No content changes; converted to PNG."
+  }
+ }
+}

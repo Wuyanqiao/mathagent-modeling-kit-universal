@@ -1,0 +1,65 @@
+# MathAgent Modeling Kit 统一配置文件（账号密码本）
+# 复制到 ~/.mathagent/config.toml（或通过环境变量 MATHAGENT_CONFIG 指定路径）
+#
+# 【重要说明】下方全部 4 项 API 凭证均为「完全可选」：
+# - 任何一项留空或设 enabled = false，对应工具会自动平滑跳过或切至免费/离线通道；
+# - 绝对不会因为缺少 API Key 而导致建模、求解、274 套数据图、188 套架构图、PPTX/Word/LaTeX 导出或质检门禁报错！
+# - 各段凭证严格独立，绝不互相串台（例如填写了 [reviewer] 不会错误触发 [image] 生图）。
+# - 查看全部凭证状态与用途：mma config list
+
+[runtime]
+# 可选：指向已解压的便携运行时目录（含 python / texlive / draw.io / pandoc / node）
+# 也可通过 `mma runtime extract --zip <path/to/mathagent-runtime-portable.zip>` 按需抽取扩展组件
+dir = ""
+# 当宿主 Python 缺少 matplotlib/pandas/pulp 等科学计算库时，自动回退到 runtime/python
+prefer_runtime_python_for_compute = true
+
+[image]
+# [可选 1/4] AI 精美插图 / 3D 无字剖面底图生成模型（仅用于概念示意图/3D 机制底图，严禁用于数据图）
+# 留空或 enabled = false 时：自动使用离线 274 套 Matplotlib + 188 套 HTML/DrawIO + TikZ，零报错
+# 协议 protocol 支持：
+#   "auto"          = 自动识别（推荐）
+#   "openai-images" = OpenAI 标准 /v1/images/generations & /v1/images/edits（gpt-image-1/1.5、中转站）
+#   "gemini"        = Google Gemini 原生 generateContent 图像输出（gemini-3-pro-image-preview / Nano Banana Pro）
+#   "openai-chat"   = OpenAI Chat /v1/chat/completions 多模态生图响应（部分中转站转发 Gemini/Nano Banana）
+enabled = true
+protocol = "auto"
+base_url = ""
+api_key = ""
+model = "gpt-image-1"
+# 严格限流与质量门槛护栏
+max_attempts_per_figure = 2
+max_figures_per_project = 6
+min_vision_score = 8.5
+
+[vision]
+# [可选 2/4] 独立多模态看图质检模型（用于 `mma vision check` 外部复核与 AI 图逐字核对）
+# 留空或 enabled = false 时：由当前宿主多模态 Agent 直看图片 + 本地几何/PDF/字号/对比度硬门禁兜底
+# 若希望复用 [reviewer] 的 URL 和 Key，请显式将 inherit_from_reviewer 设为 true
+enabled = true
+inherit_from_reviewer = false
+base_url = ""
+api_key = ""
+model = "gpt-4o"
+
+[reviewer]
+# [可选 3/4] 外部异构审稿模型（OpenAI 兼容接口），避免执行 Agent “自己审自己”
+# 留空或 enabled = false 时：走本地确定性写作/引用/AI 味/排版门禁 + 主 Agent 批判性自审
+enabled = true
+base_url = "https://api.openai.com/v1"
+api_key = ""
+model = "gpt-5.4"
+timeout_seconds = 600
+
+[scholar]
+# [可选 4/4] AMiner API Key（中文文献检索增强）
+# 留空或 enabled = false 时：自动使用 5 个免费免 Key 公开源（OpenAlex / CrossRef / DBLP / Semantic Scholar / arXiv）
+enabled = true
+aminer_api_key = ""
+aminer_base_url = "https://datacenter.aminer.cn"
+
+[defaults]
+figure_lang = "zh"
+default_preset = "cumcm"
+preview_port = 18765
+subagent_mode = "auto"

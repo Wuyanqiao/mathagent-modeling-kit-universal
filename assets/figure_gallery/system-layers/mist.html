@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>系统架构图（分层）（雾蓝灰）</title>
+<!-- 模板画廊 12·系统架构图（分层）（system-layers）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 48px 10px 86px 8px 86px 8px 86px 8px 86px 22px 84px 8px;grid-template-rows:8px minmax(15px,auto) 8px minmax(42px,auto) 24px minmax(42px,auto) 24px minmax(42px,auto) 24px minmax(42px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.dsh,.lab.dsh{border-style:dashed}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:system-layers/mist" data-mh-template="system-layers">
+<div class="g">
+<div class="grp" data-id="g_app" style="grid-area:4/2/5/11;margin:-8px"></div>
+<div class="grp" data-id="g_svc" style="grid-area:6/2/7/11;margin:-8px"></div>
+<div class="grp" data-id="g_alg" style="grid-area:8/2/9/11;margin:-8px"></div>
+<div class="grp" data-id="g_dat" style="grid-area:10/2/11/11;margin:-8px"></div>
+<div class="n ac" data-id="a1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r3-3" style="grid-area:4/4/5/5">调度看板<span class="s">网页端</span></div>
+<div class="n ac" data-id="a2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r3-3" style="grid-area:4/6/5/7">移动巡检<span class="s">小程序</span></div>
+<div class="n ac" data-id="a3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9">统计报表<span class="s">日报、月报</span></div>
+<div class="n ac" data-id="a4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r3-3" style="grid-area:4/10/5/11">预警推送<span class="s">短信、邮件</span></div>
+<div class="n ac" data-id="s1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5">用户权限<span class="s">统一登录</span></div>
+<div class="n ac" data-id="s2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7">任务调度<span class="s">定时触发</span></div>
+<div class="n ac" data-id="s3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">业务服务<span class="s">订单、车辆</span></div>
+<div class="n ac" data-id="s4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r5-5" style="grid-area:6/10/7/11">接口网关<span class="s">鉴权、限流</span></div>
+<div class="n ac" data-id="m1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-7" style="grid-area:8/4/9/5">需求预测<span class="s">时空回归</span></div>
+<div class="n key ac" data-id="m2" data-mh-node="true" data-mh-focus="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7">调度优化<span class="s">整数规划</span></div>
+<div class="n ac" data-id="m3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r7-7" style="grid-area:8/8/9/9">选址评估<span class="s">覆盖模型</span></div>
+<div class="n ac" data-id="m4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r7-7" style="grid-area:8/10/9/11">模型管理<span class="s">版本、参数</span></div>
+<div class="n ac" data-id="d1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5">业务数据库<span class="s">订单、站点</span></div>
+<div class="n ac" data-id="d2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r9-9" style="grid-area:10/6/11/7">时序数据库<span class="s">借还流水</span></div>
+<div class="n ac" data-id="d3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r9-9" style="grid-area:10/8/11/9">对象存储<span class="s">图片、报表</span></div>
+<div class="n ac" data-id="d4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r9-9" style="grid-area:10/10/11/11">数据接入<span class="s">清洗、校验</span></div>
+<div class="n dsh ac" data-id="x1" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r3-3" style="grid-area:4/12/5/13">短信平台<span class="s">第三方</span></div>
+<div class="n dsh ac" data-id="x2" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r5-5" style="grid-area:6/12/7/13">地图服务<span class="s">路径距离</span></div>
+<div class="n dsh ac" data-id="x3" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r9-9" style="grid-area:10/12/11/13">开放数据<span class="s">天气、假日</span></div>
+<div class="e s-dep bl a-d-l" data-edge="v1" style="grid-area:5/6/6/7;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="v2" style="grid-area:7/6/8/7;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="v3" style="grid-area:9/6/10/7;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-minor bt a-r" data-edge="k1" style="grid-area:4/11/5/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-minor bt a-r" data-edge="k2" style="grid-area:6/11/7/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-minor bt a-l" data-edge="k3" style="grid-area:10/11/11/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-note ac vm" data-id="h_x" style="grid-area:2/12/3/13">外部系统</div>
+<div class="tx lv-title al vm" data-id="n_app" style="grid-area:4/2/5/3">应用层</div>
+<div class="tx lv-title al vm" data-id="n_svc" style="grid-area:6/2/7/3">服务层</div>
+<div class="tx lv-title al vm" data-id="n_alg" style="grid-area:8/2/9/3">算法层</div>
+<div class="tx lv-title al vm" data-id="n_dat" style="grid-area:10/2/11/3">数据层</div>
+</div>
+</div>
+</body>
+</html>

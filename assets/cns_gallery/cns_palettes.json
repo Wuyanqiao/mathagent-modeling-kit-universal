@@ -1,0 +1,742 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-12-08T19:13:14Z",
+  "source": "builtin-cns-palettes",
+  "count": 19,
+  "palettes": [
+    {
+      "id": "cns_nature_2025_pmc11711098",
+      "source_id": "nature-2025-pmc11711098",
+      "tier": "curated",
+      "journal": "Nature",
+      "year": 2025,
+      "discipline": "ai-comp",
+      "figure_type": "pipeline",
+      "colorblind_safe": true,
+      "colors": [
+        "#599CC4",
+        "#FF611E",
+        "#7097CC",
+        "#54A384"
+      ],
+      "roles": {
+        "primary": [
+          "#599CC4",
+          "#FF611E",
+          "#7097CC",
+          "#54A384"
+        ],
+        "fills": [
+          "#7BAFCD",
+          "#FF9263",
+          "#D5E0EF",
+          "#DFEEE8"
+        ],
+        "accent": "#FF9263",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "上下两段式 AI 框架总览：上方左右并列浅蓝与浅薄荷圆角分区对照预训练与实测推理，下方按从左到右数据流展示表格输入、2D TabPFN 注意力层与预测分布直方图，以珊瑚橙高亮待预测目标条目。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 6,
+        "min_pair_delta_lstar": 0.015
+      }
+    },
+    {
+      "id": "cns_nature_2025_pmc12119340",
+      "source_id": "nature-2025-pmc12119340",
+      "tier": "curated",
+      "journal": "Nature",
+      "year": 2025,
+      "discipline": "energy-env",
+      "figure_type": "pipeline",
+      "colorblind_safe": true,
+      "colors": [
+        "#4961CB",
+        "#E26A53",
+        "#219CE6",
+        "#AB9400",
+        "#FF5D5D"
+      ],
+      "roles": {
+        "primary": [
+          "#4961CB",
+          "#E26A53",
+          "#219CE6",
+          "#AB9400",
+          "#FF5D5D"
+        ],
+        "fills": [
+          "#4961CB",
+          "#E26A53",
+          "#DAEEFA",
+          "#FFF5B4",
+          "#FFECEC"
+        ],
+        "accent": "#E26A53",
+        "neutral": "#797776",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "上下双区结合全球地图与模型流水线：上方分两行陈列 6 幅红蓝发散色阶的卫星与站点观测地图，下方以浅蓝编码框、淡粉迭代处理框与淡黄解码框构成从左到右的端到端天气预报架构。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 6,
+        "min_pair_delta_lstar": 0.021
+      }
+    },
+    {
+      "id": "cns_nature_2025_pmc12222024",
+      "source_id": "nature-2025-pmc12222024",
+      "tier": "curated",
+      "journal": "Nature",
+      "year": 2025,
+      "discipline": "inter-soc",
+      "figure_type": "pipeline",
+      "colorblind_safe": true,
+      "colors": [
+        "#BA8E02",
+        "#5B9BCB",
+        "#F76907",
+        "#4F8798",
+        "#8C9B64",
+        "#A12F2E"
+      ],
+      "roles": {
+        "primary": [
+          "#BA8E02",
+          "#5B9BCB",
+          "#F76907",
+          "#4F8798",
+          "#8C9B64",
+          "#A12F2E"
+        ],
+        "fills": [
+          "#F7C113",
+          "#7CAED3",
+          "#F37621",
+          "#4F8798",
+          "#A6B188"
+        ],
+        "accent": "#A12F2E",
+        "neutral": "#BFA796",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "上概念下分布的编辑级信息图：顶部横向排列色彩编码的期刊卡片并汇聚为水平研究向量条，对比小幅与大幅研究转向（余弦距离）；底部左右双柱状密度图分别呈现论文与专利的转向幅度分布。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 10,
+        "min_pair_delta_lstar": 0.035
+      }
+    },
+    {
+      "id": "cns_nature_2025_pmc12727508",
+      "source_id": "nature-2025-pmc12727508",
+      "tier": "curated",
+      "journal": "Nature",
+      "year": 2025,
+      "discipline": "phys-eng",
+      "figure_type": "pipeline",
+      "colorblind_safe": true,
+      "colors": [
+        "#294D76",
+        "#6E97C3",
+        "#6998C9",
+        "#ED712C",
+        "#8E0F1D"
+      ],
+      "roles": {
+        "primary": [
+          "#294D76",
+          "#6E97C3",
+          "#6998C9",
+          "#ED712C",
+          "#8E0F1D"
+        ],
+        "fills": [
+          "#294D76",
+          "#6E97C3",
+          "#A3BFDC",
+          "#F2AF89"
+        ],
+        "accent": "#8E0F1D",
+        "neutral": "#605D60",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "左架构右实验的多面板量子物理主图：左侧以细线框划分容错操作、存储/纠缠/读出阵列与底层机制，右侧串联光晶格读出流程、d=5 表面码阵列及蓝灰渐变误差曲线，用深酒红标示误差与物理熵节点。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 4,
+        "min_pair_delta_lstar": 0.251
+      }
+    },
+    {
+      "id": "cns_science_2026_pmc13322399",
+      "source_id": "science-2026-pmc13322399",
+      "tier": "curated",
+      "journal": "Science",
+      "year": 2026,
+      "discipline": "inter-soc",
+      "figure_type": "characterization",
+      "colorblind_safe": false,
+      "colors": [
+        "#0072B4",
+        "#DA7E19",
+        "#BD3C2A",
+        "#208950",
+        "#7976B1",
+        "#6C9CAD"
+      ],
+      "roles": {
+        "primary": [
+          "#0072B4",
+          "#DA7E19",
+          "#BD3C2A",
+          "#208950",
+          "#7976B1",
+          "#6C9CAD"
+        ],
+        "fills": [
+          "#0072B4",
+          "#E18826",
+          "#BD3C2A",
+          "#208950",
+          "#7976B1",
+          "#6F9CAC"
+        ],
+        "accent": "#BD3C2A",
+        "neutral": "#94959C",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "上统计下全基因组的双层演化基因组图谱：上方左右分置六大人群 PCA 散点图与累积组装 Contig 阶梯曲线，下方双列排布 24 条人类染色体核型条带，并用高对比青、黄、绿三色标注缺失、插入与倒位变异。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 9,
+        "min_pair_delta_lstar": 0.073
+      }
+    },
+    {
+      "id": "cns_science_2025_pmc12288761",
+      "source_id": "science-2025-pmc12288761",
+      "tier": "curated",
+      "journal": "Science",
+      "year": 2025,
+      "discipline": "bio-med",
+      "figure_type": "mechanism",
+      "colorblind_safe": false,
+      "colors": [
+        "#3073AC",
+        "#23A3B3",
+        "#BB8E01",
+        "#FB6341",
+        "#8A9E23",
+        "#CD685E"
+      ],
+      "roles": {
+        "primary": [
+          "#3073AC",
+          "#23A3B3",
+          "#BB8E01",
+          "#FB6341",
+          "#8A9E23",
+          "#CD685E"
+        ],
+        "fills": [
+          "#3073AC",
+          "#2AB0C0",
+          "#F9C82D",
+          "#F99179",
+          "#AAC32F"
+        ],
+        "accent": "#CD685E",
+        "neutral": "#8F8F8F",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "四层纵向递进的蛋白设计与催化机理图：依次呈现从左到右的 RFdiffusion 骨架生成、PLACER 活性位点构象集成、蓝箭头标注的电子转移催化循环，以及底部 4×2 圆角卡片对比天然酶与设计蛋白的预组织状态。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 11,
+        "min_pair_delta_lstar": 0.007
+      }
+    },
+    {
+      "id": "cns_science_2025_pmc13698566",
+      "source_id": "science-2025-pmc13698566",
+      "tier": "curated",
+      "journal": "Science",
+      "year": 2025,
+      "discipline": "mat-chem",
+      "figure_type": "multipanel",
+      "colorblind_safe": true,
+      "colors": [
+        "#4E81E9",
+        "#B20103",
+        "#762E7A",
+        "#828B9B"
+      ],
+      "roles": {
+        "primary": [
+          "#4E81E9",
+          "#B20103",
+          "#762E7A",
+          "#828B9B"
+        ],
+        "fills": [
+          "#4E81E9",
+          "#B20103",
+          "#762E7A"
+        ],
+        "accent": "#B20103",
+        "neutral": "#828B9B",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "细灰线分隔的 2×2 四象限合成化学总览图：左上对比吡啶与哒嗪库占比鸿沟，右上展示代表性药物分子，下方两区并列碳-氮骨架编辑反应路径、390 nm 光催化条件与浅灰底关键中间体框。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 2,
+        "min_pair_delta_lstar": 2.353
+      }
+    },
+    {
+      "id": "cns_cell_2025_pmc12340670",
+      "source_id": "cell-2025-pmc12340670",
+      "tier": "curated",
+      "journal": "Cell",
+      "year": 2025,
+      "discipline": "bio-med",
+      "figure_type": "graphical-abstract",
+      "colorblind_safe": false,
+      "colors": [
+        "#026532",
+        "#229ABF",
+        "#39A3A8",
+        "#EF6E49",
+        "#C1494C"
+      ],
+      "roles": {
+        "primary": [
+          "#026532",
+          "#229ABF",
+          "#39A3A8",
+          "#EF6E49",
+          "#C1494C"
+        ],
+        "fills": [
+          "#026532",
+          "#229ABF",
+          "#90D4D7",
+          "#ED7C5B"
+        ],
+        "accent": "#C1494C",
+        "neutral": "#A7A8AC",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "左右镜像对照式双栏视觉摘要（清醒 vs NREM 睡眠）：顶部为极简矢量化小鼠状态插图，中部浅蓝绿方框内纵向叠加去甲肾上腺素波形、珊瑚红动脉脉动与血管周隙流向箭头，底部以冠状脑切片渐变箭头呼应脑脊液清除机制。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 3,
+        "min_pair_delta_lstar": 0.08
+      }
+    },
+    {
+      "id": "cns_cell_2025_pmc12790861",
+      "source_id": "cell-2025-pmc12790861",
+      "tier": "curated",
+      "journal": "Cell",
+      "year": 2025,
+      "discipline": "bio-med",
+      "figure_type": "mechanism",
+      "colorblind_safe": false,
+      "colors": [
+        "#293371",
+        "#723E7E",
+        "#565891",
+        "#4786BB",
+        "#AA8AAF",
+        "#991A23"
+      ],
+      "roles": {
+        "primary": [
+          "#293371",
+          "#723E7E",
+          "#565891",
+          "#4786BB",
+          "#AA8AAF",
+          "#991A23"
+        ],
+        "fills": [
+          "#293371",
+          "#723E7E",
+          "#565891",
+          "#4786BB",
+          "#B69CBA"
+        ],
+        "accent": "#991A23",
+        "neutral": "#94908F",
+        "background": "#FFFFFF"
+      },
+      "layout_notes": "A–G 七面板紫蓝同色系药物发现总览图：上方依次排列三段圆角流程框、分子片段化学空间散点图与预测分位数曲线，下方以纵向灰阶漏斗串联 4500 万片段筛选、命中排序、高亮紫边核心骨架及蓝紫渐变柱状图，少量暗红锚定已知抗生素对照。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 5,
+        "min_pair_delta_lstar": 1.856
+      }
+    },
+    {
+      "id": "cns_cell_2024_pmc10965243",
+      "source_id": "cell-2024-pmc10965243",
+      "tier": "curated",
+      "journal": "Cell",
+      "year": 2024,
+      "discipline": "bio-med",
+      "figure_type": "graphical-abstract",
+      "colorblind_safe": false,
+      "colors": [
+        "#216AAF",
+        "#149FD8",
+        "#959B24",
+        "#66A436",
+        "#EE3F18"
+      ],
+      "roles": {
+        "primary": [
+          "#216AAF",
+          "#149FD8",
+          "#959B24",
+          "#66A436",
+          "#EE3F18"
+        ],
+        "fills": [
+          "#216AAF",
+          "#1AA7E0",
+          "#DEE28C",
+          "#74B840"
+        ],
+        "accent": "#EE3F18",
+        "neutral": "#6F899D",
+        "background": "#F6F5F1"
+      },
+      "layout_notes": "顶部钴蓝横幅统领的模块化圆角卡片视觉摘要：中左以橄榄黄双格卡片交代 Cas13d 仅切割 RNA 的机制，中右按 1→2 编号串联双载体构建，底部左右分置多基因敲低/热图/代谢重编程数据模块与绿色系 CAR-T 体内抗肿瘤验证。",
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 7,
+        "min_pair_delta_lstar": 0.049
+      }
+    },
+    {
+      "id": "cns_bio_med",
+      "source_id": "synthesized:bio-med",
+      "tier": "synthesized",
+      "label": "生命科学与医学 (CNS 提纯)",
+      "journal": "Cns",
+      "discipline": "bio-med",
+      "colorblind_safe": false,
+      "colors": [
+        "#285888",
+        "#D38221",
+        "#2878B8",
+        "#A878B8",
+        "#F85858",
+        "#586878"
+      ],
+      "roles": {
+        "primary": [
+          "#285888",
+          "#D38221",
+          "#2878B8",
+          "#A878B8",
+          "#F85858",
+          "#586878"
+        ],
+        "accent": "#285888",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 6,
+        "min_pair_delta_lstar": 2.03
+      }
+    },
+    {
+      "id": "cns_phys_eng",
+      "source_id": "synthesized:phys-eng",
+      "tier": "synthesized",
+      "label": "物理与工程科学 (CNS 提纯)",
+      "journal": "Cns",
+      "discipline": "phys-eng",
+      "colorblind_safe": false,
+      "colors": [
+        "#681868",
+        "#FC6060",
+        "#B83858",
+        "#3888B8",
+        "#185898",
+        "#7878F8"
+      ],
+      "roles": {
+        "primary": [
+          "#681868",
+          "#FC6060",
+          "#B83858",
+          "#3888B8",
+          "#185898",
+          "#7878F8"
+        ],
+        "accent": "#681868",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 4,
+        "min_pair_delta_lstar": 2.36
+      }
+    },
+    {
+      "id": "cns_energy_env",
+      "source_id": "synthesized:energy-env",
+      "tier": "synthesized",
+      "label": "能源与环境科学 (CNS 提纯)",
+      "journal": "Cns",
+      "discipline": "energy-env",
+      "colorblind_safe": false,
+      "colors": [
+        "#483828",
+        "#7092EA",
+        "#C84838",
+        "#285888",
+        "#3888B8",
+        "#683878"
+      ],
+      "roles": {
+        "primary": [
+          "#483828",
+          "#7092EA",
+          "#C84838",
+          "#285888",
+          "#3888B8",
+          "#683878"
+        ],
+        "accent": "#285888",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 4,
+        "min_pair_delta_lstar": 4.29
+      }
+    },
+    {
+      "id": "cns_mat_chem",
+      "source_id": "synthesized:mat-chem",
+      "tier": "synthesized",
+      "label": "材料与化学科学 (CNS 提纯)",
+      "journal": "Cns",
+      "discipline": "mat-chem",
+      "colorblind_safe": false,
+      "colors": [
+        "#681868",
+        "#3E9DD6",
+        "#386898",
+        "#7878A8",
+        "#F83838",
+        "#284878"
+      ],
+      "roles": {
+        "primary": [
+          "#681868",
+          "#3E9DD6",
+          "#386898",
+          "#7878A8",
+          "#F83838",
+          "#284878"
+        ],
+        "accent": "#681868",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 5,
+        "min_pair_delta_lstar": 3.02
+      }
+    },
+    {
+      "id": "cns_ai_comp",
+      "source_id": "synthesized:ai-comp",
+      "tier": "synthesized",
+      "label": "人工智能与计算科学 (CNS 提纯)",
+      "journal": "Cns",
+      "discipline": "ai-comp",
+      "colorblind_safe": false,
+      "colors": [
+        "#483828",
+        "#5898D8",
+        "#D82828",
+        "#285888",
+        "#C86868",
+        "#288858"
+      ],
+      "roles": {
+        "primary": [
+          "#483828",
+          "#5898D8",
+          "#D82828",
+          "#285888",
+          "#C86868",
+          "#288858"
+        ],
+        "accent": "#D82828",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 4,
+        "min_pair_delta_lstar": 3.08
+      }
+    },
+    {
+      "id": "cns_inter_soc",
+      "source_id": "synthesized:inter-soc",
+      "tier": "synthesized",
+      "label": "交叉与社会科学 (CNS 提纯)",
+      "journal": "Cns",
+      "discipline": "inter-soc",
+      "colorblind_safe": false,
+      "colors": [
+        "#483828",
+        "#8888F8",
+        "#A83858",
+        "#288858",
+        "#384888",
+        "#5888B8"
+      ],
+      "roles": {
+        "primary": [
+          "#483828",
+          "#8888F8",
+          "#A83858",
+          "#288858",
+          "#384888",
+          "#5888B8"
+        ],
+        "accent": "#384888",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 5,
+        "min_pair_delta_lstar": 4.81
+      }
+    },
+    {
+      "id": "cns_nature_flagship",
+      "source_id": "synthesized:nature",
+      "tier": "synthesized",
+      "label": "Nature 正刊高频实测色板 (审计提纯)",
+      "journal": "Nature",
+      "discipline": "all",
+      "colorblind_safe": false,
+      "colors": [
+        "#482878",
+        "#D38221",
+        "#386888",
+        "#C85858",
+        "#F84848",
+        "#8888C8"
+      ],
+      "roles": {
+        "primary": [
+          "#482878",
+          "#D38221",
+          "#386888",
+          "#C85858",
+          "#F84848",
+          "#8888C8"
+        ],
+        "accent": "#482878",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 7,
+        "min_pair_delta_lstar": 1.85
+      }
+    },
+    {
+      "id": "cns_science_flagship",
+      "source_id": "synthesized:science",
+      "tier": "synthesized",
+      "label": "Science 正刊高频实测色板 (审计提纯)",
+      "journal": "Science",
+      "discipline": "all",
+      "colorblind_safe": false,
+      "colors": [
+        "#383898",
+        "#EA6E6E",
+        "#885828",
+        "#6878B8",
+        "#882888",
+        "#E82828"
+      ],
+      "roles": {
+        "primary": [
+          "#383898",
+          "#EA6E6E",
+          "#885828",
+          "#6878B8",
+          "#882888",
+          "#E82828"
+        ],
+        "accent": "#383898",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 6,
+        "min_pair_delta_lstar": 1.17
+      }
+    },
+    {
+      "id": "cns_cell_flagship",
+      "source_id": "synthesized:cell",
+      "tier": "synthesized",
+      "label": "Cell 正刊高频实测色板 (审计提纯)",
+      "journal": "Cell",
+      "discipline": "all",
+      "colorblind_safe": false,
+      "colors": [
+        "#285888",
+        "#FB6161",
+        "#D82828",
+        "#4888C8",
+        "#A878B8",
+        "#54A654"
+      ],
+      "roles": {
+        "primary": [
+          "#285888",
+          "#FB6161",
+          "#D82828",
+          "#4888C8",
+          "#A878B8",
+          "#54A654"
+        ],
+        "accent": "#D82828",
+        "neutral": "#7F7F7F",
+        "background": "#FFFFFF"
+      },
+      "audit": {
+        "contrast_review_count": 0,
+        "grayscale_review_count": 8,
+        "min_pair_delta_lstar": 0.11
+      }
+    }
+  ]
+}

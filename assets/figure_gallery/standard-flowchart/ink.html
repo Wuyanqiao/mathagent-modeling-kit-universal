@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>标准程序流程图（起止—处理—判断—输入输出）（墨白）</title>
+<!-- 模板画廊 101·标准程序流程图（起止—处理—判断—输入输出）（standard-flowchart）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 100px 36px 172px 52px 136px 8px 28px 8px;grid-template-rows:8px minmax(30px,auto) 16px minmax(34px,auto) 16px minmax(32px,auto) 16px minmax(46px,auto) 16px minmax(43px,auto) 16px minmax(46px,auto) 16px minmax(43px,auto) 16px minmax(34px,auto) 16px minmax(30px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.cyl{position:relative;border-radius:50% / 5px;padding-top:15px;padding-bottom:10px}
+.n.cyl::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:10px;box-sizing:border-box;border:1px solid;border-color:inherit;border-radius:50%}
+.g>.n.dia{display:grid;place-items:center;border:0;background:none}.n.dia>*{grid-area:1/1}.n.dia>svg{display:block}.n.dia>.dt{display:block}
+.g>.n.pgm{display:grid;place-items:center;border:0;background:none}.n.pgm>*{grid-area:1/1}.n.pgm>svg{display:block}.n.pgm>.dt{display:block}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-dep.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:standard-flowchart/ink" data-mh-template="standard-flowchart">
+<div class="g">
+<div class="n trm ac" data-id="st" data-mh-node="true" data-mh-col="c3-3" style="grid-area:2/4/3/5;justify-self:center;align-self:center;width:96px;height:30px;padding:0;border-radius:15px">开始</div>
+<div class="n pgm ac" data-id="inp" data-mh-node="true" data-mh-col="c3-3" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:156px;height:34px;padding:0"><svg width="156" height="34" viewBox="0 0 156 34"><polygon points="10.37,0.5 155.33,0.5 145.63,33.5 0.67,33.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/></svg><span class="dt">输入用户名与密码</span></div>
+<div class="n ac" data-id="ck" data-mh-node="true" data-mh-col="c3-3" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:148px;height:32px;padding:0">校验输入格式</div>
+<div class="n dia ac" data-id="ok" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-7" style="grid-area:8/4/9/5;justify-self:center;align-self:center;width:124px;height:46px;padding:0"><svg width="124" height="46" viewBox="0 0 124 46"><polygon points="62,0.53 122.56,23 62,45.47 1.44,23" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/></svg><span class="dt">格式正确？</span></div>
+<div class="n ac" data-id="qry" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5;justify-self:center;align-self:center;width:148px;height:32px;padding:0">查询用户记录</div>
+<div class="n dia ac" data-id="mt" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r11-11" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:124px;height:46px;padding:0"><svg width="124" height="46" viewBox="0 0 124 46"><polygon points="62,0.53 122.56,23 62,45.47 1.44,23" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/></svg><span class="dt">密码匹配？</span></div>
+<div class="n ac" data-id="lg" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r13-13" style="grid-area:14/4/15/5;justify-self:center;align-self:center;width:148px;height:32px;padding:0">写入登录日志</div>
+<div class="n pgm ac" data-id="hm" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r15-15" style="grid-area:16/4/17/5;justify-self:center;align-self:center;width:156px;height:34px;padding:0"><svg width="156" height="34" viewBox="0 0 156 34"><polygon points="10.37,0.5 155.33,0.5 145.63,33.5 0.67,33.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/></svg><span class="dt">显示系统主页</span></div>
+<div class="n trm ac" data-id="en" data-mh-node="true" data-mh-col="c3-3" style="grid-area:18/4/19/5;justify-self:center;align-self:center;width:96px;height:30px;padding:0;border-radius:15px">结束</div>
+<div class="n ac" data-id="pr" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7;justify-self:center;align-self:center;width:116px;height:32px;padding:0">提示重新输入</div>
+<div class="n ac" data-id="cnt" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r11-11" style="grid-area:12/6/13/7;justify-self:center;align-self:center;width:116px;height:32px;padding:0">错误次数加 1</div>
+<div class="n dia ac" data-id="ge5" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r13-13" style="grid-area:14/6/15/7;justify-self:center;align-self:center;width:116px;height:40px;padding:0"><svg width="116" height="40" viewBox="0 0 116 40"><polygon points="58,0.53 114.47,20 58,39.47 1.53,20" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/></svg><span class="dt">次数 ≥ 5？</span></div>
+<div class="n ac" data-id="lk" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r15-15" style="grid-area:16/6/17/7;justify-self:center;align-self:center;width:116px;height:32px;padding:0">锁定账号</div>
+<div class="n cyl ac" data-id="udb" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r9-9" style="grid-area:10/2/11/3">用户信息表</div>
+<div class="n cyl ac" data-id="ldb" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r13-13" style="grid-area:14/2/15/3">登录日志表</div>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:3/4/4/5;margin-left:85.5px;margin-right:85.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:5/4/6/5;margin-left:85.5px;margin-right:85.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:7/4/8/5;margin-left:85.5px;margin-right:85.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e4" style="grid-area:9/4/11/5;margin-left:85.5px;margin-right:85.5px;margin-bottom:37.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e5" style="grid-area:10/4/12/5;margin-left:85.5px;margin-right:85.5px;margin-top:37.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e6" style="grid-area:13/4/15/5;margin-left:85.5px;margin-right:85.5px;margin-bottom:37.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e7" style="grid-area:14/4/16/5;margin-left:85.5px;margin-right:85.5px;margin-top:37.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e8" style="grid-area:17/4/18/5;margin-left:85.5px;margin-right:85.5px"></div>
+<div class="e s-main bt a-r" data-edge="n1" style="grid-area:8/4/9/7;align-self:center;height:0;margin-left:148px;margin-right:126px"></div>
+<div class="e s-main br bt rtr" data-edge="rb" style="grid-area:4/6/5/7;align-self:end;height:calc(50% + 0.5px);margin-left:64px;margin-right:67.5px"></div>
+<div class="e s-main bl" data-edge="rb" style="grid-area:5/6/9/7;margin-left:67.5px;margin-right:67.5px;margin-bottom:39px"></div>
+<div class="e s-main bt a-l" data-edge="rb" style="grid-area:4/4/5/7;align-self:center;height:0;margin-left:159px;margin-right:72px"></div>
+<div class="e s-main bt a-r" data-edge="n2" style="grid-area:12/4/13/7;align-self:center;height:0;margin-left:148px;margin-right:126px"></div>
+<div class="e s-main bl a-d-l" data-edge="c1" style="grid-area:12/6/15/7;margin-left:67.5px;margin-right:67.5px;margin-top:39px;margin-bottom:41.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="y3" style="grid-area:14/6/17/7;margin-left:67.5px;margin-right:67.5px;margin-top:41.5px;margin-bottom:33px"></div>
+<div class="e s-main bt" data-edge="n3" style="grid-area:14/6/15/9;align-self:center;height:0;margin-left:126px;margin-right:18px"></div>
+<div class="e s-main br bt rtr" data-edge="n3" style="grid-area:8/8/9/9;align-self:end;height:calc(50% + 0.5px);margin-left:10px;margin-right:13.5px"></div>
+<div class="e s-main br bb rbr" data-edge="n3" style="grid-area:14/8/15/9;align-self:start;height:calc(50% + 0.5px);margin-left:10px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="n3" style="grid-area:9/8/14/9;margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bt a-l" data-edge="n3" style="grid-area:8/6/9/9;align-self:center;height:0;margin-left:126px;margin-right:18px"></div>
+<div class="e s-main br bb rbr" data-edge="le" style="grid-area:18/6/19/7;align-self:start;height:calc(50% + 0.5px);margin-left:64px;margin-right:67.5px"></div>
+<div class="e s-main bl" data-edge="le" style="grid-area:16/6/18/7;margin-left:67.5px;margin-right:67.5px;margin-top:33px"></div>
+<div class="e s-main bt a-l" data-edge="le" style="grid-area:18/4/19/7;align-self:center;height:0;margin-left:134px;margin-right:72px"></div>
+<div class="e s-dep bt a-r" data-edge="dq" style="grid-area:10/3/11/5;align-self:center;height:0;margin-left:0px;margin-right:160px"></div>
+<div class="e s-dep bt a-l" data-edge="dl" style="grid-area:14/3/15/5;align-self:center;height:0;margin-left:0px;margin-right:160px"></div>
+<div class="tx lv-note al vm" data-id="t_y1" style="grid-area:9/4/10/5;padding:0px 0px 0px 92px;justify-self:start;align-self:center">是</div>
+<div class="tx lv-note al vm" data-id="t_y2" style="grid-area:13/4/14/5;padding:0px 0px 0px 92px;justify-self:start;align-self:center">是</div>
+<div class="tx lv-note ac vb" data-id="t_n1" style="grid-area:8/5/9/6;padding:0px 0px 25px 0px;justify-self:center;align-self:end">否</div>
+<div class="tx lv-note ac vb" data-id="t_n2" style="grid-area:12/5/13/6;padding:0px 0px 25px 0px;justify-self:center;align-self:end">否</div>
+<div class="tx lv-note al vm" data-id="t_y3" style="grid-area:15/6/16/7;padding:0px 0px 0px 74px;justify-self:start;align-self:center">是</div>
+<div class="tx lv-note ar vt" data-id="t_n3" style="grid-area:14/6/15/7;justify-self:end;align-self:start">否</div>
+<div class="tx lv-note ac vt" data-id="t_rd" style="grid-area:10/3/11/4;justify-self:center;align-self:start">读取</div>
+<div class="tx lv-note ac vt" data-id="t_wr" style="grid-area:14/3/15/4;justify-self:center;align-self:start">写入</div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:20/2/21/9">符号按 GB/T 1526：跑道形起止、平行四边形输入输出、菱形判断、圆柱数据存储；阈值为示意</div>
+</div>
+</div>
+</body>
+</html>

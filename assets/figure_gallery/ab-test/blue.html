@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>A/B 测试流程（分流—指标—显著性）（期刊蓝）</title>
+<!-- 模板画廊 184·A/B 测试流程（分流—指标—显著性）（ab-test）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 94px 14px 94px 14px 94px 14px 94px 14px 94px 8px;grid-template-rows:8px minmax(42px,auto) 6px minmax(56.5px,auto) 6px minmax(42px,auto) 22px minmax(15px,auto) 4px minmax(64px,auto) 10px minmax(34px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:ab-test/blue" data-mh-template="ab-test">
+<div class="g">
+<div class="n ac" data-id="hyp" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/2/5/3">提出假设<span class="s">\(H_0\)：\(p_B = p_A\)</span></div>
+<div class="n ac" data-id="spl" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/4/5/5">随机分流<span class="s">哈希分桶<br>各 50%</span></div>
+<div class="n ac" data-id="grA" data-mh-node="true" data-mh-col="c5-5" style="grid-area:2/6/3/7">A 组：对照<span class="s">原版页面</span></div>
+<div class="n ac" data-id="grB" data-mh-node="true" data-mh-col="c5-5" style="grid-area:6/6/7/7">B 组：实验<span class="s">新版按钮</span></div>
+<div class="n ac" data-id="met" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/8/5/9">指标采集<span class="s">转化率<br>观察 14 天</span></div>
+<div class="n key ac" data-id="tst" data-mh-node="true" data-mh-focus="true" data-mh-row="r3-3" style="grid-area:4/10/5/11">显著性检验<span class="s">比例 𝑧 检验<br>上线或回滚</span></div>
+<svg class="mini" data-id="daily" style="grid-area:10/2/11/6;justify-self:start;align-self:start;width:216px;height:64px" width="216" height="64" viewBox="0 0 216 64"><polyline points="4.5,56 4.5,2" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="4,55.5 182,55.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="8,36.2 21,40.2 34,33.6 47,37.5 60,41.5 73,34.9 86,38.9 99,36.2 112,32.3 125,40.2 138,37.5 151,34.9 164,38.9 177,36.2" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="8,24.4 21,19.1 34,21.8 47,16.5 60,23.1 73,17.8 86,20.5 99,21.8 112,15.2 125,23.1 138,19.1 151,17.8 164,21.8 177,19.1" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="skl f-text" x="184" y="19" text-anchor="start">B 组</text><text class="skl f-text" x="184" y="36" text-anchor="start">A 组</text></svg>
+<svg class="mini" data-id="eff" style="grid-area:10/6/11/9;justify-self:start;align-self:start;width:202px;height:64px" width="202" height="64" viewBox="0 0 202 64"><polyline points="20,40.5 190,40.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="80.5,6 80.5,44" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="120.5,40 120.5,44" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="160.5,40 160.5,44" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="96,24.5 160,24.5" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="96.5,19 96.5,30" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="159.5,19 159.5,30" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><circle cx="128" cy="24.5" r="4" style="fill:var(--point)"/><text class="skl f-text" x="128" y="11" text-anchor="middle">+1.2 个百分点</text><text class="skl f-text2" x="80" y="54" text-anchor="middle">0</text><text class="skl f-text2" x="120" y="54" text-anchor="middle">1</text><text class="skl f-text2" x="160" y="54" text-anchor="middle">2</text></svg>
+<div class="e s-main bt a-r" data-edge="f1" style="grid-area:4/3/5/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="f2" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f2" style="grid-area:2/5/3/6;align-self:end;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f2" style="grid-area:4/5/5/6;align-self:start;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f2" style="grid-area:3/5/4/6;margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bt a-r" data-edge="f2" style="grid-area:2/5/3/6;align-self:center;height:0;margin-left:6.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="f2" style="grid-area:4/5/5/6;align-self:end;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f2" style="grid-area:6/5/7/6;align-self:start;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f2" style="grid-area:5/5/6/6;margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bt a-r" data-edge="f2" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:6.5px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="f3" style="grid-area:2/7/3/8;align-self:center;height:0;margin-left:0px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f3" style="grid-area:2/7/3/8;align-self:end;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f3" style="grid-area:4/7/5/8;align-self:start;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f3" style="grid-area:3/7/4/8;margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bt a-r" data-edge="f3" style="grid-area:4/7/5/8;align-self:center;height:0;margin-left:6.5px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="f3" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f3" style="grid-area:4/7/5/8;align-self:end;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f3" style="grid-area:6/7/7/8;align-self:start;height:calc(50% + 0.5px);margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bl" data-edge="f3" style="grid-area:5/7/6/8;margin-left:6.5px;margin-right:6.5px"></div>
+<div class="e s-main bt a-r" data-edge="f4" style="grid-area:4/9/5/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-note ac vm" data-id="srm" style="grid-area:4/6/5/7">样本比例检验</div>
+<div class="tx lv-note al vm" data-id="h2" style="grid-area:8/2/9/5">日转化率（示意）</div>
+<div class="tx lv-note al vm" data-id="h3" style="grid-area:8/6/9/9">转化率之差与 95% 置信区间</div>
+<div class="tx lv-body al vm" data-id="pv" style="grid-area:10/10/11/11">𝑝 = 0.003<span class="s">区间不含 0，<br>拒绝 \(H_0\)</span></div>
+<div class="tx lv-body al vm" data-id="ssz" style="grid-area:12/2/13/11">\(n = 2(z_{\alpha/2} + z_{\beta})^2 p(1 - p) / \delta^2\)<span class="s">每组样本量：显著性水平 𝛼 = 0.05，功效 0.8，最小可检测差 𝛿 取 1 个百分点</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:14/2/15/11">分流比例、样本量、转化率与检验结果均为示意</div>
+</div>
+</div>
+</body>
+</html>

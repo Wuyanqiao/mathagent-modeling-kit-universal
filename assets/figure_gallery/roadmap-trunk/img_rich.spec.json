@@ -1,0 +1,40 @@
+{
+  "id": "fig_roadmap",
+  "kind": "architecture",
+  "target_aspect": "2:1",
+  "palette": ["#4389A3", "#EDF5F7"],
+  "layout": "TOPO=4 central axis (physics -> MILP -> three extensions -> letter); supports above, answers below",
+  "description": "Overview of our approach for a mathematical modeling paper, drawn as one connected landscape diagram around a horizontal central axis running from left to right through four stations joined by short solid arrows in the accent colour. Station 1 is a box titled \"Channel physics\" holding a small flat illustration of a thin space-elevator tether rising from an equatorial Earth port beside a small rocket, and the formula \"c_E = lift + apex leg\". A solid arrow labelled \"per-ton costs\" points from \"Channel physics\" into Station 2. Station 2 is a box titled \"Model I: Delivery MILP\" holding a row of ten small cells in the main colour steps standing for the ten launch sites, and the text \"ε-constraint on deadline T_D\". A solid arrow labelled \"plan x*\" points from \"Model I: Delivery MILP\" into Station 3. Station 3 is a grouped region titled \"Extensions\" holding three stacked boxes: \"Model II: Failure simulation\" with a few offset stacked sheets and the formula \"T = min{k : R_k ≤ 0}\"; \"Model III: Water balance\" with a small water tank cylinder and the formula \"W = loop + make-up + buffer\"; \"Model IV: Emission-adjusted MILP\" with a small rocket exhaust plume and the formula \"min C + λE\". One curved dashed arrow labelled \"robust buffer Δ\" goes from \"Model II: Failure simulation\" back into \"Model I: Delivery MILP\". A solid arrow labelled \"advice\" points from the \"Extensions\" region into Station 4. Station 4 is a box \"Q5  Letter to MCM Agency\" holding a small one-page memo, outlined in the highlight colour. Above the axis, two small white support cards with thin light-gray outlines hang over Stations 1 and 2 with short thin gray connectors down to the axis: \"Given: M, Q_E, P_j\" and \"Assumed parameter ranges\". Below the axis, a row of four answer boxes sits under the stations they come from: \"Q1  Three scenarios: C, T\" under Station 2 holding a small three-column table; under Station 3, \"Q2  Imperfect operation: ΔT, ΔC\" holding a short row of cells in the main colour steps, \"Q3  Year-1 water: W\" holding a small water droplet, and \"Q4  Environment: E\" holding a small stacked bar of three cells. Along the bottom edge, a one-row legend strip: a short solid line followed by \"main flow\" and a short dashed line followed by \"feedback\". No other text.",
+  "strings": [
+    "Channel physics",
+    "c_E = lift + apex leg",
+    "per-ton costs",
+    "Model I: Delivery MILP",
+    "ε-constraint on deadline T_D",
+    "plan x*",
+    "Extensions",
+    "Model II: Failure simulation",
+    "T = min{k : R_k ≤ 0}",
+    "Model III: Water balance",
+    "W = loop + make-up + buffer",
+    "Model IV: Emission-adjusted MILP",
+    "min C + λE",
+    "robust buffer Δ",
+    "advice",
+    "Q5  Letter to MCM Agency",
+    "Given: M, Q_E, P_j",
+    "Assumed parameter ranges",
+    "Q1  Three scenarios: C, T",
+    "Q2  Imperfect operation: ΔT, ΔC",
+    "Q3  Year-1 water: W",
+    "Q4  Environment: E",
+    "main flow",
+    "feedback"
+  ],
+  "relations": [
+    "an arrow labelled \"per-ton costs\" points from \"Channel physics\" into \"Model I: Delivery MILP\"",
+    "an arrow labelled \"plan x*\" points from \"Model I: Delivery MILP\" into the \"Extensions\" region",
+    "the dashed arrow labelled \"robust buffer Δ\" points into \"Model I: Delivery MILP\"",
+    "an arrow labelled \"advice\" points into \"Q5  Letter to MCM Agency\""
+  ]
+}

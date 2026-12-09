@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>可解释机器学习（模型—SHAP 全局 / 局部解释）（墨白）</title>
+<!-- 模板画廊 160·可解释机器学习（模型—SHAP 全局 / 局部解释）（xai-shap）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 124px 28px 200px 24px 160px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(57px,auto) 14px minmax(44px,auto) 10px minmax(19.5px,auto) 4px minmax(44px,auto) 14px minmax(44px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.cyl{position:relative;border-radius:50% / 5px;padding-top:15px;padding-bottom:10px}
+.n.cyl::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:10px;box-sizing:border-box;border:1px solid;border-color:inherit;border-radius:50%}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-point{fill:var(--point-text)}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:xai-shap/ink" data-mh-template="xai-shap">
+<div class="g">
+<div class="n cyl ac" data-id="data" data-mh-node="true" data-mh-col="c1-1" style="grid-area:4/2/5/3">借款样本<span class="s">1.2 万条 × 18 维</span></div>
+<div class="n key ac" data-id="model" data-mh-node="true" data-mh-focus="true" data-mh-col="c1-1" style="grid-area:6/2/7/3">XGBoost 模型<span class="s">预测违约概率</span></div>
+<div class="n ac" data-id="shap" data-mh-node="true" data-mh-col="c1-1" style="grid-area:10/2/11/3">SHAP 解释<span class="s">TreeExplainer</span></div>
+<svg class="mini" data-id="glob" style="grid-area:4/4/7/5;justify-self:start;align-self:start;width:200px;height:102px" width="200" height="102" viewBox="0 0 200 102"><polyline points="62.5,0 62.5,100" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text" x="56" y="9" text-anchor="end">负债率</text><rect x="63.5" y="4.5" width="119" height="9" style="fill:var(--line2);stroke:var(--line2);stroke-width:1"/><text class="skl f-text" x="56" y="26" text-anchor="end">逾期次数</text><rect x="63.5" y="21.5" width="93" height="9" style="fill:var(--line2);stroke:var(--line2);stroke-width:1"/><text class="skl f-text" x="56" y="43" text-anchor="end">月收入</text><rect x="63.5" y="38.5" width="65" height="9" style="fill:var(--line2);stroke:var(--line2);stroke-width:1"/><text class="skl f-text" x="56" y="60" text-anchor="end">信用年限</text><rect x="63.5" y="55.5" width="44" height="9" style="fill:var(--line2);stroke:var(--line2);stroke-width:1"/><text class="skl f-text" x="56" y="77" text-anchor="end">年龄</text><rect x="63.5" y="72.5" width="25" height="9" style="fill:var(--line2);stroke:var(--line2);stroke-width:1"/><text class="skl f-text" x="56" y="94" text-anchor="end">贷款期限</text><rect x="63.5" y="89.5" width="14" height="9" style="fill:var(--line2);stroke:var(--line2);stroke-width:1"/></svg>
+<svg class="mini" data-id="dep" style="grid-area:4/6/7/7;justify-self:start;align-self:start;width:160px;height:102px" width="160" height="102" viewBox="0 0 160 102"><polyline points="12,56.5 156,56.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="10,98.5 151.4,98.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="158,98.5 150.4,102.05 150.4,94.95" style="fill:var(--axis)"/><polyline points="12.5,102 12.5,8.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="12.5,2 16.05,9.6 8.95,9.6" style="fill:var(--axis)"/><circle cx="19" cy="89.9" r="2.2" style="fill:var(--line2)"/><circle cx="24.5" cy="90.3" r="2.2" style="fill:var(--line2)"/><circle cx="30.5" cy="83.3" r="2.2" style="fill:var(--line2)"/><circle cx="33.1" cy="92.3" r="2.2" style="fill:var(--line2)"/><circle cx="39" cy="84.2" r="2.2" style="fill:var(--line2)"/><circle cx="47" cy="85.1" r="2.2" style="fill:var(--line2)"/><circle cx="51.3" cy="81.7" r="2.2" style="fill:var(--line2)"/><circle cx="55.6" cy="77.9" r="2.2" style="fill:var(--line2)"/><circle cx="60.5" cy="83.7" r="2.2" style="fill:var(--line2)"/><circle cx="65.1" cy="76.9" r="2.2" style="fill:var(--line2)"/><circle cx="70.7" cy="65.8" r="2.2" style="fill:var(--line2)"/><circle cx="76" cy="68.5" r="2.2" style="fill:var(--line2)"/><circle cx="79.2" cy="58.1" r="2.2" style="fill:var(--line2)"/><circle cx="86.5" cy="52.7" r="2.2" style="fill:var(--line2)"/><circle cx="90.9" cy="49.4" r="2.2" style="fill:var(--line2)"/><circle cx="95.9" cy="45.5" r="2.2" style="fill:var(--line2)"/><circle cx="99.6" cy="40.4" r="2.2" style="fill:var(--line2)"/><circle cx="104.8" cy="37.8" r="2.2" style="fill:var(--line2)"/><circle cx="109.5" cy="29.5" r="2.2" style="fill:var(--line2)"/><circle cx="114.5" cy="31" r="2.2" style="fill:var(--line2)"/><circle cx="120.9" cy="27.5" r="2.2" style="fill:var(--line2)"/><circle cx="125.5" cy="22.9" r="2.2" style="fill:var(--line2)"/><circle cx="130" cy="26.1" r="2.2" style="fill:var(--line2)"/><circle cx="135.4" cy="24.8" r="2.2" style="fill:var(--line2)"/><circle cx="140.3" cy="21" r="2.2" style="fill:var(--line2)"/><circle cx="145.7" cy="25" r="2.2" style="fill:var(--line2)"/><circle cx="125.5" cy="22.9" r="5" style="fill:none;stroke:var(--point);stroke-width:1"/><text class="skl f-text2" x="18" y="8" text-anchor="start">SHAP 值</text><text class="skl f-text2" x="156" y="88" text-anchor="end">负债率</text><text class="skl f-point" x="118" y="14" text-anchor="end">c 中那位</text></svg>
+<svg class="mini" data-id="loc" style="grid-area:10/4/13/7;justify-self:start;align-self:start;width:384px;height:102px" width="384" height="102" viewBox="0 0 384 102"><polyline points="185.5,16 185.5,100" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="290.5,16 290.5,100" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><text class="skl f-text2" x="185" y="8" text-anchor="middle">基准 0.21</text><text class="skl f-text" x="290" y="8" text-anchor="middle">预测 0.42</text><text class="skl f-text2" x="124" y="24" text-anchor="end">负债率 = 78%</text><rect x="185.5" y="19.5" width="90" height="9" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><text class="skl f-text2" x="384" y="24" text-anchor="end">+0.18</text><text class="skl f-text2" x="124" y="40" text-anchor="end">逾期 = 2 次</text><rect x="275.5" y="35.5" width="60" height="9" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><text class="skl f-text2" x="384" y="40" text-anchor="end">+0.12</text><text class="skl f-text2" x="124" y="56" text-anchor="end">月收入 = 0.9 万</text><rect x="300.5" y="51.5" width="35" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="384" y="56" text-anchor="end">−0.07</text><text class="skl f-text2" x="124" y="72" text-anchor="end">信用年限 = 6 年</text><rect x="280.5" y="67.5" width="20" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="384" y="72" text-anchor="end">−0.04</text><text class="skl f-text2" x="124" y="88" text-anchor="end">其余 14 个特征</text><rect x="280.5" y="83.5" width="10" height="9" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><text class="skl f-text2" x="384" y="88" text-anchor="end">+0.02</text></svg>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:5/2/6/3;margin-left:61.5px;margin-right:61.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:7/2/10/3;margin-left:61.5px;margin-right:61.5px"></div>
+<div class="e s-main bt a-r" data-edge="e3" style="grid-area:10/3/11/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-note ac vm c-text" data-id="fm" style="grid-area:12/2/13/3">\(f(x) = φ_{0} + \sum_{i} φ_{i}\)<span class="s">各特征的贡献加上<br>基准值等于预测值</span></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/4/3/5">a<span class="s si">全局：平均 |SHAP| 值</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/6/3/7">b<span class="s si">依赖：负债率</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:8/4/9/7">c<span class="s si">局部：某位借款人的预测分解</span></div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:14/2/15/7">c 中深色条把违约概率往上推、浅色条往下拉；b 中每点一个样本，圈出的是 c 里那位（示意）</div>
+</div>
+</div>
+</body>
+</html>

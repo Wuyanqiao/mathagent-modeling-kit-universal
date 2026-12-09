@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>认知加工模型（刺激—编码—决策—反应）（期刊蓝）</title>
+<!-- 模板画廊 177·认知加工模型（刺激—编码—决策—反应）（cognitive-process）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 40px 14px 76px 18px 76px 18px 76px 18px 76px 18px 76px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(42px,auto) 22px minmax(42px,auto) 18px minmax(42px,auto) 16px minmax(19.5px,auto) 4px minmax(124px,auto) 8px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a2-u-l::before{content:"";position:absolute;width:0;height:0;top:0;left:-4.05px;border-bottom:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:cognitive-process/blue" data-mh-template="cognitive-process">
+<div class="g">
+<div class="n soft ac" data-id="att" data-mh-node="true" style="grid-area:4/6/5/11">注意：自上而下调控<span class="s">任务目标、预期</span></div>
+<div class="n ac" data-id="sen" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/4/7/5">感觉登记<span class="s">图像记忆</span></div>
+<div class="n ac" data-id="enc" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/6/7/7">知觉编码<span class="s">特征提取</span></div>
+<div class="n ac" data-id="wm" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">工作记忆<span class="s">保持比较</span></div>
+<div class="n key ac" data-id="dec" data-mh-node="true" data-mh-focus="true" data-mh-row="r5-5" style="grid-area:6/10/7/11">决策<span class="s">证据累积</span></div>
+<div class="n ac" data-id="rsp" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/12/7/13">反应执行<span class="s">按键</span></div>
+<div class="n alt ac" data-id="ltm" data-mh-node="true" data-mh-col="c7-7" style="grid-area:8/8/9/9">长时记忆<span class="s">已有知识</span></div>
+<svg class="mini" data-id="ddm" style="grid-area:12/2/13/13;justify-self:start;align-self:start;width:506px;height:124px" width="506" height="124" viewBox="0 0 506 124"><polyline points="150,26 152.86,25.43 155.74,24.88 158.63,24.33 161.52,23.79 164.41,23.25 167.3,22.71 170.19,22.17 173.07,21.61 175.94,21.05 178.79,20.48 181.63,19.89 184.44,19.28 187.24,18.65 190,18 192.78,17.27 195.53,16.45 198.25,15.56 200.95,14.63 203.63,13.68 206.3,12.73 208.96,11.8 211.62,10.92 214.28,10.11 216.94,9.39 219.61,8.78 222.3,8.31 225,8 227.88,7.85 230.73,7.85 233.57,8 236.4,8.25 239.23,8.61 242.08,9.04 244.95,9.52 247.86,10.03 250.8,10.56 253.8,11.08 256.87,11.56 260,12 262.7,12.35 265.45,12.73 268.23,13.13 271.06,13.54 273.91,13.97 276.8,14.4 279.72,14.85 282.67,15.3 285.64,15.75 288.63,16.19 291.65,16.64 294.68,17.07 297.72,17.49 300.78,17.9 303.85,18.29 306.92,18.66 310,19 312.73,19.29 315.47,19.57 318.23,19.84 321.01,20.1 323.79,20.35 326.59,20.6 329.41,20.84 332.23,21.07 335.07,21.29 337.92,21.51 340.79,21.72 343.66,21.92 346.55,22.12 349.44,22.31 352.35,22.5 355.27,22.68 358.2,22.85 361.13,23.02 364.08,23.18 367.04,23.34 370,23.5 372.81,23.64 375.64,23.77 378.49,23.89 381.35,24 384.23,24.11 387.12,24.21 390.02,24.3 392.93,24.39 395.85,24.47 398.78,24.54 401.72,24.62 404.66,24.69 407.61,24.75 410.56,24.82 413.51,24.88 416.46,24.94 419.42,25.01 422.37,25.07 425.32,25.13 428.27,25.2 431.21,25.27 434.15,25.34 437.08,25.42 440,25.5" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="200,96 202.95,96.42 205.92,96.85 208.89,97.28 211.88,97.73 214.87,98.18 217.87,98.63 220.86,99.07 223.85,99.52 226.83,99.96 229.8,100.39 232.75,100.81 235.69,101.22 238.61,101.62 241.5,101.99 244.37,102.35 247.2,102.69 250,103 252.98,103.32 255.9,103.64 258.78,103.94 261.61,104.24 264.42,104.52 267.21,104.78 269.99,105.03 272.77,105.25 275.56,105.45 278.37,105.62 281.21,105.77 284.09,105.88 287.02,105.96 290,106 292.79,106 295.6,105.96 298.43,105.89 301.28,105.79 304.16,105.65 307.05,105.5 309.96,105.32 312.9,105.12 315.85,104.9 318.81,104.68 321.79,104.44 324.79,104.2 327.81,103.95 330.83,103.7 333.88,103.46 336.93,103.23 340,103 342.75,102.8 345.55,102.58 348.39,102.35 351.27,102.11 354.17,101.86 357.1,101.6 360.04,101.34 363,101.07 365.97,100.8 368.93,100.53 371.89,100.26 374.84,99.99 377.78,99.73 380.69,99.48 383.58,99.23 386.43,98.99 389.24,98.76 392.01,98.55 394.73,98.35 397.4,98.16 400,98 403.1,97.82 406.13,97.66 409.1,97.53 412.01,97.4 414.88,97.29 417.7,97.2 420.5,97.11 423.28,97.02 426.04,96.94 428.81,96.86 431.57,96.78 434.36,96.69 437.16,96.6 440,96.5" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="60,26.5 440,26.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="60,96.5 440,96.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="20,61 58,61" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="62,61 183.63,27.74" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polygon points="190,26 183.61,31.43 181.73,24.58" style="fill:var(--dep)"/><polyline points="60,61 68,59 76,63.2 84,53.8 92,60.1 100,54 108,51.6 116,50.4 124,51 132,54.6 140,47.8 148,50.4 156,49.9 164,46.5 172,47 180,41.6 188,40.6 196,40.9 204,44.1 212,40.8 220,38.7 228,40.2 236,37.9 244,35.5 252,38.9 260,37.1 268,31.9 276,33.9 284,32.4 292,34.5 300,32.2 308,29 316,32.4 324,29 332,27" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="60,61 68,61.5 76,65.8 84,61.6 92,65.9 100,63.1 108,70 116,72.1 124,71.7 132,75.6 140,71.8 148,76.5 156,76.8 164,78 172,78.1 180,82.8 188,85 196,82 204,85 212,80.8 220,87.8 228,88.6 236,92.9 244,92.6 252,89.1 260,91.2 268,93 276,90.5 284,96" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="60,61 68,57.7 76,54.4 84,57.1 92,50.2 100,52.6 108,49.3 116,44.8 124,47.1 132,41.1 140,42.9 148,37.9 156,36.3 164,37.6 172,39.4 180,31.4 188,30.5 196,32.4 204,33.5 212,29 220,27" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><circle cx="60" cy="61" r="3" style="fill:var(--accent)"/><circle cx="220" cy="26.5" r="3" style="fill:var(--point)"/><polyline points="20,116.5 433.4,116.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="440,116.5 432.4,120.05 432.4,112.95" style="fill:var(--axis)"/><text class="skl f-text2" x="38" y="46" text-anchor="middle">非决策时间</text><text class="skl f-text2" x="56" y="74" text-anchor="end">起点 𝑧</text><text class="skl f-text2" x="152" y="64" text-anchor="start">虚线：漂移率 𝑣</text><text class="skl f-text" x="448" y="26.5" text-anchor="start">𝑎：正确</text><text class="skl f-text" x="448" y="96.5" text-anchor="start">0：错误</text><text class="skl f-text2" x="448" y="116.5" text-anchor="start">时间</text><text class="skl f-text2" x="380" y="12" text-anchor="start">反应时分布</text></svg>
+<div class="e s-minor bl" data-edge="top" style="grid-area:5/8/6/9;align-self:start;height:calc(50% + 0.5px);margin-left:37.5px;margin-right:37.5px"></div>
+<div class="e s-minor bt" data-edge="top" style="grid-area:5/6/6/9;align-self:center;height:0;margin-left:37.5px;margin-right:37.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="top" style="grid-area:5/6/6/7;align-self:end;height:calc(50% + 0.5px);margin-left:37.5px;margin-right:37.5px"></div>
+<div class="e s-minor bt" data-edge="top" style="grid-area:5/8/6/11;align-self:center;height:0;margin-left:37.5px;margin-right:37.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="top" style="grid-area:5/10/6/11;align-self:end;height:calc(50% + 0.5px);margin-left:37.5px;margin-right:37.5px"></div>
+<div class="e s-main bt a-r" data-edge="a0" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a1" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a2" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a3" style="grid-area:6/9/7/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a4" style="grid-area:6/11/7/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bl a-d-l a2-u-l" data-edge="a5" style="grid-area:7/8/8/9;margin-left:37.5px;margin-right:37.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/9">a<span class="s si">信息加工阶段</span></div>
+<div class="tx lv-body ar vm" data-id="stim" style="grid-area:6/2/7/3;padding:0px 2px 0px 0px">刺激</div>
+<div class="tx lv-note al vm" data-id="l_a5" style="grid-area:7/8/8/9;padding:0px 0px 0px 43px;justify-self:start;align-self:center">存取</div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:10/2/11/9">b<span class="s si">决策阶段展开：漂移扩散模型（示意）</span></div>
+<div class="tx lv-note ar vm" data-id="rt" style="grid-area:10/10/11/13">\(\mathrm{RT} = T_{\mathrm{er}} + T_{\mathrm{d}}\)</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:14/2/15/13">a 中虚线为注意调控；b 中折线为单个试次的证据轨迹，触到边界即作出反应；<span class="ln">非决策时间对应编码与执行，参数为示意</span></div>
+</div>
+</div>
+</body>
+</html>

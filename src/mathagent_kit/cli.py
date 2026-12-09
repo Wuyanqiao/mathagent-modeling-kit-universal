@@ -1,0 +1,1388 @@
+"""Unified `mma` CLI for MathAgent Modeling Kit."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from . import __version__, ai_refine, assets, config, dashboard, gates, installer, mechanism_overlay, optional_figures, paths, pptx_export, progress, reviewer, runtime, setup_all, workspace
+
+
+def _print_json(data: Any) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    rep = runtime.doctor_report()
+    if args.json:
+        _print_json(rep)
+        return 0
+    print(f"MathAgent Modeling Kit v{__version__}")
+    print(f"  Kit Root       : {rep['kit_root']}")
+    print(f"  Config File    : {rep['config_file']} ({'found' if rep['config_exists'] else 'not created yet'})")
+    print(f"  Host Python    : {rep['host_python']['version']} ({rep['host_python']['executable']})")
+    print(f"  Runtime Dir    : {rep['runtime_dir'] or '(not mounted)'}")
+    print(f"  Runtime Python : {rep['runtime_python'] or '(not mounted)'}")
+    print("\nBinaries:")
+    for k, v in rep["binaries"].items():
+        print(f"  {k:10s}: {v or 'MISSING'}")
+    if rep.get("capabilities"):
+        print("\nCore Capabilities:")
+        caps = rep["capabilities"]
+        we = caps.get("word_math_engine", {})
+        print(f"  {'word_math_engine':18s}: {'READY' if we.get('ready') else 'MISSING'} ({we.get('node') or 'no node'})")
+        hr = caps.get("html_pdf_renderer", {})
+        print(f"  {'html_pdf_renderer':18s}: {'READY' if hr.get('ready') else 'MISSING'} ({hr.get('backend')}: {hr.get('binary') or '-'})")
+        pe = caps.get("pptx_exporter", {})
+        if pe:
+            print(f"  {'pptx_exporter':18s}: {'READY' if pe.get('ready') else 'MISSING'} (python-pptx={'OK' if pe.get('python_pptx') else 'MISSING'}, dom={pe.get('html_backend') or '-'})")
+        de = caps.get("drawio_exporter", {})
+        print(f"  {'drawio_exporter':18s}: {'READY' if de.get('ready') else 'MISSING'}")
+        lc = caps.get("latex_compiler", {})
+        print(f"  {'latex_compiler':18s}: {'READY' if lc.get('ready') else 'MISSING'}")
+    print("\nActive Scientific Python Packages:")
+    active_pkgs = rep.get("active_packages") or rep["host_packages"]
+    have = [k for k, ok in active_pkgs.items() if ok]
+    miss = [k for k, ok in active_pkgs.items() if not ok]
+    print(f"  Compute Python : {rep.get('active_compute_python', rep['host_python']['executable'])}")
+    print(f"  Installed      : {', '.join(have) or '(none)'}")
+    print(f"  Missing        : {', '.join(miss) or '(none)'}")
+    print("\nAssets:")
+    for k, info in rep["assets"].items():
+        print(f"  {k:22s}: {'OK' if info['exists'] else 'MISSING'}")
+    print("\nOptional AI Roles:")
+    for role, info in rep["ai_roles"].items():
+        st = f"configured ({info['model']} @ {info['base_url']})" if info["configured"] else "unconfigured (offline tools unaffected)"
+        print(f"  {role:10s}: {st}")
+    if rep["recommendations"]:
+        print("\nRecommendations:")
+        for rec in rep["recommendations"]:
+            print(f"  - {rec}")
+    return 0
+
+
+def _cmd_runtime_extract(args: argparse.Namespace) -> int:
+    zp = Path(args.zip).expanduser().resolve() if args.zip else paths.find_portable_zip()
+    if not zp or not zp.is_file():
+        print("Error: portable zip not found. Pass --zip <path/to/mathagent-runtime-portable.zip>", file=sys.stderr)
+        return 1
+    comps = [c.strip() for c in args.components.split(",") if c.strip()]
+    dest = Path(args.dest).expanduser().resolve() if args.dest else None
+    res = runtime.extract_runtime_from_zip(zp, comps, dest_root=dest)
+    _print_json(res)
+    return 0
+
+
+def _cmd_config(args: argparse.Namespace) -> int:
+    if args.cfg_action == "list":
+        cat = config.credential_catalog()
+        if args.json:
+            _print_json(cat)
+            return 0
+        print(f"MathAgent 可选账号密码本 ({cat['config_file']})")
+        print(f"  {cat['summary']}\n")
+        for it in cat["credentials"]:
+            status = (
+                f"已配置 ({it['model'] or 'key'} @ {it['base_url'] or 'default'} | key={it['api_key_masked']})"
+                if it["configured"]
+                else ("已显式跳过 (enabled=false)" if not it["enabled"] else "未填写（跳过，自动走离线/免费兜底）")
+            )
+            proto = f" | protocol={it['protocol']}" if it.get("protocol") else ""
+            print(f"  [{it['section']:8s}] {it['title']}{proto}")
+            print(f"             状态: {status}")
+            print(f"             跳过兜底: {it['fallback_when_skipped']}")
+        return 0
+    if args.cfg_action == "disable":
+        res = config.save_credential_section(args.section, {"enabled": False})
+        if args.json:
+            _print_json(res)
+        else:
+            print(f"Disabled optional credential section [{args.section}] in {res.get('config_file')}")
+        return 0 if res.get("ok") else 1
+    if args.cfg_action == "set":
+        vals: dict[str, Any] = {"enabled": True}
+        if args.base_url:
+            vals["base_url"] = args.base_url
+        if args.api_key:
+            vals["aminer_api_key" if args.section == "scholar" else "api_key"] = args.api_key
+        if args.model:
+            vals["model"] = args.model
+        if args.protocol:
+            vals["protocol"] = args.protocol
+        if args.max_attempts is not None:
+            vals["max_attempts_per_figure"] = args.max_attempts
+        if args.max_figures is not None:
+            vals["max_figures_per_project"] = args.max_figures
+        if args.min_score is not None:
+            vals["min_vision_score"] = args.min_score
+        res = config.save_credential_section(args.section, vals)
+        if args.json:
+            _print_json(res)
+        else:
+            print(f"Updated [{args.section}] in {res.get('config_file')}: {', '.join(res.get('updated_keys', []))}")
+        return 0 if res.get("ok") else 1
+    return 1
+
+
+def _cmd_presets(args: argparse.Namespace) -> int:
+    all_presets = workspace.get_all_presets_with_rules()
+    if args.json:
+        _print_json(all_presets)
+        return 0
+    for pid, spec in all_presets.items():
+        rules = spec.get("official_rules") or {}
+        lim = []
+        if rules.get("total_page_limit"):
+            lim.append(f"<= {rules['total_page_limit']}p")
+        elif rules.get("body_page_limit"):
+            lim.append(f"body<={rules['body_page_limit']}p")
+        if rules.get("char_limit"):
+            lim.append(f"<={rules['char_limit']}字")
+        if rules.get("ai_disclosure") in ("required", "required_exempt_from_page_limit"):
+            lim.append("AI声明必写")
+        lim_s = f" [{', '.join(lim)}]" if lim else ""
+        print(f"{pid:18s} | {spec['mode']:5s} | {spec['lang']:2s} | {spec['scene']:9s} | {spec['name']}{lim_s}")
+    return 0
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    res = workspace.init_workspace(
+        Path(args.workspace),
+        preset=args.preset,
+        title=args.title or "",
+        copy_utils=not args.no_utils,
+        figure_style=args.figure_style,
+        diagram_engine=args.diagram_engine,
+        run_mode=args.run_mode,
+        preview_mode=args.preview_mode,
+        preview_port=args.preview_port,
+        subagent_mode=args.subagent_mode,
+        start_preview=args.start_preview,
+        data_source=args.data_source or "",
+        fast_mode=args.fast,
+        bigdata=args.bigdata,
+        problem_scope=args.problem_scope or "",
+        copy_data=not args.no_copy_data,
+    )
+    if args.json:
+        _print_json(res)
+    else:
+        print(f"Initialized competition workspace: {res['workspace']}")
+        print(f"  Preset    : {res['preset']} ({res['spec']['name']})")
+        print(f"  Mode      : {res['spec']['output_mode']} ({res['spec']['language']}) | Run={args.run_mode} | Subagent={res['spec']['subagent_mode']} | Fast={args.fast}")
+        print(f"  Figures   : style={args.figure_style}, diagram={args.diagram_engine}, optional_pool=0..{res['spec'].get('optional_figure_budget', 5)}")
+        print(f"  Template  : {res['template_files_copied']} files copied")
+        print(f"  _utils    : {res['utils_files_copied']} helper files synced (+{res.get('html_templates_copied', 0)} HTML templates)")
+        if res.get("data_files_copied"):
+            print(f"  Data      : {res['data_files_copied']} files copied into data/")
+        print(f"  Guides    : {', '.join(res['guides_created'])}")
+        url = res.get("preview_url") or f"http://127.0.0.1:{res['spec'].get('preview_port', 18765)}/"
+        if res.get("preview") and res["preview"].get("url"):
+            print(f"  Preview   : {res['preview']['url']} (running silently in background; open manually anytime)")
+        else:
+            print(f"  Preview   : {url} (silent port configured; run `mma preview . --port {res['spec'].get('preview_port', 18765)} --background` to start)")
+    return 0
+
+
+def _cmd_recipe_search(args: argparse.Namespace) -> int:
+    res = assets.search_recipes(
+        " ".join(args.query),
+        category=args.category or "",
+        fit=args.fit or "",
+        limit=args.limit,
+        code_only=args.code_only,
+    )
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"Matched {res.get('total_matched', 0)} recipes (showing {res.get('returned', 0)}):")
+    for it in res.get("items", []):
+        flag = "code" if it["code_available"] else "thumb-only"
+        print(f"  {it['recipe']:16s} [{it['fit']:6s}] ({flag}) {it['name']} / {it['en']} — {it['when']}")
+    return 0
+
+
+def _cmd_recipe_get(args: argparse.Namespace) -> int:
+    res = assets.get_recipe_code(args.category, args.number)
+    if args.json:
+        _print_json(res)
+        return 0 if res.get("ok") else 1
+    if not res.get("ok"):
+        print(f"Error: {res.get('error')}", file=sys.stderr)
+        return 1
+    print(res["markdown"])
+    return 0
+
+
+def _cmd_figure_search(args: argparse.Namespace) -> int:
+    res = assets.search_figure_templates(
+        " ".join(args.query),
+        scene=args.scene or "",
+        category=args.category or "",
+        palette=args.palette,
+        limit=args.limit,
+    )
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"Matched {res.get('total_matched', 0)} diagram templates (showing {res.get('returned', 0)}):")
+    for it in res.get("items", []):
+        fmts = "/".join(x for x, ok in (("drawio", it["has_drawio"]), ("html", it["has_html"])) if ok)
+        print(f"  {it['id']:26s} [{it['category']:10s}] ({fmts:11s}) {it['name']} — {it['use'][:65]}")
+    return 0
+
+
+def _cmd_figure_recommend(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace) if args.workspace else None
+    res = assets.plan_figure_pack(
+        " ".join(args.query),
+        task_type=args.task_type or "",
+        discipline=args.discipline or "",
+        scene=args.scene or "",
+        include_contact_sheet=bool(args.contact_sheet),
+        workspace=ws,
+    )
+    if args.json:
+        _print_json(res)
+        return 0 if res.get("ok") else 1
+    print(
+        f"Figure Recommendation [{res['detected_task_type']} | {res['detected_discipline']}] "
+        f"for: {res['query'] or '(general)'}"
+    )
+    tb = res.get("triplet_blueprint", {})
+    print(f"  Triplet Composite : {tb.get('recommended_composite_recipe', '-')}")
+    for role, desc in (tb.get("roles") or {}).items():
+        print(f"    [{role:8s}] {desc}")
+    print(f"  Manifest Example  : {tb.get('manifest_hint', '')}")
+    pal = res.get("recommended_palette")
+    if pal:
+        print(f"  Audited Palette   : {pal['id']} ({' '.join(pal.get('colors', [])[:5])}) -> {pal['python_usage']}")
+    print("  Top Recipes:")
+    for it in res.get("recipes", []):
+        print(f"    - {it['recipe']:16s} {it.get('name', '')}")
+    if res.get("cns_playbooks"):
+        print("  CNS Multi-panel Playbooks:")
+        for it in res["cns_playbooks"]:
+            print(f"    - {it['id']} [{it.get('journal', '')} {it.get('year', '')} | panels={it.get('panel_count', 0)}]")
+    if res.get("cns_contact_sheet"):
+        print(f"  CNS Contact Sheet : {res['cns_contact_sheet']}")
+    if res.get("diagram_templates"):
+        print("  Diagram Templates :")
+        for it in res["diagram_templates"]:
+            print(f"    - {it['id']:26s} {it.get('name', '')}")
+    if res.get("editable_3d_hint"):
+        print(f"  3D Mechanism Hint : {res['editable_3d_hint']}")
+    return 0
+
+
+def _cmd_figure_get(args: argparse.Namespace) -> int:
+    res = assets.get_figure_template(
+        args.template_id,
+        palette=args.palette,
+        include_source=not args.no_source,
+    )
+    _print_json(res)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_figure_pick_ab(args: argparse.Namespace) -> int:
+    res = dashboard.select_ab_candidate(Path(args.workspace), args.figure_name, args.choice)
+    if args.json:
+        _print_json(res)
+    elif res.get("ok"):
+        print(f"Selected {res['choice']} for {res['figure']} -> {', '.join(res['copied'])}")
+    else:
+        print(f"Error: {res.get('error')}", file=sys.stderr)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_figure_list_ab(args: argparse.Namespace) -> int:
+    res = dashboard.list_ab_candidates(Path(args.workspace))
+    if args.json:
+        _print_json(res)
+        return 0
+    if not res["groups"]:
+        print("No A/B diagram candidates found under figures/_ab/.")
+        return 0
+    for g in res["groups"]:
+        sides = "/".join(sorted(g["candidates"].keys()))
+        sel = f" [selected={g['selected']}]" if g.get("selected") else " [pending]"
+        print(f"  {g['figure']} ({sides}){sel}")
+    return 0
+
+
+def _cmd_figure_optional(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    act = args.fig_action
+    if act == "list-optional":
+        res = optional_figures.list_optional_figures(ws)
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Optional Figure Pool ({res['count']}/{res['max_optional']} | pending={res['pending_count']}, adopted={res['adopted_count']}):")
+        for it in res["items"]:
+            fmts = "/".join(sorted(it["files"].keys()))
+            print(f"  [{it['status']:8s}] {it['name']:24s} ({fmts}) — {it['title']} | 建议章节: {it['suggested_section']}")
+        if not res["items"]:
+            print("  (empty — place 1-5 bonus/alternative figures under figures/_optional/)")
+        return 0
+    if act == "register-optional":
+        res = optional_figures.register_optional_figure(
+            ws,
+            args.name,
+            title=args.title,
+            reason=args.reason,
+            suggested_section=args.suggested_section,
+            category=args.category,
+        )
+    elif act == "adopt-optional":
+        res = optional_figures.adopt_optional_figure(ws, args.name)
+    elif act == "reject-optional":
+        res = optional_figures.reject_optional_figure(ws, args.name)
+    else:
+        return 1
+    if args.json:
+        _print_json(res)
+    elif res.get("ok"):
+        if act == "adopt-optional":
+            print(f"Adopted optional figure '{res['name']}' -> {', '.join(res['copied'])}")
+            print(f"  LaTeX    : {res['latex_snippet']}")
+            print(f"  Markdown : {res['markdown_snippet']}")
+            print(f"  Next     : {res['next_step']}")
+        elif act == "reject-optional":
+            print(f"Marked optional figure '{res['name']}' as rejected.")
+        else:
+            print(f"Registered optional figure '{res['name']}' ({res['total_optional']}/{res['max_optional']}).")
+    else:
+        print(f"Error: {res.get('error')}", file=sys.stderr)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_impact(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    mode_map = {"snapshot": "snapshot", "check": "impact", "consistency": "consistency"}
+    cli_args = [mode_map[args.impact_action], "--root", str(ws)]
+    for ch in getattr(args, "changed", None) or []:
+        cli_args += ["--changed", ch]
+    if args.json:
+        cli_args.append("--json")
+    proc = runtime.run_python_script(
+        paths.VENDOR_SCRIPTS_DIR / "change_impact_audit.py",
+        cli_args,
+        cwd=ws,
+        capture=False,
+    )
+    return proc.returncode
+
+
+def _cmd_figure_gen_image(args: argparse.Namespace) -> int:
+    raw = list(args.extra_args)
+    if raw and raw[0] == "--":
+        raw = raw[1:]
+    if "--auto-refine" not in raw:
+        return _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "gpt_image.py", raw)
+
+    # Parse scored-refine flags and forward remaining args to gpt_image.py
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--prompt", required=True)
+    ap.add_argument("--output", required=True)
+    ap.add_argument("--doc-type", default="competition")
+    ap.add_argument("--max-retries", "--refine-retries", dest="max_retries", type=int, default=2)
+    ap.add_argument("--lang", default="zh")
+    ap.add_argument("--aspect-ratio", default=None)
+    ap.add_argument("--style", default="paper-architecture")
+    ap.add_argument("--workspace", default=".")
+    ap.add_argument("--auto-refine", action="store_true")
+    known, rest = ap.parse_known_args(raw)
+    res = ai_refine.run_scored_refine(
+        known.prompt,
+        Path(known.output),
+        doc_type=known.doc_type,
+        max_retries=known.max_retries,
+        lang=known.lang,
+        aspect_ratio=known.aspect_ratio,
+        style=known.style,
+        extra_args=rest,
+        workspace=Path(known.workspace),
+    )
+    _print_json(res)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_figure_export_pptx(args: argparse.Namespace) -> int:
+    out_p = Path(args.output) if args.output else None
+    res = pptx_export.export_html_to_pptx(
+        Path(args.input),
+        output=out_p,
+        render_math=not args.no_render_math,
+        math_fallback=args.math_fallback,
+        width_in=args.width_in,
+    )
+    if args.json:
+        _print_json(res)
+    elif res.get("ok"):
+        c = res.get("counts", {})
+        print(
+            f"Exported native PPTX: {res['output_pptx']} "
+            f"(bg_imgs={c.get('bg_images', 0)}, shapes={c.get('native_shapes')}, textboxes={c.get('native_textboxes')}, "
+            f"groups={c.get('groups')}, formula_pngs={c.get('complex_formula_pngs')}, "
+            f"text_coverage={res.get('text_coverage_ratio', 0):.0%})"
+        )
+    else:
+        print(f"Error: {res.get('error', 'PPTX export failed')}", file=sys.stderr)
+        if res.get("stderr"):
+            print(res["stderr"], file=sys.stderr)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_figure_grid_overlay(args: argparse.Namespace) -> int:
+    out_p = Path(args.output) if args.output else None
+    res = mechanism_overlay.render_coordinate_grid(
+        Path(args.image),
+        out_grid_path=out_p,
+        step=args.step,
+    )
+    if args.json:
+        _print_json(res)
+    elif res.get("ok"):
+        print(f"Grid ruler overlay saved: {res['grid_image']} ({res['width_px']}x{res['height_px']}, step={res['step_pct']}%)")
+    else:
+        print(f"Error: {res.get('error')}", file=sys.stderr)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_figure_build_3d_overlay(args: argparse.Namespace) -> int:
+    spec_p = Path(args.spec_json).expanduser().resolve()
+    if not spec_p.is_file():
+        print(f"Error: spec JSON not found: {spec_p}", file=sys.stderr)
+        return 1
+    spec = json.loads(spec_p.read_text(encoding="utf-8"))
+    out_html = Path(args.output) if args.output else spec_p.with_suffix(".html")
+    res = mechanism_overlay.build_3d_mechanism_html(
+        spec,
+        out_html,
+        base_dir=spec_p.parent,
+        embed_base=not args.no_embed_base,
+        export_pdf=bool(args.export_pdf),
+        export_pptx=bool(args.export_pptx),
+        math_fallback=args.math_fallback,
+    )
+    if args.json:
+        _print_json(res)
+    elif res.get("ok"):
+        parts = [f"HTML={res['output_html']}"]
+        if res.get("output_pdf"):
+            parts.append(f"PDF={res['output_pdf']}")
+        if res.get("output_pptx"):
+            parts.append(f"PPTX={res['output_pptx']}")
+        print(f"Built layered 3D mechanism diagram ({res['arrow_count']} arrows, {res['label_count']} labels): " + " | ".join(parts))
+    else:
+        print(f"Error: {res.get('error')}", file=sys.stderr)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_figure_export_drawio(args: argparse.Namespace) -> int:
+    import tempfile
+
+    drawio_bin = runtime.find_binary("drawio")
+    if not drawio_bin:
+        print(
+            "Error: draw.io CLI not found. Run `setup.cmd` or `mma setup` to extract bundled draw.io.",
+            file=sys.stderr,
+        )
+        return 1
+    src = Path(args.input).expanduser().resolve()
+    if not src.is_file():
+        print(f"Error: file not found: {src}", file=sys.stderr)
+        return 1
+    out = Path(args.output).expanduser().resolve() if args.output else src.with_suffix(f".{args.format}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="ma_drawio_") as td:
+        env = config.build_tool_env(extra={"APPDATA": td, "LOCALAPPDATA": td})
+        cmd = [drawio_bin, "--export", "--format", args.format, "--crop", "--output", str(out)]
+        if args.format == "png":
+            cmd += ["--scale", str(args.scale), "--transparent"]
+        cmd.append(str(src))
+        proc = subprocess.run(cmd, env=env, text=True, encoding="utf-8", errors="replace")
+        if proc.returncode == 0 and out.is_file() and out.stat().st_size > 1000:
+            print(f"Exported: {out}")
+            return 0
+        # Fallback for PNG: export PDF then rasterize at 350 DPI via PyMuPDF
+        if args.format == "png":
+            tmp_pdf = Path(td) / "fallback.pdf"
+            p2 = subprocess.run(
+                [drawio_bin, "--export", "--format", "pdf", "--crop", "--output", str(tmp_pdf), str(src)],
+                env=env,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            if p2.returncode == 0 and tmp_pdf.is_file():
+                try:
+                    import fitz
+                    with fitz.open(str(tmp_pdf)) as doc:
+                        pix = doc[0].get_pixmap(matrix=fitz.Matrix(350 / 72.0, 350 / 72.0), alpha=False)
+                        pix.save(str(out))
+                    print(f"Exported (via PDF->350DPI PNG): {out}")
+                    return 0
+                except Exception as exc:
+                    print(f"PDF->PNG fallback failed: {exc}", file=sys.stderr)
+    return proc.returncode or 1
+
+
+def _cmd_ref_candidates(args: argparse.Namespace) -> int:
+    res = assets.pick_reference_candidates(
+        Path(args.workspace),
+        args.figure_name,
+        kind=args.kind,
+        shape=args.shape,
+        round_num=args.round,
+        domain=getattr(args, "domain", "auto"),
+        discipline=getattr(args, "discipline", ""),
+        license_policy=getattr(args, "license_policy", "cc-by"),
+        query=getattr(args, "query", ""),
+        layout=getattr(args, "layout", ""),
+    )
+    if args.json:
+        _print_json(res)
+    else:
+        print(res["stdout"])
+        if res["stderr"]:
+            print(res["stderr"], file=sys.stderr)
+    return 0 if res["ok"] else res["returncode"] or 1
+
+
+def _cmd_ref_use(args: argparse.Namespace) -> int:
+    res = assets.use_reference_figure(
+        Path(args.workspace),
+        args.figure_name,
+        args.ref_id,
+        license_policy=getattr(args, "license_policy", "cc-by"),
+    )
+    if args.json:
+        _print_json(res)
+    else:
+        print(res.get("stdout") or res.get("error", ""))
+        if res.get("stderr"):
+            print(res["stderr"], file=sys.stderr)
+    return 0 if res["ok"] else res.get("returncode") or 1
+
+
+def _cmd_cns_search(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace) if getattr(args, "workspace", "") else None
+    res = assets.search_cns_references(
+        " ".join(args.query),
+        section=args.section,
+        discipline=args.discipline,
+        pattern=args.pattern,
+        panels=args.panels,
+        curated_only=args.curated_only,
+        cc_by_only=args.cc_by_only,
+        limit=args.limit,
+        include_contact_sheet=bool(getattr(args, "contact_sheet", False)),
+        workspace=ws,
+    )
+    if args.json:
+        _print_json(res)
+        return 0 if res.get("ok") else 1
+    if not res.get("ok"):
+        print(res.get("error", "CNS search failed"), file=sys.stderr)
+        return 1
+    print(f"Matched {res.get('total_matched', 0)} CNS figures (showing {res.get('returned', 0)}):")
+    for it in res.get("items", []):
+        panels_s = ",".join(it.get("panels") or [])
+        tag = f"panels=[{panels_s}]" if panels_s else f"ar={it.get('aspect_ratio', 0)}"
+        cc = "CC-BY" if it.get("cc_by_safe") else (it.get("license") or "non-OA")
+        print(f"  {it['id']} [{it['journal']} {it['year']} | {it['discipline']} / {it['pattern']} | {tag} | {cc}]")
+        if it.get("layout_notes"):
+            print(f"    layout: {it['layout_notes'][:95]}")
+        elif it.get("caption_playbook"):
+            print(f"    caption: {it['caption_playbook'][:95]}")
+    if res.get("contact_sheet_path"):
+        print(f"Contact Sheet: {res['contact_sheet_path']}")
+    elif res.get("contact_sheet_note"):
+        print(f"Contact Sheet Note: {res['contact_sheet_note']}")
+    return 0
+
+
+def _cmd_cns_palettes(args: argparse.Namespace) -> int:
+    if args.palette_id:
+        res = assets.get_cns_palette(args.palette_id)
+        _print_json(res)
+        return 0 if res.get("ok") else 1
+    res = assets.list_cns_palettes(
+        discipline=args.discipline,
+        tier=args.tier,
+        colorblind_only=args.colorblind_only,
+    )
+    if args.json:
+        _print_json(res)
+        return 0 if res.get("ok") else 1
+    print(f"Audited offline CNS palettes ({res.get('count', 0)}/{res.get('total_available', 0)}):")
+    for p in res.get("palettes", []):
+        cols = " ".join(p.get("colors", [])[:6])
+        cb = "CB-safe" if p.get("colorblind_safe") else "check-gs"
+        print(f"  {p['id']:34s} [{p.get('tier', ''):11s} | {p.get('discipline', ''):10s} | {cb}] {cols}")
+    return 0
+
+
+def _cmd_passthrough(script_path: Path, passthrough_args: list[str], cwd: Path | None = None) -> int:
+    if not script_path.is_file():
+        print(f"Error: script not found: {script_path}", file=sys.stderr)
+        return 1
+    proc = runtime.run_python_script(script_path, passthrough_args, cwd=cwd, capture=False)
+    return proc.returncode
+
+
+def _cmd_compile(args: argparse.Namespace) -> int:
+    out = runtime.compile_latex_paper(
+        Path(args.workspace),
+        main=args.main,
+        engine=args.engine,
+    )
+    ok = bool(out.get("ok"))
+    if args.json:
+        _print_json(out)
+    else:
+        if out.get("error"):
+            print(f"Error: {out['error']}", file=sys.stderr)
+        else:
+            print(f"Compile {'SUCCESS' if ok else 'FAILED'} ({out.get('engine')}): {out.get('pdf') or out.get('main_tex')}")
+            if not ok and out.get("tail_log"):
+                print(out["tail_log"])
+    return 0 if ok else 1
+
+
+def _cmd_gate(args: argparse.Namespace) -> int:
+    res = gates.run_gate(args.stage, Path(args.workspace))
+    if args.json:
+        _print_json(res)
+    else:
+        s = res["summary"]
+        print(f"Gate [{res['stage']}] ({res['output_mode']}): {'PASS' if res['passed'] else 'FAIL'} "
+              f"(pass={s['pass']}, warn={s['warn']}, fail={s['fail']})")
+        for c in res["checks"]:
+            icon = {"pass": "OK", "warn": "WARN", "fail": "FAIL", "skipped": "SKIP"}.get(c["status"], "?")
+            detail = c.get("reason") or c.get("error") or ""
+            print(f"  [{icon:4s}] {c['name']} {detail}")
+        if res.get("next_actions"):
+            print("\nSuggested Next Actions:")
+            for act in res["next_actions"]:
+                print(f"  -> {act['reason']}")
+                print(f"     CLI: {act['cli']}  |  MCP: {act['mcp_tool']}")
+    return 0 if res["passed"] else 1
+
+
+def _cmd_script_list(_args: argparse.Namespace) -> int:
+    print("=== vendor/tools ===")
+    for p in sorted(paths.VENDOR_TOOLS_DIR.glob("*.py")):
+        print(f"  tools/{p.name}")
+    print("\n=== vendor/shared-scripts ===")
+    for p in sorted(paths.VENDOR_SCRIPTS_DIR.glob("*.py")):
+        print(f"  scripts/{p.name}")
+    return 0
+
+
+def _cmd_script_run(args: argparse.Namespace) -> int:
+    name = args.name
+    candidates = []
+    if "/" in name:
+        prefix, fname = name.split("/", 1)
+        if not fname.endswith(".py"):
+            fname += ".py"
+        if prefix == "tools":
+            candidates.append(paths.VENDOR_TOOLS_DIR / fname)
+        elif prefix in ("scripts", "shared-scripts"):
+            candidates.append(paths.VENDOR_SCRIPTS_DIR / fname)
+    else:
+        fname = name if name.endswith(".py") else f"{name}.py"
+        candidates.extend([paths.VENDOR_TOOLS_DIR / fname, paths.VENDOR_SCRIPTS_DIR / fname])
+
+    for c in candidates:
+        if c.is_file():
+            cwd = Path(args.workspace).resolve() if args.workspace else Path.cwd()
+            return _cmd_passthrough(c, args.script_args, cwd=cwd)
+    print(f"Error: script '{name}' not found. Run `mma script list` to see available scripts.", file=sys.stderr)
+    return 1
+
+
+def _cmd_review(args: argparse.Namespace) -> int:
+    if args.review_action == "status":
+        res = reviewer.get_review_status(args.job_id)
+        _print_json(res)
+        return 0 if res.get("ok") else 1
+
+    prompt = args.prompt or ""
+    if args.prompt_file:
+        prompt = Path(args.prompt_file).read_text(encoding="utf-8")
+    if not prompt:
+        print("Error: provide --prompt or --prompt-file", file=sys.stderr)
+        return 1
+
+    if args.review_action == "start":
+        res = reviewer.start_review_async(
+            prompt,
+            system=args.system or "",
+            thread_file=args.thread_file or "",
+            review_doc=args.review_doc or "",
+            timeout=args.timeout,
+        )
+        _print_json(res)
+        return 0
+    res = reviewer.run_review_sync(
+        prompt,
+        system=args.system or "",
+        thread_file=args.thread_file or "",
+        review_doc=args.review_doc or "",
+        timeout=args.timeout,
+    )
+    if args.json:
+        _print_json(res)
+    else:
+        print(res["response"])
+        if res["stderr"]:
+            print(res["stderr"], file=sys.stderr)
+    return 0 if res["ok"] else 1
+
+
+def _cmd_install_skills(args: argparse.Namespace) -> int:
+    packs = [p.strip() for p in args.packs.split(",") if p.strip()]
+    dest = Path(args.dest) if args.dest else None
+    res = installer.install_skills(args.target, packs=packs, dest=dest, dry_run=args.dry_run)
+    if args.json:
+        _print_json(res)
+    else:
+        mode = "(dry-run) " if args.dry_run else ""
+        print(f"{mode}Installed {res['skill_count']} skills to {res['dest']}")
+        print(f"  Packs : {', '.join(res['packs'])}")
+        print(f"  Skills: {', '.join(res['skills'])}")
+    return 0
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    if args.check:
+        st = setup_all.check_setup_status()
+        if args.json:
+            _print_json(st)
+        else:
+            print(f"MathAgent Modeling Kit Setup Status ({st['kit_root']})")
+            print(f"  Runtime Python : {st['runtime_python'] or 'MISSING'}")
+            print(f"  Node.js (DOCX) : {st.get('node') or 'MISSING'}")
+            print(f"  HTML->PDF      : {st.get('html_pdf_renderer') or 'MISSING'}")
+            print(f"  draw.io CLI    : {st['drawio'] or 'MISSING'}")
+            print(f"  Pandoc         : {st['pandoc'] or 'MISSING'}")
+            print(f"  XeLaTeX        : {st['xelatex'] or 'MISSING'}")
+            print(f"  Global `mma`    : {st['global_mma'] or 'NOT ON PATH'}")
+            print(f"  Config File    : {st['config_file']} ({'OK' if st['config_exists'] else 'MISSING'})")
+            print("\nAgents:")
+            for nm, info in st["agents"].items():
+                if not info.get("detected"):
+                    print(f"  {nm:18s}: not detected")
+                    continue
+                mcp_str = ""
+                if "mcp_configured" in info:
+                    mcp_str = f" | MCP={'OK' if info['mcp_configured'] else 'NO'}"
+                elif "mcp_profiles" in info:
+                    ok_n = sum(1 for x in info["mcp_profiles"] if x["mcp_configured"])
+                    mcp_str = f" | MCP={ok_n}/{len(info['mcp_profiles'])} profiles"
+                print(f"  {nm:18s}: skills={info['skills_installed']}{mcp_str}")
+        return 0
+
+    res = setup_all.run_universal_setup(
+        with_texlive=args.with_texlive,
+        install_deps=args.install_deps,
+        api_url=args.api_url or "",
+        api_key=args.api_key or "",
+        model=args.model or "",
+        dry_run=args.dry_run,
+        uninstall=args.uninstall,
+    )
+    if args.json:
+        _print_json(res)
+    else:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_status(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    snap = progress.scan_workspace_snapshot(ws)
+    progress.write_progress_markdown(ws, snap)
+    if args.json:
+        _print_json(snap)
+    else:
+        print(progress.render_terminal_status(ws))
+    return 0
+
+
+def _cmd_progress(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    if args.prog_action == "show":
+        snap = progress.scan_workspace_snapshot(ws)
+        if args.json:
+            _print_json(snap)
+        else:
+            print(progress.render_terminal_status(ws))
+        return 0
+    snap = progress.update_progress(
+        ws,
+        args.stage,
+        args.status,
+        note=args.note or "",
+        percent=args.percent,
+    )
+    if args.json:
+        _print_json({"ok": True, "overall_percent": snap["overall_percent"], "current_stage": snap["current_stage"]})
+    else:
+        print(progress.render_terminal_status(ws))
+    return 0
+
+
+def _resolve_workspace_port(ws: Path, explicit_port: int | None) -> int:
+    if explicit_port and 1024 <= int(explicit_port) <= 65535:
+        return int(explicit_port)
+    spec_p = ws / ".mh" / "writing_spec.json"
+    if spec_p.is_file():
+        try:
+            sp = json.loads(spec_p.read_text(encoding="utf-8"))
+            p = int(sp.get("preview_port") or 0)
+            if 1024 <= p <= 65535:
+                return p
+        except Exception:
+            pass
+    return config.default_preview_port()
+
+
+def _cmd_preview(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    if args.stop:
+        info = dashboard.stop_dashboard(ws)
+        if args.json:
+            _print_json(info)
+        else:
+            print(f"LIVE PREVIEW {'STOPPED' if info.get('stopped') else 'NOT RUNNING'} (port={info.get('port') or '-'})")
+        return 0
+    port = _resolve_workspace_port(ws, args.port)
+    if args.background:
+        info = dashboard.launch_dashboard_background(ws, port=port, open_browser=bool(args.open))
+        if args.json:
+            _print_json(info)
+        else:
+            tag = "REUSED" if info.get("reused") else "STARTED"
+            print(f"LIVE PREVIEW {tag}: {info['url']} (pid={info['pid']})")
+        return 0
+    dashboard.serve_dashboard(ws, port=port, open_browser=bool(args.open))
+    return 0
+
+
+def _cmd_mcp_config(args: argparse.Namespace) -> int:
+    _print_json(installer.generate_mcp_config(args.target))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="mma",
+        description="MathAgent Modeling Kit — Cross-agent CLI for mathematical modeling competitions",
+    )
+    p.add_argument("--version", action="version", version=f"mathagent-modeling-kit {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    # doctor
+    sp = sub.add_parser("doctor", help="Check environment, binaries, scientific packages, assets, and AI roles")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=_cmd_doctor)
+
+    # runtime
+    sp_rt = sub.add_parser("runtime", help="Manage optional offline portable runtime")
+    rt_sub = sp_rt.add_subparsers(dest="rt_action", required=True)
+    sp_rte = rt_sub.add_parser("extract", help="Selectively extract components from a portable runtime zip")
+    sp_rte.add_argument("--zip", help="Path to portable runtime zip (auto-detected if sibling)")
+    sp_rte.add_argument("--components", required=True, help="Comma-separated: python,drawio,pandoc,texlive,node,git")
+    sp_rte.add_argument("--dest", help="Destination runtime directory (default: <kit>/runtime)")
+    sp_rte.set_defaults(func=_cmd_runtime_extract)
+
+    # config (optional credential book)
+    sp_cfg = sub.add_parser("config", help="List, set, or skip optional API credentials (~/.mathagent/config.toml)")
+    cfg_sub = sp_cfg.add_subparsers(dest="cfg_action", required=True)
+    sp_cl = cfg_sub.add_parser("list", help="Show all 4 optional API credentials, status, and offline fallbacks")
+    sp_cl.add_argument("--json", action="store_true")
+    sp_cl.set_defaults(func=_cmd_config)
+
+    sp_cs_set = cfg_sub.add_parser("set", help="Set credentials for an optional tool section (image/vision/reviewer/scholar)")
+    sp_cs_set.add_argument("section", choices=("image", "vision", "reviewer", "scholar"))
+    sp_cs_set.add_argument("--base-url", default="")
+    sp_cs_set.add_argument("--api-key", default="")
+    sp_cs_set.add_argument("--model", default="")
+    sp_cs_set.add_argument("--protocol", default="", choices=("", "auto", "openai-images", "gemini", "openai-chat"))
+    sp_cs_set.add_argument("--max-attempts", type=int, default=None)
+    sp_cs_set.add_argument("--max-figures", type=int, default=None)
+    sp_cs_set.add_argument("--min-score", type=float, default=None)
+    sp_cs_set.add_argument("--json", action="store_true")
+    sp_cs_set.set_defaults(func=_cmd_config)
+
+    sp_cd = cfg_sub.add_parser("disable", help="Explicitly skip/disable an optional credential section")
+    sp_cd.add_argument("section", choices=("image", "vision", "reviewer", "scholar"))
+    sp_cd.add_argument("--json", action="store_true")
+    sp_cd.set_defaults(func=_cmd_config)
+
+    # presets
+    sp = sub.add_parser("presets", help="List supported competition workspace presets")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=_cmd_presets)
+
+    # init
+    sp = sub.add_parser("init", help="Initialize a mathematical modeling competition workspace")
+    sp.add_argument("workspace", help="Target project directory")
+    sp.add_argument("--preset", default="cumcm", choices=sorted(workspace.PRESETS.keys()))
+    sp.add_argument("--title", default="", help="Competition problem title or short topic")
+    sp.add_argument("--figure-style", default="academic", choices=("academic", "nature"))
+    sp.add_argument("--diagram-engine", default="html", choices=("html", "drawio", "tikz", "ai-schematic"))
+    sp.add_argument("--run-mode", default="auto", choices=("auto", "checkpoint"))
+    sp.add_argument("--subagent-mode", default="auto", choices=("off", "auto", "parallel"), help="Cross-host subagent parallelism mode")
+    sp.add_argument("--preview-port", type=int, default=None, help="Fixed local preview gallery port (default: 18765; silent, never auto-pops browser)")
+    sp.add_argument("--start-preview", action="store_true", help="Bind silent background preview gallery on --preview-port immediately (never opens browser)")
+    sp.add_argument("--preview-mode", default="silent", choices=("silent", "now", "on_artifact"), help=argparse.SUPPRESS)
+    sp.add_argument("--data-source", default="", help="Path to problem statement / dataset folder (auto-copied into data/)")
+    sp.add_argument("--fast", action="store_true", help="Enable fast draft mode (stored in .mh/writing_spec.json)")
+    sp.add_argument("--bigdata", action="store_true", help="Enable big-data competition contract mode")
+    sp.add_argument("--problem-scope", default="", help="Optional comma-separated subproblem IDs to solve, e.g. 1,2")
+    sp.add_argument("--no-copy-data", action="store_true", help="Record --data-source without copying files into data/")
+    sp.add_argument("--no-utils", action="store_true", help="Do not copy _utils/_templates helper scripts into workspace")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=_cmd_init)
+
+    # recipe
+    sp_rec = sub.add_parser("recipe", help="Search and extract from 274 matplotlib chart recipes (incl. 156 journal & #41-#44 triplets)")
+    rec_sub = sp_rec.add_subparsers(dest="rec_action", required=True)
+    sp_rs = rec_sub.add_parser("search", help="Search chart recipes")
+    sp_rs.add_argument("query", nargs="*")
+    sp_rs.add_argument("--category", default="")
+    sp_rs.add_argument("--fit", default="")
+    sp_rs.add_argument("--code-only", action="store_true", help="Only show recipes with runnable Python code")
+    sp_rs.add_argument("--limit", type=int, default=12)
+    sp_rs.add_argument("--json", action="store_true")
+    sp_rs.set_defaults(func=_cmd_recipe_search)
+
+    sp_rg = rec_sub.add_parser("get", help="Get complete recipe Markdown & Python code")
+    sp_rg.add_argument("category", help="basic | advanced | competition | empirical | academic | journal")
+    sp_rg.add_argument("number", help="Recipe number (e.g. 1, 8)")
+    sp_rg.add_argument("--json", action="store_true")
+    sp_rg.set_defaults(func=_cmd_recipe_get)
+
+    # figure
+    sp_fig = sub.add_parser("figure", help="Search diagram templates, export DrawIO, or generate AI schematics")
+    fig_sub = sp_fig.add_subparsers(dest="fig_action", required=True)
+    sp_fs = fig_sub.add_parser("search", help="Search 188 curated diagram templates")
+    sp_fs.add_argument("query", nargs="*")
+    sp_fs.add_argument("--scene", default="", help="e.g. 国赛, 美赛, 华为杯, 统计建模, MathorCup")
+    sp_fs.add_argument("--category", default="")
+    sp_fs.add_argument("--palette", default="ink")
+    sp_fs.add_argument("--limit", type=int, default=12)
+    sp_fs.add_argument("--json", action="store_true")
+    sp_fs.set_defaults(func=_cmd_figure_search)
+
+    sp_frec = fig_sub.add_parser("recommend", help="One-stop figure router: triplet blueprint, recipes, CNS playbooks, templates & audited palette")
+    sp_frec.add_argument("query", nargs="*")
+    sp_frec.add_argument("--task-type", default="", choices=("", "forecast", "optimize", "evaluate", "mechanism", "empirical"))
+    sp_frec.add_argument("--discipline", default="", help="bio-med | phys-eng | energy-env | mat-chem | ai-comp | inter-soc")
+    sp_frec.add_argument("--scene", default="", help="Contest scene, e.g. 国赛, 美赛, 华为杯")
+    sp_frec.add_argument("--contact-sheet", action="store_true", help="Also attempt to stitch a 3x2 CNS visual contact sheet")
+    sp_frec.add_argument("--workspace", default="")
+    sp_frec.add_argument("--json", action="store_true")
+    sp_frec.set_defaults(func=_cmd_figure_recommend)
+
+    sp_fg = fig_sub.add_parser("get", help="Get diagram template source (.drawio/.html) and preview PNG")
+    sp_fg.add_argument("template_id")
+    sp_fg.add_argument("--palette", default="ink")
+    sp_fg.add_argument("--no-source", action="store_true")
+    sp_fg.set_defaults(func=_cmd_figure_get)
+
+    sp_fe = fig_sub.add_parser("export-drawio", help="Export .drawio file to cropped PNG or PDF")
+    sp_fe.add_argument("input")
+    sp_fe.add_argument("--output", default="")
+    sp_fe.add_argument("--format", default="png", choices=("png", "pdf"))
+    sp_fe.add_argument("--scale", type=int, default=4)
+    sp_fe.set_defaults(func=_cmd_figure_export_drawio)
+
+    sp_fp = fig_sub.add_parser("export-pptx", help="Export HTML diagram to native editable PowerPoint (.pptx)")
+    sp_fp.add_argument("input", help="Source HTML figure file, e.g. figures/fig_roadmap.html")
+    sp_fp.add_argument("--output", default="", help="Output .pptx path")
+    sp_fp.add_argument("--no-render-math", action="store_true", help="Skip offline Temml math rendering")
+    sp_fp.add_argument("--math-fallback", default="png", choices=("png", "text"), help="Complex math strategy (default: png 3x transparent inset)")
+    sp_fp.add_argument("--width-in", type=float, default=10.0, help="Slide width in inches (default: 10.0)")
+    sp_fp.add_argument("--json", action="store_true")
+    sp_fp.set_defaults(func=_cmd_figure_export_pptx)
+
+    sp_fgr = fig_sub.add_parser("grid-overlay", help="Overlay a 0-100%% coordinate ruler grid on a clean 3D base image for anchor picking")
+    sp_fgr.add_argument("image", help="Path to clean zero-text 3D base image (.png/.jpg/.webp)")
+    sp_fgr.add_argument("--output", default="", help="Optional output preview grid PNG path")
+    sp_fgr.add_argument("--step", type=int, default=10, help="Major grid interval in percent (default: 10)")
+    sp_fgr.add_argument("--json", action="store_true")
+    sp_fgr.set_defaults(func=_cmd_figure_grid_overlay)
+
+    sp_f3d = fig_sub.add_parser("build-3d-overlay", help="Compile declarative 3D mechanism overlay JSON into HTML + optional vector PDF & native PPTX")
+    sp_f3d.add_argument("spec_json", help="Declarative JSON spec describing base_image, arrows, labels (with <sub>/<sup>), and legend")
+    sp_f3d.add_argument("--output", default="", help="Output HTML path (default: same stem as spec_json)")
+    sp_f3d.add_argument("--export-pdf", action="store_true", help="Also export cropped vector-annotated PDF via Playwright")
+    sp_f3d.add_argument("--export-pptx", action="store_true", help="Also export native editable PowerPoint (.pptx)")
+    sp_f3d.add_argument("--no-embed-base", action="store_true", help="Link base image via file URI instead of embedding base64")
+    sp_f3d.add_argument("--math-fallback", default="png", choices=("png", "text"))
+    sp_f3d.add_argument("--json", action="store_true")
+    sp_f3d.set_defaults(func=_cmd_figure_build_3d_overlay)
+
+    sp_flab = fig_sub.add_parser("list-ab", help="List A/B dual-candidate architecture figures under figures/_ab/")
+    sp_flab.add_argument("--workspace", default=".")
+    sp_flab.add_argument("--json", action="store_true")
+    sp_flab.set_defaults(func=_cmd_figure_list_ab)
+
+    sp_fpab = fig_sub.add_parser("pick-ab", help="Adopt A or B candidate from figures/_ab/<fig>/ into figures/<fig>.*")
+    sp_fpab.add_argument("figure_name")
+    sp_fpab.add_argument("choice", choices=("A", "B", "a", "b"))
+    sp_fpab.add_argument("--workspace", default=".")
+    sp_fpab.add_argument("--json", action="store_true")
+    sp_fpab.set_defaults(func=_cmd_figure_pick_ab)
+
+    sp_flo = fig_sub.add_parser("list-optional", help="List optional/bonus figures in figures/_optional/ (n <= m <= n+5)")
+    sp_flo.add_argument("--workspace", default=".")
+    sp_flo.add_argument("--json", action="store_true")
+    sp_flo.set_defaults(func=_cmd_figure_optional)
+
+    sp_fro = fig_sub.add_parser("register-optional", help="Register metadata for an optional figure in figures/_optional/ (max 5)")
+    sp_fro.add_argument("name", help="Figure stem without extension, e.g. fig_opt_sensitivity_3d")
+    sp_fro.add_argument("--title", default="")
+    sp_fro.add_argument("--reason", default="")
+    sp_fro.add_argument("--suggested-section", default="")
+    sp_fro.add_argument("--category", default="bonus")
+    sp_fro.add_argument("--workspace", default=".")
+    sp_fro.add_argument("--json", action="store_true")
+    sp_fro.set_defaults(func=_cmd_figure_optional)
+
+    sp_fao = fig_sub.add_parser("adopt-optional", help="Adopt an optional figure from figures/_optional/ into core figures/ for paper inclusion")
+    sp_fao.add_argument("name")
+    sp_fao.add_argument("--workspace", default=".")
+    sp_fao.add_argument("--json", action="store_true")
+    sp_fao.set_defaults(func=_cmd_figure_optional)
+
+    sp_fjo = fig_sub.add_parser("reject-optional", help="Mark an optional figure as not selected (withdraws promoted copy if adopted)")
+    sp_fjo.add_argument("name")
+    sp_fjo.add_argument("--workspace", default=".")
+    sp_fjo.add_argument("--json", action="store_true")
+    sp_fjo.set_defaults(func=_cmd_figure_optional)
+
+    sp_gi = fig_sub.add_parser("gen-image", help="Run gpt_image.py (supports --auto-refine --doc-type competition|journal|thesis|report|slides|draft --max-retries 2)")
+    sp_gi.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_gi.set_defaults(func=_cmd_figure_gen_image)
+
+    # ref
+    sp_ref = sub.add_parser("ref", help="Pick deduplicated composition references (AI top-venue + CC-BY CNS)")
+    ref_sub = sp_ref.add_subparsers(dest="ref_action", required=True)
+    sp_rc = ref_sub.add_parser("candidates", help="Draw 6 candidates and render 3x2 contact sheet")
+    sp_rc.add_argument("figure_name", help="Target figure name, e.g. fig_arch_overview")
+    sp_rc.add_argument("--workspace", default=".")
+    sp_rc.add_argument("--kind", default="architecture", choices=("architecture", "method"))
+    sp_rc.add_argument("--shape", default="wide", choices=("wide", "square"))
+    sp_rc.add_argument("--round", type=int, default=1)
+    sp_rc.add_argument("--domain", default="auto", choices=("auto", "ai", "cns"))
+    sp_rc.add_argument("--discipline", default="", help="bio-med | phys-eng | energy-env | mat-chem | ai-comp | inter-soc")
+    sp_rc.add_argument("--license-policy", default="cc-by", choices=("cc-by", "preview-only", "all"))
+    sp_rc.add_argument("--query", default="", help="Semantic keywords for Top-30 pool ranking, e.g. '多目标 帕累托 双流'")
+    sp_rc.add_argument("--layout", default="", help="Preferred topology layout tag, e.g. twin_streams, flow_drilldown, parallel_lanes")
+    sp_rc.add_argument("--json", action="store_true")
+    sp_rc.set_defaults(func=_cmd_ref_candidates)
+
+    sp_ru = ref_sub.add_parser("use", help="Select a candidate reference ID for the figure")
+    sp_ru.add_argument("figure_name")
+    sp_ru.add_argument("ref_id")
+    sp_ru.add_argument("--workspace", default=".")
+    sp_ru.add_argument("--license-policy", default="cc-by", choices=("cc-by", "preview-only", "all"))
+    sp_ru.add_argument("--json", action="store_true")
+    sp_ru.set_defaults(func=_cmd_ref_use)
+
+    # cns (offline CNS paper figure gallery: audited palettes + multi-panel layout playbooks)
+    sp_cns = sub.add_parser("cns", help="Search 13,048 offline CNS journal figures, layout playbooks & audited palettes")
+    cns_sub = sp_cns.add_subparsers(dest="cns_action", required=True)
+    sp_cs = cns_sub.add_parser("search", help="Search CNS Hero & Result figure layout playbooks offline")
+    sp_cs.add_argument("query", nargs="*")
+    sp_cs.add_argument("--section", default="all", choices=("all", "hero", "results"))
+    sp_cs.add_argument("--discipline", default="")
+    sp_cs.add_argument("--pattern", default="")
+    sp_cs.add_argument("--panels", type=int, default=0, help="Minimum multi-panel count (e.g. 3)")
+    sp_cs.add_argument("--curated-only", action="store_true")
+    sp_cs.add_argument("--cc-by-only", action="store_true")
+    sp_cs.add_argument("--contact-sheet", action="store_true", help="Fetch top 6 CNS thumbnails online and stitch a 3x2 contact sheet PNG")
+    sp_cs.add_argument("--workspace", default="", help="Workspace directory for caching contact sheet under _tmp/cns_preview/")
+    sp_cs.add_argument("--limit", type=int, default=6)
+    sp_cs.add_argument("--json", action="store_true")
+    sp_cs.set_defaults(func=_cmd_cns_search)
+
+    sp_cp = cns_sub.add_parser("palettes", help="List or inspect offline WCAG/grayscale-audited CNS palettes")
+    sp_cp.add_argument("palette_id", nargs="?", default="")
+    sp_cp.add_argument("--discipline", default="")
+    sp_cp.add_argument("--tier", default="", choices=("", "curated", "synthesized"))
+    sp_cp.add_argument("--colorblind-only", action="store_true")
+    sp_cp.add_argument("--json", action="store_true")
+    sp_cp.set_defaults(func=_cmd_cns_palettes)
+
+    # scholar & arxiv
+    sp_sch = sub.add_parser("scholar", help="Academic search & real BibTeX fetcher (scholar_fetch.py)")
+    sp_sch.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_sch.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "scholar_fetch.py", a.extra_args))
+
+    sp_arx = sub.add_parser("arxiv", help="arXiv search & PDF download (arxiv_fetch.py)")
+    sp_arx.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_arx.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "arxiv_fetch.py", a.extra_args))
+
+    # docx
+    sp_dx = sub.add_parser("docx", help="Chinese/English academic Word (.docx) export, precheck, and template fill")
+    dx_sub = sp_dx.add_subparsers(dest="dx_action", required=True)
+    sp_dxe = dx_sub.add_parser("export", help="Convert Markdown paper to formatted Word .docx")
+    sp_dxe.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_dxe.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "docx_export.py", a.extra_args))
+
+    sp_dxp = dx_sub.add_parser("precheck", help="Check Markdown traps before Word export")
+    sp_dxp.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_dxp.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "docx_precheck.py", a.extra_args))
+
+    sp_dxw = dx_sub.add_parser("words", help="Count chapter & body words consistently")
+    sp_dxw.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_dxw.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "count_chapter_words.py", a.extra_args))
+
+    sp_dxa = dx_sub.add_parser("analyze", help="Analyze user .docx template placeholders")
+    sp_dxa.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_dxa.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "docx_template_analyze.py", a.extra_args))
+
+    sp_dxf = dx_sub.add_parser("fill", help="Fill Markdown content into user .docx template")
+    sp_dxf.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_dxf.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "docx_template_fill.py", a.extra_args))
+
+    sp_dxpr = dx_sub.add_parser("profiles", help="List bundled DOCX style profiles")
+    sp_dxpr.add_argument("--json", action="store_true")
+    sp_dxpr.set_defaults(func=lambda a: (_print_json(assets.list_docx_profiles()) if a.json else [print(f"{x['id']:28s} {x['file']}") for x in assets.list_docx_profiles()], 0)[1])
+
+    # compile
+    sp_cmp = sub.add_parser("compile", help="Compile LaTeX competition paper (xelatex/pdflatex + bibtex)")
+    sp_cmp.add_argument("workspace", nargs="?", default=".")
+    sp_cmp.add_argument("--engine", default="", choices=("", "xelatex", "pdflatex"))
+    sp_cmp.add_argument("--main", default="paper/main.tex")
+    sp_cmp.add_argument("--json", action="store_true")
+    sp_cmp.set_defaults(func=_cmd_compile)
+
+    # vision
+    sp_vis = sub.add_parser("vision", help="Visual figure QC (data/drawio/tikz) and ledger status")
+    vis_sub = sp_vis.add_subparsers(dest="vis_action", required=True)
+    sp_vc = vis_sub.add_parser("check", help="Run visual check on figures")
+    sp_vc.add_argument("kind", choices=("data", "drawio", "tikz"))
+    sp_vc.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_vc.set_defaults(
+        func=lambda a: _cmd_passthrough(
+            paths.VENDOR_TOOLS_DIR / {
+                "data": "data_fig_vision_check.py",
+                "drawio": "drawio_vision_check.py",
+                "tikz": "tikz_vision_check.py",
+            }[a.kind],
+            a.extra_args,
+        )
+    )
+    sp_vs = vis_sub.add_parser("status", help="Inspect vision QC ledger status")
+    sp_vs.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_vs.set_defaults(func=lambda a: _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "vision_ledger.py", ["status", *a.extra_args]))
+
+    # review
+    sp_rev = sub.add_parser("review", help="External reviewer model (sync or async start/status)")
+    rev_sub = sp_rev.add_subparsers(dest="review_action", required=True)
+    for act in ("run", "start"):
+        sr = rev_sub.add_parser(act, help=f"{'Synchronously run' if act == 'run' else 'Asynchronously start'} external LLM review")
+        sr.add_argument("--prompt", default="")
+        sr.add_argument("--prompt-file", default="")
+        sr.add_argument("--system", default="")
+        sr.add_argument("--thread-file", default="")
+        sr.add_argument("--review-doc", default="")
+        sr.add_argument("--timeout", type=int, default=None)
+        sr.add_argument("--json", action="store_true")
+        sr.set_defaults(func=_cmd_review)
+    srs = rev_sub.add_parser("status", help="Poll async review job status")
+    srs.add_argument("job_id")
+    srs.set_defaults(func=_cmd_review)
+
+    # gate
+    sp_g = sub.add_parser("gate", help="Run stage quality gate (modeling/code/figures/writing/compile/all)")
+    sp_g.add_argument("stage", choices=("modeling", "code", "figures", "writing", "compile", "all"))
+    sp_g.add_argument("--workspace", default=".")
+    sp_g.add_argument("--json", action="store_true")
+    sp_g.set_defaults(func=_cmd_gate)
+
+    # impact (change-impact ripple audit & cross-artifact consistency)
+    sp_imp = sub.add_parser("impact", help="Full-chain change-impact ripple audit & cross-artifact sync check")
+    imp_sub = sp_imp.add_subparsers(dest="impact_action", required=True)
+    sp_is = imp_sub.add_parser("snapshot", help="Record artifact fingerprints in .mh/artifact_fingerprints.json")
+    sp_is.add_argument("--workspace", default=".")
+    sp_is.add_argument("--json", action="store_true")
+    sp_is.set_defaults(func=_cmd_impact)
+
+    sp_ic = imp_sub.add_parser("check", help="Detect modified files, print ripple checklist, and run cross-artifact sync audit")
+    sp_ic.add_argument("--workspace", default=".")
+    sp_ic.add_argument("--changed", action="append", default=[], help="Explicit modified file path(s)")
+    sp_ic.add_argument("--json", action="store_true")
+    sp_ic.set_defaults(func=_cmd_impact)
+
+    sp_icons = imp_sub.add_parser("consistency", help="Hard check: broken figure refs, orphan core figures, Abstract-vs-Body numeric sync")
+    sp_icons.add_argument("--workspace", default=".")
+    sp_icons.add_argument("--json", action="store_true")
+    sp_icons.set_defaults(func=_cmd_impact)
+
+    # script escape hatch
+    sp_sc = sub.add_parser("script", help="List or run any vendored tool or shared-script directly")
+    sc_sub = sp_sc.add_subparsers(dest="sc_action", required=True)
+    sp_scl = sc_sub.add_parser("list", help="List all vendored Python scripts")
+    sp_scl.set_defaults(func=_cmd_script_list)
+    sp_scr = sc_sub.add_parser("run", help="Run a vendored script with kit environment")
+    sp_scr.add_argument("name", help="Script name, e.g. facts_audit or tools/venue_submission_check")
+    sp_scr.add_argument("--workspace", default="")
+    sp_scr.add_argument("script_args", nargs=argparse.REMAINDER)
+    sp_scr.set_defaults(func=_cmd_script_run)
+
+    # install-skills
+    sp_ins = sub.add_parser("install-skills", help="Install cleaned Agent Skills into Antigravity / DSH / Claude / Codex / Cursor / Agents")
+    sp_ins.add_argument("--target", default="agents", choices=installer.ALL_TARGETS)
+    sp_ins.add_argument("--packs", default="core,writing,figures", help="Comma-separated: core,writing,figures")
+    sp_ins.add_argument("--dest", default="", help="Override destination skills directory")
+    sp_ins.add_argument("--dry-run", action="store_true")
+    sp_ins.add_argument("--json", action="store_true")
+    sp_ins.set_defaults(func=_cmd_install_skills)
+
+    # mcp-config
+    sp_mc = sub.add_parser("mcp-config", help="Print ready-to-use MCP configuration for any supported Agent")
+    sp_mc.add_argument("--target", default="generic", choices=("claude", "codex", "dsh", "antigravity", "cursor", "generic"))
+    sp_mc.set_defaults(func=_cmd_mcp_config)
+
+    # setup (one-command universal installer)
+    sp_st = sub.add_parser("setup", help="One-command setup: offline/Unix runtime + global CLI + all local Agents (Claude/Codex/DSH/Antigravity/Cursor)")
+    sp_st.add_argument("--check", action="store_true", help="Inspect current installation status across all agents")
+    sp_st.add_argument("--uninstall", action="store_true", help="Cleanly remove installed skills & MCP entries from all agents")
+    sp_st.add_argument("--dry-run", action="store_true")
+    sp_st.add_argument("--with-texlive", action="store_true", help="Also force-extract bundled TeX Live even if host xelatex exists")
+    sp_st.add_argument("--install-deps", action="store_true", help="On macOS/Linux, automatically install Python dependencies from requirements.txt")
+    sp_st.add_argument("--api-url", default="", help="Optional reviewer/vision OpenAI-compatible Base URL")
+    sp_st.add_argument("--api-key", default="", help="Optional reviewer/vision API Key")
+    sp_st.add_argument("--model", default="", help="Optional reviewer model id")
+    sp_st.add_argument("--json", action="store_true")
+    sp_st.set_defaults(func=_cmd_setup)
+
+    # python (scientific runtime)
+    sp_py = sub.add_parser("python", help="Run any modeling/plotting script with the bundled 254+ package scientific Python runtime")
+    sp_py.add_argument("extra_args", nargs=argparse.REMAINDER)
+    sp_py.set_defaults(func=lambda a: runtime.run_python_args(a.extra_args))
+
+    # status & progress & preview
+    sp_sta = sub.add_parser("status", help="Show live 6-stage progress bar, metrics, and artifact snapshot in terminal")
+    sp_sta.add_argument("workspace", nargs="?", default=".")
+    sp_sta.add_argument("--json", action="store_true")
+    sp_sta.set_defaults(func=_cmd_status)
+
+    sp_pr = sub.add_parser("progress", help="Update or inspect live 6-stage competition progress")
+    pr_sub = sp_pr.add_subparsers(dest="prog_action", required=True)
+    sp_prs = pr_sub.add_parser("set", help="Set stage status (updates PROGRESS.md and Web preview immediately)")
+    sp_prs.add_argument("stage", choices=progress.STAGE_IDS)
+    sp_prs.add_argument("status", choices=("pending", "running", "passed", "done", "failed", "skipped"))
+    sp_prs.add_argument("--workspace", default=".")
+    sp_prs.add_argument("--note", default="")
+    sp_prs.add_argument("--percent", type=int, default=None)
+    sp_prs.add_argument("--json", action="store_true")
+    sp_prs.set_defaults(func=_cmd_progress)
+    sp_prsh = pr_sub.add_parser("show", help="Show progress snapshot")
+    sp_prsh.add_argument("workspace", nargs="?", default=".")
+    sp_prsh.add_argument("--json", action="store_true")
+    sp_prsh.set_defaults(func=_cmd_progress)
+
+    sp_pv = sub.add_parser("preview", help="Start, reuse, or stop the local zero-dependency minimalist deliverables preview gallery")
+    sp_pv.add_argument("workspace", nargs="?", default=".")
+    sp_pv.add_argument("--port", type=int, default=None, help="Local port (defaults to workspace setting or 18765)")
+    sp_pv.add_argument("--open", action="store_true", help="Explicitly open default browser (off by default)")
+    sp_pv.add_argument("--background", action="store_true", help="Start silently in background (reuses running instance) and print URL")
+    sp_pv.add_argument("--stop", action="store_true", help="Stop any running preview server for this workspace")
+    sp_pv.add_argument("--json", action="store_true")
+    sp_pv.set_defaults(func=_cmd_preview)
+
+    # mcp stdio server
+    sp_mcp = sub.add_parser("mcp", help="Run lightweight stdio MCP server")
+    sp_mcp.set_defaults(func=lambda _a: _run_mcp())
+
+    return p
+
+
+def _run_mcp() -> int:
+    from .mcp_server import run_stdio_server
+    run_stdio_server()
+    return 0
+
+
+def _dispatch_passthrough(argv: list[str]) -> int | None:
+    """Intercept passthrough subcommands before argparse so arbitrary flags (--source, --body, --help) forward cleanly."""
+    if not argv:
+        return None
+    cmd = argv[0]
+    if cmd == "python":
+        return runtime.run_python_args(argv[1:])
+    if cmd == "scholar":
+        return _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "scholar_fetch.py", argv[1:])
+    if cmd == "arxiv":
+        return _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "arxiv_fetch.py", argv[1:])
+    if len(argv) >= 2 and cmd == "figure" and argv[1] == "gen-image":
+        if "--auto-refine" in argv[2:]:
+            return _cmd_figure_gen_image(argparse.Namespace(extra_args=argv[2:]))
+        return _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "gpt_image.py", argv[2:])
+    if len(argv) >= 2 and cmd == "docx":
+        dx_map = {
+            "export": "docx_export.py",
+            "precheck": "docx_precheck.py",
+            "words": "count_chapter_words.py",
+            "analyze": "docx_template_analyze.py",
+            "fill": "docx_template_fill.py",
+        }
+        if argv[1] in dx_map:
+            return _cmd_passthrough(paths.VENDOR_TOOLS_DIR / dx_map[argv[1]], argv[2:])
+    if len(argv) >= 3 and cmd == "vision" and argv[1] == "check" and argv[2] in ("data", "drawio", "tikz"):
+        v_map = {
+            "data": "data_fig_vision_check.py",
+            "drawio": "drawio_vision_check.py",
+            "tikz": "tikz_vision_check.py",
+        }
+        return _cmd_passthrough(paths.VENDOR_TOOLS_DIR / v_map[argv[2]], argv[3:])
+    if len(argv) >= 2 and cmd == "vision" and argv[1] == "status":
+        return _cmd_passthrough(paths.VENDOR_TOOLS_DIR / "vision_ledger.py", ["status", *argv[2:]])
+    if len(argv) >= 3 and cmd == "script" and argv[1] == "run":
+        rest = list(argv[2:])
+        ws_dir = Path.cwd()
+        if rest and rest[0] == "--workspace" and len(rest) >= 2:
+            ws_dir = Path(rest[1]).resolve()
+            rest = rest[2:]
+        if not rest:
+            return None
+        name = rest[0]
+        tail = rest[1:]
+        if len(tail) >= 2 and tail[0] == "--workspace":
+            ws_dir = Path(tail[1]).resolve()
+            tail = tail[2:]
+        ns = argparse.Namespace(name=name, workspace=str(ws_dir), script_args=tail)
+        return _cmd_script_run(ns)
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    intercepted = _dispatch_passthrough(raw_argv)
+    if intercepted is not None:
+        return int(intercepted)
+    parser = build_parser()
+    args = parser.parse_args(raw_argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

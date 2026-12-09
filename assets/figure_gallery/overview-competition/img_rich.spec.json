@@ -1,0 +1,47 @@
+{
+ "id": "fig_roadmap",
+ "kind": "architecture",
+ "target_aspect": "2:1",
+ "layout": "TOPO=1→0 强依赖链（后几问都用问题一估出的票数）",
+ "description": "Overview of our approach for a mathematical modeling paper on fan votes in a dance competition. Four horizontal bands stacked from top to bottom, each with its name at its left end, joined by downward arrows labelled, in order, \"scores, results\", \"vote estimates v\" and \"findings\". Band \"Show data\": box \"Judge scores by week\" with a small grid of cells in the main colour steps; box \"Weekly eliminations\" with a row of small cells in the main colour steps in which one cell is crossed out; box \"Celebrity and pro traits\" with a small flat illustration of a dancing couple and three short tags \"age\", \"industry\" and \"pro partner\". Band \"Models\": four boxes from left to right, \"Model I: Fan vote inversion\" with the formula \"v ~ Dirichlet(α)\" and a row of small bars, \"Model II: Rule replay\" with the tag \"rank vs percent\", \"Model III: Mixed effects\" with the formula \"y = Xβ + Zu + ε\", and \"Model IV: New scoring rule\" with a small slider glyph; short arrows go from Model I to Model II and from Model I to Model III. Band \"Checks\": box \"Elimination consistency\" with a column of small check marks, box \"Posterior intervals\" with three small interval bars, box \"Controversy cases\" with a small flat illustration of a mirror ball. Band \"Answers\": five boxes, each holding one small thing: \"Q1  Fan vote estimates: v\" with a row of small cells in the main colour steps, \"Q2  Rule comparison: Δ\" with a small two-column table glyph, \"Q3  Trait effects: β\" with a small flat illustration of a dancing couple, \"Q4  Fairer system: S\" outlined in the highlight colour with a small flat illustration of a scoreboard, and \"Q5  Producer memo: advice\" with a small memo sheet.",
+ "strings": [
+  "Show data",
+  "Judge scores by week",
+  "Weekly eliminations",
+  "Celebrity and pro traits",
+  "age",
+  "industry",
+  "pro partner",
+  "Models",
+  "Model I: Fan vote inversion",
+  "v ~ Dirichlet(α)",
+  "Model II: Rule replay",
+  "rank vs percent",
+  "Model III: Mixed effects",
+  "y = Xβ + Zu + ε",
+  "Model IV: New scoring rule",
+  "Checks",
+  "Elimination consistency",
+  "Posterior intervals",
+  "Controversy cases",
+  "Answers",
+  "Q1  Fan vote estimates: v",
+  "Q2  Rule comparison: Δ",
+  "Q3  Trait effects: β",
+  "Q4  Fairer system: S",
+  "Q5  Producer memo: advice",
+  "scores, results",
+  "vote estimates v",
+  "findings"
+ ],
+ "relations": [
+  "an arrow from \"Model I: Fan vote inversion\" points to \"Model II: Rule replay\"",
+  "an arrow from \"Model I: Fan vote inversion\" points to \"Model III: Mixed effects\"",
+  "the band \"Show data\" is the top band",
+  "the band \"Answers\" is the bottom band"
+ ],
+ "palette": [
+  "#A35C43",
+  "#F7F0ED"
+ ]
+}

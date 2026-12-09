@@ -1,0 +1,23 @@
+{
+  "id": "fig_arch_rc_network",
+  "kind": "method",
+  "grammar": "hub_spoke",
+  "candidates": ["hub_spoke", "zoom_inset", "network_map", "layered_stack"],
+  "palette": ["#A3434C", "#F7EDEE"],
+  "intent": "The zone model is an air node at the centre, exchanging heat with outdoor boundaries through conductances and with an exposed slab through a surface node that feeds a chain of ten finite-volume mass cells.",
+  "description": "Method figure of the zone thermal network, drawn as one connected diagram with a central hub. In the centre, a large rounded node \"Air node T_a, C_a\" in the accent colour outline, holding a small flat drawing of a room outline. Around it on the left side, three boundary nodes stacked vertically, each joined to the centre node by one straight line with a small zigzag resistor glyph on it: \"Outdoor air T_o\" joined by a line labelled \"H_w + H_ve(t)\"; \"Sol-air wall and roof T_sa\" joined by a line labelled \"H_op, H_r\"; \"Ground T_g\" joined by a line labelled \"H_g\". Above the centre node, a box \"Gains\" holding a small flat sun drawing and a small lamp outline, with one arrow labelled \"Φ_a\" pointing down into the centre node. Below the centre node, a box \"Ideal controller\" holding a small capsule labelled \"Q_hv\", with one arrow pointing up into the centre node. On the right of the centre node, a small node \"Surface T_s\" joined to the centre node by a line with a zigzag resistor glyph labelled \"h_s A_m\"; an arrow labelled \"Φ_m\" from the \"Gains\" box points into \"Surface T_s\". To the right of \"Surface T_s\", a dashed zoom box titled \"Mass layer, N_m = 10 cells\" holding a horizontal chain of ten small equal rectangles in the secondary colour joined by short zigzag resistor glyphs, the first rectangle joined to \"Surface T_s\"; the last rectangle ends at a short thick vertical bar labelled \"adiabatic mid-plane\". Under the chain a small white formula box with a thin light-gray outline, with the formula \"ρc ∂T/∂t = k ∂²T/∂x²\". Along the bottom edge a small white formula box with a thin light-gray outline, with the formula \"(C/Δt + K) x^(n+1) = C/Δt x^n + b\" labelled \"backward Euler, Δt = 900 s\". Every pictogram is a flat 2D line drawing seen straight-on. No other text.",
+  "strings": [
+    "Air node T_a, C_a", "Outdoor air T_o", "H_w + H_ve(t)", "Sol-air wall and roof T_sa", "H_op, H_r",
+    "Ground T_g", "H_g", "Gains", "Φ_a", "Ideal controller", "Q_hv", "Surface T_s", "h_s A_m", "Φ_m",
+    "Mass layer, N_m = 10 cells", "adiabatic mid-plane", "ρc ∂T/∂t = k ∂²T/∂x²",
+    "(C/Δt + K) x^(n+1) = C/Δt x^n + b", "backward Euler, Δt = 900 s"
+  ],
+  "relations": [
+    "a line labelled \"h_s A_m\" joins \"Air node T_a, C_a\" and \"Surface T_s\"",
+    "an arrow labelled \"Φ_a\" points into \"Air node T_a, C_a\"",
+    "an arrow labelled \"Φ_m\" points into \"Surface T_s\"",
+    "the dashed box titled \"Mass layer, N_m = 10 cells\" holds a chain of ten rectangles",
+    "\"Outdoor air T_o\" is joined to \"Air node T_a, C_a\" by a line labelled \"H_w + H_ve(t)\""
+  ],
+  "allow_two_way": true
+}

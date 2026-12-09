@@ -1,0 +1,33 @@
+{
+  "id": "fig_flow_q4",
+  "kind": "method",
+  "grammar": "model_optimizer_tiers",
+  "candidates": ["model_optimizer_tiers", "iteration_loop", "side_by_side", "nested_scales"],
+  "palette": ["#A35E43", "#F7F0ED"],
+  "intent": "Q4 couples the full battery simulator with a shadow-price policy search, then re-runs the policy on an aged cell from the charging habit.",
+  "description": "Method figure for Requirement 4, drawn as one connected diagram. Upper tier, a white zone with a thin light-gray outline titled \"Battery simulator\": on the left a white card \"Heavy-day usage paths\" with a tiny flat illustration of a smartphone above a small step-line glyph of switching modes; an arrow points right into a card \"Electro-thermal model\" with a tiny falling charge curve; an arrow points right into a card \"Reserve z(T*) ≥ z_min\" with a small horizontal dashed line glyph. Lower tier, a full-width white zone outlined in the secondary colour titled \"Policy search\": at its left small slider glyphs above the capsule \"brightness, CPU cap, radio\", in its middle the formula box \"max 𝒰 − λ P_b\", at its right a capsule \"bisection on λ\" next to a small star labelled \"λ*\". One arrow labelled \"simulate policy\" points up from the lower zone into the upper tier and one arrow labelled \"reserve slack\" points down from the upper tier into the lower zone. To the right of both tiers, a narrow column holding two stacked cards: upper card \"Compare: four heuristics\" with a tiny scatter-and-curve frontier glyph, receiving an arrow from the star \"λ*\"; lower card \"Charging habit → fade\" with a tiny small-battery glyph whose fill shrinks, and a dashed curved arrow in the third colour labelled \"aged Q, R\" runs from this card back and points into \"Electro-thermal model\". No other text.",
+  "strings": [
+    "Battery simulator",
+    "Heavy-day usage paths",
+    "Electro-thermal model",
+    "Reserve z(T*) ≥ z_min",
+    "Policy search",
+    "brightness, CPU cap, radio",
+    "max 𝒰 − λ P_b",
+    "bisection on λ",
+    "λ*",
+    "simulate policy",
+    "reserve slack",
+    "Compare: four heuristics",
+    "Charging habit → fade",
+    "aged Q, R"
+  ],
+  "relations": [
+    "an arrow from \"Heavy-day usage paths\" points into \"Electro-thermal model\"",
+    "an arrow from \"Electro-thermal model\" points into \"Reserve z(T*) ≥ z_min\"",
+    "the arrow labelled \"simulate policy\" points up into the \"Battery simulator\" tier",
+    "the arrow labelled \"reserve slack\" points down into the \"Policy search\" zone",
+    "an arrow from the star \"λ*\" points into \"Compare: four heuristics\"",
+    "the dashed arrow labelled \"aged Q, R\" points into \"Electro-thermal model\""
+  ]
+}

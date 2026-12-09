@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>车辆路径问题（VRP / TSP）路线示意（雾蓝灰）</title>
+<!-- 模板画廊 102·车辆路径问题（VRP / TSP）路线示意（vrp-routes）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 330px 18px 56px 6px 126px 8px;grid-template-rows:8px minmax(19.5px,auto) 8px minmax(20px,auto) 4px minmax(20px,auto) 8px minmax(32px,auto) 4px minmax(32px,auto) 4px minmax(32px,auto) 10px minmax(16px,auto) 2px minmax(30px,auto) 10px minmax(40px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:vrp-routes/mist" data-mh-template="vrp-routes">
+<div class="g">
+<svg class="mini" data-id="mapsk" style="grid-area:4/2/19/3;justify-self:start;align-self:start;width:330px;height:252px" width="330" height="252" viewBox="0 0 330 252"><polyline points="150,118 88.3,98.7 78.5,79.5 61.9,46.4 80.6,35.3 95.8,20.6 125.1,42.8 141.9,55.8 150,118" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="150,118 176.6,64.2 210.8,42.6 230.4,53.8 259.7,64.5 252,93.7 248.9,116.4 206.8,129.8 150,118" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="150,118 194.8,169.9 181.2,193.4 157.9,225.8 125.9,213.1 98.6,198.6 103.1,156.2 150,118" style="fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:2 4;stroke-linejoin:round"/><polyline points="71.5,65.6 71.15,64.9" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="68.2,59 74.77,64.21 68.42,67.39" style="fill:var(--line)"/><polyline points="231.2,122 229.08,122.68" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="222.8,124.7 228.95,118.99 231.12,125.75" style="fill:var(--line)"/><polyline points="100.5,180.8 100.71,178.86" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="101.4,172.3 104.13,180.23 97.07,179.48" style="fill:var(--line)"/><circle cx="88.3" cy="98.7" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="78.5" cy="79.5" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="61.9" cy="46.4" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="80.6" cy="35.3" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="95.8" cy="20.6" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="125.1" cy="42.8" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="141.9" cy="55.8" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="176.6" cy="64.2" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="210.8" cy="42.6" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="230.4" cy="53.8" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="259.7" cy="64.5" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="252" cy="93.7" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="248.9" cy="116.4" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="206.8" cy="129.8" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="194.8" cy="169.9" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="181.2" cy="193.4" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="157.9" cy="225.8" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="125.9" cy="213.1" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="98.6" cy="198.6" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="103.1" cy="156.2" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><rect x="143.5" y="111.5" width="13" height="13" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><text class="skl f-text2" x="88.3" y="111.7" text-anchor="middle">1</text><text class="skl f-text2" x="88" y="79.5" text-anchor="middle">2</text><text class="skl f-text2" x="52.4" y="46.4" text-anchor="middle">3</text><text class="skl f-text2" x="80.6" y="48.3" text-anchor="middle">4</text><text class="skl f-text2" x="95.8" y="33.6" text-anchor="middle">5</text><text class="skl f-text2" x="125.1" y="55.8" text-anchor="middle">6</text><text class="skl f-text2" x="151.4" y="55.8" text-anchor="middle">7</text><text class="skl f-text2" x="167.1" y="64.2" text-anchor="middle">8</text><text class="skl f-text2" x="210.8" y="55.6" text-anchor="middle">9</text><text class="skl f-text2" x="230.4" y="66.8" text-anchor="middle">10</text><text class="skl f-text2" x="272.7" y="64.5" text-anchor="middle">11</text><text class="skl f-text2" x="265" y="93.7" text-anchor="middle">12</text><text class="skl f-text2" x="248.9" y="129.4" text-anchor="middle">13</text><text class="skl f-text2" x="206.8" y="142.8" text-anchor="middle">14</text><text class="skl f-text2" x="207.8" y="169.9" text-anchor="middle">15</text><text class="skl f-text2" x="194.2" y="193.4" text-anchor="middle">16</text><text class="skl f-text2" x="157.9" y="238.8" text-anchor="middle">17</text><text class="skl f-text2" x="125.9" y="226.1" text-anchor="middle">18</text><text class="skl f-text2" x="98.6" y="211.6" text-anchor="middle">19</text><text class="skl f-text2" x="90.1" y="156.2" text-anchor="middle">20</text></svg>
+<svg class="mini" data-id="s1" style="grid-area:8/4/9/5;justify-self:start;align-self:center;width:56px;height:18px" width="56" height="18" viewBox="0 0 56 18"><polyline points="2,9 50,9" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="s2" style="grid-area:10/4/11/5;justify-self:start;align-self:center;width:56px;height:18px" width="56" height="18" viewBox="0 0 56 18"><polyline points="2,9 50,9" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="s3" style="grid-area:12/4/13/5;justify-self:start;align-self:center;width:56px;height:18px" width="56" height="18" viewBox="0 0 56 18"><polyline points="2,9 50,9" style="fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:2 4;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="k0s" style="grid-area:4/4/5/5;justify-self:start;align-self:center;width:56px;height:14px" width="56" height="14" viewBox="0 0 56 14"><rect x="17.5" y="1.5" width="11" height="11" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/></svg>
+<svg class="mini" data-id="k1s" style="grid-area:6/4/7/5;justify-self:start;align-self:center;width:56px;height:14px" width="56" height="14" viewBox="0 0 56 14"><circle cx="23" cy="7" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/></svg>
+<svg class="mini" data-id="tb" style="grid-area:16/4/19/7;justify-self:start;align-self:start;width:188px;height:80px" width="188" height="80" viewBox="0 0 188 80"><polyline points="0,0.5 188,0.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="0,17 188,17" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="0,63 188,63" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="0,79.5 188,79.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text" x="20" y="8.5" text-anchor="middle">车辆</text><text class="skl f-text" x="96" y="8.5" text-anchor="middle">依次访问</text><text class="skl f-text" x="164" y="8.5" text-anchor="middle">里程</text><text class="skl f-text2" x="20" y="26" text-anchor="middle">1</text><text class="skl f-text2" x="96" y="26" text-anchor="middle">客户 1–7</text><text class="skl f-text2" x="164" y="26" text-anchor="middle">38 km</text><text class="skl f-text2" x="20" y="40.5" text-anchor="middle">2</text><text class="skl f-text2" x="96" y="40.5" text-anchor="middle">客户 8–14</text><text class="skl f-text2" x="164" y="40.5" text-anchor="middle">41 km</text><text class="skl f-text2" x="20" y="55" text-anchor="middle">3</text><text class="skl f-text2" x="96" y="55" text-anchor="middle">客户 15–20</text><text class="skl f-text2" x="164" y="55" text-anchor="middle">33 km</text><text class="skl f-text" x="20" y="71.5" text-anchor="middle">合计</text><text class="skl f-text" x="164" y="71.5" text-anchor="middle">112 km</text></svg>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">配送路线（20 个客户点，3 辆车）</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/7">b<span class="s si">车辆方案（示意）</span></div>
+<div class="tx lv-body al vm" data-id="t1" style="grid-area:8/6/9/7">车辆 1<span class="s">载重 4.6 t，38 km</span></div>
+<div class="tx lv-body al vm" data-id="t2" style="grid-area:10/6/11/7">车辆 2<span class="s">载重 4.2 t，41 km</span></div>
+<div class="tx lv-body al vm" data-id="t3" style="grid-area:12/6/13/7">车辆 3<span class="s">载重 3.9 t，33 km</span></div>
+<div class="tx lv-body al vm" data-id="k0t" style="grid-area:4/6/5/7">配送中心</div>
+<div class="tx lv-body al inl" data-id="k1t" style="grid-area:6/6/7/7">客户点<span class="s si">编号 1–20</span></div>
+<div class="tx lv-note al vb" data-id="th" style="grid-area:14/4/15/7">客户访问顺序</div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:20/2/21/7">实线、虚线、点线依次为车辆 1–3 的闭合路线，小箭头为行驶方向；载重上限 5 t，均为示意</div>
+</div>
+</div>
+</body>
+</html>

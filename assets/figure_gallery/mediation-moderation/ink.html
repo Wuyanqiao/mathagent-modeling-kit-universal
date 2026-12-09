@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>中介与调节效应模型（墨白）</title>
+<!-- 模板画廊 86·中介与调节效应模型（mediation-moderation）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 70px 24px 70px 24px 70px 20px 70px 24px 70px 24px 70px 8px;grid-template-rows:8px minmax(19.5px,auto) 8px minmax(38px,auto) 0px minmax(50px,auto) 0px minmax(38px,auto) 12px minmax(44px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.dsh,.lab.dsh{border-style:dashed}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:mediation-moderation/ink" data-mh-template="mediation-moderation">
+<div class="g">
+<div class="rule rv" data-id="sep" style="grid-area:2/7/11/8"></div>
+<div class="n ac" data-id="xa" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/2/9/3;justify-self:center;align-self:center;width:70px;height:38px;padding:0">工作压力<span class="s">自变量 𝑋</span></div>
+<div class="n alt ac" data-id="ma" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:70px;height:38px;padding:0">情绪耗竭<span class="s">中介变量 𝑀</span></div>
+<div class="n out ac" data-id="ya" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/6/9/7;justify-self:center;align-self:center;width:70px;height:38px;padding:0">离职意向<span class="s">因变量 𝑌</span></div>
+<div class="n dsh ac" data-id="wb" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9;justify-self:center;align-self:center;width:70px;height:38px;padding:0">组织支持<span class="s">调节变量 𝑊</span></div>
+<div class="n ac" data-id="xb" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r7-7" style="grid-area:8/8/9/9;justify-self:center;align-self:center;width:70px;height:38px;padding:0">工作压力<span class="s">自变量 𝑋</span></div>
+<div class="n alt ac" data-id="mb" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/10/5/11;justify-self:center;align-self:center;width:70px;height:38px;padding:0">情绪耗竭<span class="s">中介变量 𝑀</span></div>
+<div class="n out ac" data-id="yb" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/12/9/13;justify-self:center;align-self:center;width:70px;height:38px;padding:0">离职意向<span class="s">因变量 𝑌</span></div>
+<div class="e s-main bt a-r" data-edge="c1" style="grid-area:8/3/9/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="c2" style="grid-area:8/9/9/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<svg class="crv" style="grid-area:1/1/14/14;width:552px;height:250.5px" width="552" height="250.5" viewBox="0 0 552 250.5"><polyline data-edge="a1" points="63.3,123.5 111.89,78.01" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="a1" points="116.7,73.5 113.58,81.29 108.73,76.1" style="fill:var(--line)"/><text class="cl" x="74.56" y="98.06">𝑎</text><polyline data-edge="b1" points="157.3,73.5 205.89,118.99" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="b1" points="210.7,123.5 202.73,120.9 207.58,115.71" style="fill:var(--line)"/><text class="cl" x="199.44" y="98.06">𝑏</text><polyline data-edge="a2" points="341.3,123.5 389.89,78.01" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="a2" points="394.7,73.5 391.58,81.29 386.73,76.1" style="fill:var(--line)"/><text class="cl" x="364.75" y="116.44">𝑎</text><polyline data-edge="b2" points="435.3,73.5 483.89,118.99" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="b2" points="488.7,123.5 480.73,120.9 485.58,115.71" style="fill:var(--line)"/><text class="cl" x="477.44" y="98.06">𝑏</text><polyline data-edge="w2" points="343.74,73.5 365.22,91.45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="w2" points="370.28,95.68 362.18,93.53 366.73,88.08" style="fill:var(--line)"/></svg>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/7">a<span class="s si">简单中介</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/8/3/13">b<span class="s si">有调节的中介（调节第一阶段）</span></div>
+<div class="tx lv-note ac vt" data-id="lc1" style="grid-area:8/4/9/5;justify-self:center;align-self:start">𝑐′</div>
+<div class="tx lv-note ac vm c-text" data-id="qa" style="grid-area:10/2/11/7">𝑀 = 𝑖₁ + 𝑎𝑋，𝑌 = 𝑖₂ + 𝑐′𝑋 + 𝑏𝑀<span class="s">间接效应 𝑎𝑏，Bootstrap 5000 次<br>直接效应 𝑐′，总效应 𝑐 = 𝑐′ + 𝑎𝑏</span></div>
+<div class="tx lv-note ac vt" data-id="lc2" style="grid-area:8/10/9/11;justify-self:center;align-self:start">𝑐′</div>
+<div class="tx lv-note ac vm c-text" data-id="qb" style="grid-area:10/8/11/13">𝑀 = 𝑖₁ + 𝑎₁𝑋 + 𝑎₂𝑊 + 𝑎₃𝑋𝑊<span class="s">条件间接效应 (𝑎₁ + 𝑎₃𝑊)𝑏<br>有调节的中介指数 𝑎₃𝑏，Bootstrap 检验</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:12/2/13/13">注：a 对应 PROCESS 模型 4，b 对应模型 7；调节变量的箭头指向它调节的那条路径（示意）</div>
+</div>
+</div>
+</body>
+</html>

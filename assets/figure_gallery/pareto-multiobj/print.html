@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多目标优化与帕累托前沿（黑白打印）</title>
+<!-- 模板画廊 30·多目标优化与帕累托前沿（pareto-multiobj）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 172px 26px 96px 26px 100px 0px 100px 8px;grid-template-rows:8px minmax(31px,auto) 8px minmax(42px,auto) 4px minmax(42px,auto) 4px minmax(42px,auto) 8px minmax(15px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:pareto-multiobj/print" data-mh-template="pareto-multiobj">
+<div class="g">
+<div class="grp" data-id="g" style="grid-area:2/2/9/3;margin:-8px"></div>
+<div class="n al" data-id="o1" data-mh-node="true" data-mh-col="c1-1" style="grid-area:4/2/5/3">min 𝐶(𝑥)<span class="s">调度成本：车辆里程与人工</span></div>
+<div class="n al" data-id="o2" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r5-5" style="grid-area:6/2/7/3">max 𝑆(𝑥)<span class="s">需求满足率：借还成功占比</span></div>
+<div class="n alt al" data-id="c1" data-mh-node="true" data-mh-col="c1-1" style="grid-area:8/2/9/3">约束条件<span class="s">车队 ≤ 120 辆；站点容量</span></div>
+<div class="n key ac" data-id="alg" data-mh-node="true" data-mh-focus="true" data-mh-row="r5-5" style="grid-area:6/4/7/5">NSGA-II<span class="s">非支配排序</span></div>
+<div class="mini msq" data-id="pop" style="grid-area:8/4/9/5;justify-self:center;align-self:start;width:87px;height:15px;grid-template-columns:repeat(10,6px);grid-auto-rows:6px;gap:3px"><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div></div>
+<svg class="mini" data-id="plot" style="grid-area:4/6/9/9;justify-self:start;align-self:start;width:200px;height:134px" width="200" height="134" viewBox="0 0 200 134"><polyline points="14,126 191.4,126" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="198,126 190.4,129.55 190.4,122.45" style="fill:var(--axis)"/><polyline points="14,126 14,8.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="14,2 17.55,9.6 10.45,9.6" style="fill:var(--axis)"/><circle cx="46" cy="104" r="2.5" style="fill:var(--bar-base)"/><circle cx="60" cy="92" r="2.5" style="fill:var(--bar-base)"/><circle cx="74" cy="102" r="2.5" style="fill:var(--bar-base)"/><circle cx="82" cy="76" r="2.5" style="fill:var(--bar-base)"/><circle cx="98" cy="66" r="2.5" style="fill:var(--bar-base)"/><circle cx="104" cy="90" r="2.5" style="fill:var(--bar-base)"/><circle cx="118" cy="54" r="2.5" style="fill:var(--bar-base)"/><circle cx="126" cy="74" r="2.5" style="fill:var(--bar-base)"/><circle cx="142" cy="48" r="2.5" style="fill:var(--bar-base)"/><circle cx="160" cy="54" r="2.5" style="fill:var(--bar-base)"/><circle cx="176" cy="44" r="2.5" style="fill:var(--bar-base)"/><circle cx="186" cy="62" r="2.5" style="fill:var(--bar-base)"/><circle cx="150" cy="84" r="2.5" style="fill:var(--bar-base)"/><circle cx="92" cy="110" r="2.5" style="fill:var(--bar-base)"/><polyline points="26,108 36,88 48,72 64,58 84,47 108,39 136,33 168,29" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><circle cx="26" cy="108" r="3" style="fill:var(--accent)"/><circle cx="36" cy="88" r="3" style="fill:var(--accent)"/><circle cx="48" cy="72" r="3" style="fill:var(--accent)"/><circle cx="84" cy="47" r="3" style="fill:var(--accent)"/><circle cx="108" cy="39" r="3" style="fill:var(--accent)"/><circle cx="136" cy="33" r="3" style="fill:var(--accent)"/><circle cx="168" cy="29" r="3" style="fill:var(--accent)"/><circle cx="64" cy="58" r="5" style="fill:var(--point)"/></svg>
+<div class="e s-main bt a-r" data-edge="e1" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:8px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e2" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-body al vt" data-id="h_g" style="grid-area:2/2/3/3">多目标模型<span class="s">决策变量 𝑥：各站点调入调出量</span></div>
+<div class="tx lv-note ac vb" data-id="pop_t" style="grid-area:4/4/5/5">种群 𝑁 = 100<span class="s">迭代 200 代</span></div>
+<div class="tx lv-note al vb" data-id="ax_s" style="grid-area:2/6/3/7;justify-self:start;align-self:end">满足率 𝑆</div>
+<div class="tx lv-note ar vm" data-id="ax_c" style="grid-area:10/8/11/9;justify-self:end;align-self:center">成本 𝐶</div>
+<div class="tx lv-note al vt c-point" data-id="lb_knee" style="grid-area:4/6/7/7;padding:36px 0px 0px 22px;justify-self:start;align-self:start">折中解</div>
+<div class="tx lv-note al vt" data-id="lb_front" style="grid-area:4/8/5/9;padding:8px 0px 0px 12px;justify-self:start;align-self:start">帕累托前沿</div>
+<div class="tx lv-note ac vm" data-id="f" style="grid-area:12/2/13/9">灰点被支配，虚线上的点构成前沿；折中解取拐点：成本 18.6 万元、满足率 0.91（示意）</div>
+</div>
+</div>
+</body>
+</html>

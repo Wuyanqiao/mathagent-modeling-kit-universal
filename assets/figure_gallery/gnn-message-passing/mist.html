@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>图神经网络消息传递（雾蓝灰）</title>
+<!-- 模板画廊 90·图神经网络消息传递（gnn-message-passing）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent;--seq1:#E6EBF0;--seq2:#BDC3D2;--seq3:#8E9AAE;--seq4:#67758A;--seq5:#3C4E69}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 34px 0px 34px 0px 34px 0px 34px 0px 34px 20px 44px 4px 46px 20px 104px 20px 102px 8px;grid-template-rows:8px minmax(19.5px,auto) 10px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(30px,auto) 12px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.dsh,.lab.dsh{border-style:dashed}
+.n.ell{border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:gnn-message-passing/mist" data-mh-template="gnn-message-passing">
+<div class="g">
+<div class="rule rv" data-id="s1" style="grid-area:2/11/13/12"></div>
+<div class="rule rv" data-id="s2" style="grid-area:2/17/13/18"></div>
+<div class="n key ell ac" data-id="gv" data-mh-node="true" data-mh-focus="true" data-mh-row="r7-7" style="grid-area:8/6/9/7;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣</div>
+<div class="n alt ell ac" data-id="gu1" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r5-5" style="grid-area:6/2/7/3;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑢₁</div>
+<div class="n alt ell ac" data-id="gu2" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑢₂</div>
+<div class="n alt ell ac" data-id="gu3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r9-9" style="grid-area:10/8/11/9;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑢₃</div>
+<div class="n dsh ell ac" data-id="gw1" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r9-9" style="grid-area:10/2/11/3;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑤₁</div>
+<div class="n dsh ell ac" data-id="gw2" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/10/9/11;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑤₂</div>
+<div class="n dsh ell ac" data-id="gw3" data-mh-node="true" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑤₃</div>
+<div class="n ac" data-id="aggn" data-mh-node="true" data-mh-col="c15-15" data-mh-row="r5-5" style="grid-area:6/16/7/17">聚合 AGG<span class="s">均值或注意力</span></div>
+<div class="n ac" data-id="upd" data-mh-node="true" data-mh-col="c15-15" data-mh-row="r9-9" style="grid-area:10/16/11/17">更新 UPDATE<span class="s">拼接后过 MLP</span></div>
+<div class="n ac" data-id="lay1" data-mh-node="true" data-mh-col="c17-17" data-mh-row="r3-3" style="grid-area:4/18/5/19">消息传递层 1<span class="s">一阶邻居</span></div>
+<div class="n ac" data-id="layl" data-mh-node="true" data-mh-col="c17-17" data-mh-row="r5-5" style="grid-area:6/18/7/19">消息传递层 𝐿<span class="s">𝐿 阶邻居</span></div>
+<div class="n alt ac" data-id="rdo" data-mh-node="true" data-mh-col="c17-17" data-mh-row="r7-7" style="grid-area:8/18/9/19">读出<span class="s">全图均值池化</span></div>
+<div class="n out ac" data-id="pred" data-mh-node="true" data-mh-col="c17-17" data-mh-row="r9-9" style="grid-area:10/18/11/19">预测<span class="s">分类或回归</span></div>
+<svg class="mini" data-id="hu1" style="grid-area:4/14/5/15;justify-self:start;align-self:center;width:41px;height:11px" width="41" height="11" viewBox="0 0 41 11"><rect x="0.5" y="0.5" width="10" height="10" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="10.5" y="0.5" width="10" height="10" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="20.5" y="0.5" width="10" height="10" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="0.5" width="10" height="10" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/></svg>
+<svg class="mini" data-id="hu2" style="grid-area:6/14/7/15;justify-self:start;align-self:center;width:41px;height:11px" width="41" height="11" viewBox="0 0 41 11"><rect x="0.5" y="0.5" width="10" height="10" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="10.5" y="0.5" width="10" height="10" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="20.5" y="0.5" width="10" height="10" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="0.5" width="10" height="10" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/></svg>
+<svg class="mini" data-id="hu3" style="grid-area:8/14/9/15;justify-self:start;align-self:center;width:41px;height:11px" width="41" height="11" viewBox="0 0 41 11"><rect x="0.5" y="0.5" width="10" height="10" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="10.5" y="0.5" width="10" height="10" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="20.5" y="0.5" width="10" height="10" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="0.5" width="10" height="10" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/></svg>
+<svg class="mini" data-id="hv0" style="grid-area:10/14/11/15;justify-self:start;align-self:center;width:41px;height:11px" width="41" height="11" viewBox="0 0 41 11"><rect x="0.5" y="0.5" width="10" height="10" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="10.5" y="0.5" width="10" height="10" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="20.5" y="0.5" width="10" height="10" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="0.5" width="10" height="10" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/></svg>
+<svg class="mini" data-id="hv1" style="grid-area:12/16/13/17;justify-self:center;align-self:start;width:41px;height:11px" width="41" height="11" viewBox="0 0 41 11"><rect x="0.5" y="0.5" width="10" height="10" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="10.5" y="0.5" width="10" height="10" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="20.5" y="0.5" width="10" height="10" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="30.5" y="0.5" width="10" height="10" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/></svg>
+<div class="mini mbars" data-id="pbar" style="grid-area:12/18/13/19;justify-self:center;align-self:center;width:52px;height:26px;gap:8px"><div style="width:12px;height:6.2px;background:var(--bar-base)"></div><div style="width:12px;height:22.5px;background:var(--accent)"></div><div style="width:12px;height:10px;background:var(--bar-base)"></div></div>
+<div class="e s-main bt" data-edge="bagg" style="grid-area:4/14/5/16;align-self:center;height:0;margin-left:41px;margin-right:9.5px"></div>
+<div class="e s-main bl" data-edge="bagg" style="grid-area:4/15/5/16;align-self:end;height:calc(50% + 0.5px);margin-left:9.5px;margin-right:9.5px"></div>
+<div class="e s-main bl" data-edge="bagg" style="grid-area:6/15/7/16;align-self:start;height:calc(50% + 0.5px);margin-left:9.5px;margin-right:9.5px"></div>
+<div class="e s-main bl" data-edge="bagg" style="grid-area:5/15/6/16;margin-left:9.5px;margin-right:9.5px"></div>
+<div class="e s-main bt a-r" data-edge="bagg" style="grid-area:6/15/7/16;align-self:center;height:0;margin-left:9.5px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="bagg" style="grid-area:6/14/7/16;align-self:center;height:0;margin-left:41px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="bagg" style="grid-area:8/14/9/16;align-self:center;height:0;margin-left:41px;margin-right:9.5px"></div>
+<div class="e s-main bl" data-edge="bagg" style="grid-area:6/15/7/16;align-self:end;height:calc(50% + 0.5px);margin-left:9.5px;margin-right:9.5px"></div>
+<div class="e s-main bl" data-edge="bagg" style="grid-area:8/15/9/16;align-self:start;height:calc(50% + 0.5px);margin-left:9.5px;margin-right:9.5px"></div>
+<div class="e s-main bl" data-edge="bagg" style="grid-area:7/15/8/16;margin-left:9.5px;margin-right:9.5px"></div>
+<div class="e s-main bt a-r" data-edge="e_self" style="grid-area:10/14/11/16;align-self:center;height:0;margin-left:41px;margin-right:0px"></div>
+<div class="e s-main bl a-d-l" data-edge="e_au" style="grid-area:7/16/10/17;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e_un" style="grid-area:11/16/12/17;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="c1" style="grid-area:5/18/6/19;margin-left:50.5px;margin-right:50.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="c2" style="grid-area:7/18/8/19;margin-left:50.5px;margin-right:50.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="c3" style="grid-area:9/18/10/19;margin-left:50.5px;margin-right:50.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="c4" style="grid-area:11/18/13/19;margin-left:50.5px;margin-right:50.5px;margin-bottom:28px"></div>
+<svg class="crv" style="grid-area:1/1/16/20;width:546px;height:340.5px" width="546" height="340.5" viewBox="0 0 546 340.5"><polyline data-edge="m1" points="35.04,122.76 77.87,158.04" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="m1" points="82.96,162.24 74.84,160.14 79.35,154.66" style="fill:var(--line)"/><polyline data-edge="m2" points="123.22,70.94 98.69,151.75" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="m2" points="96.78,158.06 95.59,149.76 102.38,151.82" style="fill:var(--line)"/><polyline data-edge="m3" points="120.25,215.39 103.17,187.25" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="m3" points="99.75,181.61 106.73,186.27 100.66,189.95" style="fill:var(--line)"/><polyline data-edge="k1" points="25,127.5 25,213.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="k2" points="36.4,108.24 115.6,64.76" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="k3" points="130.78,70.94 157.22,158.06" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="k4" points="133.75,215.39 154.25,181.61" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="k5" points="116.53,234.2 69.47,268.8" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="k6" points="32.31,237.25 51.69,265.75" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/></svg>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/11">a<span class="s si">输入图</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/12/3/17">b<span class="s si">节点 𝑣 的一次消息传递</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:2/18/3/19">c<span class="s si">堆叠与读出</span></div>
+<div class="tx lv-note ar vm" data-id="lu1" style="grid-area:4/12/5/13">𝑢₁</div>
+<div class="tx lv-note ar vm" data-id="lu2" style="grid-area:6/12/7/13">𝑢₂</div>
+<div class="tx lv-note ar vm" data-id="lu3" style="grid-area:8/12/9/13">𝑢₃</div>
+<div class="tx lv-note ar vm" data-id="lv0" style="grid-area:10/12/11/13">𝑣 本身</div>
+<div class="tx lv-note ac vb" data-id="lv1" style="grid-area:12/16/13/17;justify-self:center;align-self:end">新的 𝑣 表示</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:14/2/15/19">注：a 中箭头为一阶邻居 𝑢 传给 𝑣 的消息，虚线圈 𝑤 不是 𝑣 的邻居；<span class="ln">b 中每排小格为特征向量，深浅（黑白版为方块大小）表示取值（示意）</span></div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+ "id": "fig_flow_q2",
+ "kind": "method",
+ "grammar": "snake_flow",
+ "candidates": [
+  "snake_flow",
+  "causal_loop",
+  "pipeline_row",
+  "timeline"
+ ],
+ "intent": "Adoption drives task exposure and demand; comparing demand with graduate supply sets each program's size.",
+ "description": "Method figure, one long path in two rows that reads as one route. First row from left to right: box \"AI adoption a(t)\" with a small S-curve glyph; an arrow into box \"Task exposure E_c\" with a small stacked-bar glyph and two small tags \"automatable\" and \"augmented\"; an arrow into box \"Labor demand D(t)\" with a small pair of diverging curves tagged \"growth\" and \"decline\". At the right end the path turns down: an arrow from \"Labor demand D(t)\" points straight down into the box \"Gap D − S\", which holds a small shaded area between two curves and starts the second row. The second row runs from right to left: an arrow from \"Gap D − S\" into the tag \"program size choice\" filled in the highlight colour with the small words \"grow / shrink\" under it, then an arrow into box \"Recommendations\" with three small flat illustrations tagged \"university\", \"trade school\" and \"arts school\". Below \"Gap D − S\" sits a side input box \"Graduate supply S(t)\" with a small cohort-bar glyph and a short arrow pointing up into \"Gap D − S\". A dashed feedback arrow in the third colour labelled \"curriculum update\" goes from \"Recommendations\" back up and points into \"Task exposure E_c\". Along the bottom edge, a one-row legend strip: a short dark gray line followed by \"forecast chain\" and a short dashed third-colour line followed by \"curriculum feedback\".",
+ "strings": [
+  "AI adoption a(t)",
+  "Task exposure E_c",
+  "automatable",
+  "augmented",
+  "Labor demand D(t)",
+  "growth",
+  "decline",
+  "Gap D − S",
+  "program size choice",
+  "grow / shrink",
+  "Recommendations",
+  "university",
+  "trade school",
+  "arts school",
+  "Graduate supply S(t)",
+  "curriculum update",
+  "forecast chain",
+  "curriculum feedback"
+ ],
+ "relations": [
+  "an arrow from \"AI adoption a(t)\" points to \"Task exposure E_c\"",
+  "an arrow from \"Task exposure E_c\" points to \"Labor demand D(t)\"",
+  "an arrow from \"Labor demand D(t)\" points into \"Gap D − S\"",
+  "an arrow from \"Graduate supply S(t)\" points into \"Gap D − S\"",
+  "a dashed arrow labelled \"curriculum update\" points into \"Task exposure E_c\""
+ ],
+ "palette": [
+  "#4388A3",
+  "#EDF4F7"
+ ]
+}

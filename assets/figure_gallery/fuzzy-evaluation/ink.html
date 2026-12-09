@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>模糊综合评价（墨白）</title>
+<!-- 模板画廊 48·模糊综合评价（fuzzy-evaluation）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 60px 8px 60px 28px 84px 8px 84px 28px 140px 8px;grid-template-rows:8px minmax(42px,auto) 16px minmax(56px,auto) 12px minmax(50px,auto) 16px minmax(44px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.dsh,.lab.dsh{border-style:dashed}
+.grp.key{border:2px solid var(--accent);background:var(--accent-fill)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:fuzzy-evaluation/ink" data-mh-template="fuzzy-evaluation">
+<div class="g">
+<div class="grp key" data-id="gr" data-mh-focus="true" style="grid-area:4/6/7/9;margin:-8px"></div>
+<div class="n ac" data-id="fu" data-mh-node="true" data-mh-col="c1-3" style="grid-area:2/2/5/5">因素集 𝑈<span class="s">𝑢₁ 价格<br>𝑢₂ 质量<br>𝑢₃ 服务<br>𝑢₄ 交付</span></div>
+<div class="n ac" data-id="fv" data-mh-node="true" data-mh-col="c1-3" style="grid-area:6/2/7/5">评语集 𝑉<span class="s">优、良、中、差</span></div>
+<div class="n soft ac" data-id="src" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/6/3/7">专家打分<span class="s">或隶属函数</span></div>
+<div class="n dsh ac" data-id="lvl2" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/8/3/9">二级指标<span class="s">结果并入 𝑅</span></div>
+<div class="n ac" data-id="wa" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r1-1" style="grid-area:2/10/3/11">权重向量 𝐴<span class="s">AHP 或熵权确定</span></div>
+<div class="n ac" data-id="comp" data-mh-node="true" data-mh-col="c9-9" style="grid-area:4/10/7/11">模糊合成<span class="s">𝐵 = 𝐴 ∘ 𝑅<br>加权平均型算子</span></div>
+<div class="n ac" data-id="judge" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r7-7" style="grid-area:8/10/9/11">判定等级<span class="s">最大隶属度原则</span></div>
+<div class="n out ac" data-id="res" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/6/9/9">评价等级：良<span class="s">隶属度 0.46（示意）</span></div>
+<div class="mini mtab" data-id="rtab" style="grid-area:6/6/7/9;justify-self:center;align-self:center;width:172px;height:49.4px;grid-template-columns:repeat(4,43px);grid-template-rows:17.4px 6px repeat(3,7px)"><div class="th">优</div><div class="th">良</div><div class="th">中</div><div class="th">差</div><div class="sk"><div style="width:26px;height:3px"></div></div><div class="sk"><div style="width:18px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div><div class="sk"><div style="width:20px;height:3px"></div></div><div class="sk"><div style="width:16px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:16px;height:3px"></div></div><div class="sk"><div style="width:23px;height:3px"></div></div><div class="sk"><div style="width:19px;height:3px"></div></div><div class="sk"><div style="width:13px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:26px;height:3px"></div></div><div class="sk"><div style="width:18px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div></div>
+<div class="mini mbars" data-id="bvec" style="grid-area:8/2/9/3;justify-self:center;align-self:center;width:50px;height:30px;gap:4.6px"><div style="width:9px;height:10.4px;background:var(--bar-base)"></div><div style="width:9px;height:26.7px;background:var(--accent)"></div><div style="width:9px;height:15.1px;background:var(--bar-base)"></div><div style="width:9px;height:5.8px;background:var(--bar-base)"></div></div>
+<div class="e s-main bt a-r" data-edge="e_u" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:8px"></div>
+<div class="e s-main bt a-r" data-edge="e_v" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:8px"></div>
+<div class="e s-dep bl a-d-l" data-edge="e_src" style="grid-area:3/6/4/7;margin-left:41.5px;margin-right:41.5px;margin-bottom:8px"></div>
+<div class="e s-minor bl a-d-l" data-edge="e_l2" style="grid-area:3/8/4/9;margin-left:41.5px;margin-right:41.5px;margin-bottom:8px"></div>
+<div class="e s-main bl a-d-l" data-edge="e_a" style="grid-area:3/10/4/11;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bt a-r" data-edge="e_r" style="grid-area:4/9/7/10;align-self:center;height:0;margin-left:8px;margin-right:0px"></div>
+<div class="e s-main bl a-d-l" data-edge="e_j" style="grid-area:7/10/8/11;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bt a-l" data-edge="e_o" style="grid-area:8/9/9/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-title ac vm" data-id="rt" style="grid-area:4/6/5/9">模糊关系矩阵 𝑅<span class="s">每行为一个因素的隶属度</span></div>
+<div class="tx lv-note al vm" data-id="bcap" style="grid-area:8/4/9/5">隶属度 𝐵<span class="s">良最大</span></div>
+</div>
+</div>
+</body>
+</html>

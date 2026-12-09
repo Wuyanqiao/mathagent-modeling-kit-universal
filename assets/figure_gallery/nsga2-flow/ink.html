@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>NSGA-II 多目标遗传算法流程（墨白）</title>
+<!-- 模板画廊 162·NSGA-II 多目标遗传算法流程（nsga2-flow）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:"Times New Roman", "Noto Serif SC", "Source Han Serif SC", SimSun, "Songti SC", serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 76px 30px 84px 40px 76px 20px 200px 8px;grid-template-rows:8px minmax(30px,auto) 12px minmax(28px,auto) 0px minmax(34px,auto) 0px minmax(28px,auto) 0px minmax(28px,auto) 0px minmax(26px,auto) 0px minmax(26px,auto) 10px minmax(12px,auto) 2px minmax(15px,auto) 10px minmax(30px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.dsh,.lab.dsh{border-style:dashed}
+.grp.key{border:2px solid var(--accent);background:var(--accent-fill)}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-loop.a-u-l::after{content:"";position:absolute;width:0;height:0;top:0;left:-5.1px;border-bottom:9.2px solid var(--c);border-left:4.1px solid transparent;border-right:4.1px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:nsga2-flow/ink" data-mh-template="nsga2-flow">
+<div class="g">
+<div class="grp key" data-id="gF" data-mh-focus="true" style="grid-area:4/4/15/5;margin:-8px"></div>
+<div class="n ac" data-id="pt" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r3-7" style="grid-area:4/2/9/3">\(P_{t}\)<span class="s">父代 𝑁</span></div>
+<div class="n alt ac" data-id="qt" data-mh-node="true" data-mh-col="c1-1" style="grid-area:10/2/15/3">\(Q_{t}\)<span class="s">子代 𝑁</span></div>
+<div class="n ac" data-id="f1" data-mh-node="true" data-mh-col="c3-3" style="grid-area:4/4/5/5">𝐹₁</div>
+<div class="n ac" data-id="f2" data-mh-node="true" data-mh-col="c3-3" style="grid-area:6/4/7/5">𝐹₂</div>
+<div class="n ac" data-id="f3a" data-mh-node="true" data-mh-col="c3-3" style="grid-area:8/4/9/5">𝐹₃ 前段</div>
+<div class="n dsh ac" data-id="f3b" data-mh-node="true" data-mh-col="c3-3" style="grid-area:10/4/11/5">𝐹₃ 后段</div>
+<div class="n dsh ac" data-id="f4" data-mh-node="true" data-mh-col="c3-3" style="grid-area:12/4/15/5">𝐹₄ 及之后</div>
+<div class="n out ac" data-id="pn" data-mh-node="true" data-mh-row="r3-7" style="grid-area:4/6/9/7">\(P_{t+1}\)<span class="s">𝑁 个</span></div>
+<svg class="mini" data-id="obj" style="grid-area:4/8/15/9;justify-self:start;align-self:start;width:200px;height:164px" width="200" height="164" viewBox="0 0 200 164"><polyline points="8,146.5 189.4,146.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="196,146.5 188.4,150.05 188.4,142.95" style="fill:var(--axis)"/><polyline points="14.5,152 14.5,10.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="14.5,4 18.05,11.6 10.95,11.6" style="fill:var(--axis)"/><polyline points="59,14.1 60.05,16.7 61.07,19.32 62.06,21.96 63.05,24.6 64.04,27.23 65.07,29.85 66.14,32.43 67.28,34.98 68.49,37.47 69.8,39.9 71.17,42.25 72.6,44.58 74.08,46.88 75.62,49.14 77.21,51.37 78.86,53.55 80.57,55.68 82.32,57.75 84.13,59.76 86,61.7 87.92,63.58 89.9,65.4 91.94,67.17 94.04,68.89 96.19,70.55 98.39,72.15 100.63,73.7 102.91,75.19 105.24,76.62 107.6,78 110.1,79.36 112.65,80.64 115.25,81.86 117.91,83.01 120.6,84.11 123.34,85.15 126.11,86.14 128.92,87.1 131.75,88.01 134.6,88.9 137.17,89.64 139.78,90.32 142.44,90.95 145.12,91.54 147.84,92.09 150.57,92.61 153.31,93.12 156.06,93.62 158.81,94.12 161.56,94.62 164.29,95.15 167,95.7" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="39.2,16.8 39.93,19.65 40.62,22.53 41.3,25.42 41.96,28.32 42.62,31.22 43.29,34.12 43.98,36.99 44.71,39.84 45.49,42.66 46.32,45.43 47.22,48.14 48.2,50.8 49.26,53.47 50.36,56.12 51.49,58.75 52.67,61.34 53.9,63.9 55.18,66.41 56.53,68.86 57.93,71.26 59.41,73.58 60.97,75.83 62.6,78 64.43,80.22 66.34,82.37 68.34,84.45 70.41,86.46 72.56,88.39 74.77,90.25 77.05,92.04 79.38,93.77 81.77,95.42 84.2,97 86.57,98.42 89,99.77 91.5,101.03 94.06,102.23 96.67,103.37 99.32,104.45 102.01,105.48 104.73,106.48 107.47,107.44 110.23,108.38 113,109.3 115.71,110.17 118.47,110.99 121.25,111.78 124.07,112.53 126.92,113.24 129.78,113.92 132.67,114.57 135.57,115.19 138.47,115.78 141.38,116.34 144.29,116.88 147.2,117.4 149.93,117.85 152.67,118.26 155.42,118.63 158.18,118.97 160.95,119.28 163.73,119.57 166.51,119.85 169.3,120.11 172.08,120.37 174.87,120.64 177.65,120.91 180.43,121.2 183.2,121.5" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="24.8,20.9 25.29,23.83 25.75,26.8 26.17,29.78 26.58,32.78 26.99,35.79 27.39,38.8 27.81,41.79 28.26,44.76 28.74,47.7 29.26,50.61 29.84,53.47 30.48,56.28 31.2,59.03 32,61.7 32.91,64.44 33.86,67.14 34.87,69.82 35.92,72.45 37.03,75.04 38.19,77.58 39.41,80.07 40.68,82.5 42.01,84.87 43.41,87.18 44.87,89.43 46.4,91.6 48.22,93.98 50.13,96.29 52.12,98.51 54.19,100.66 56.33,102.73 58.55,104.72 60.83,106.65 63.17,108.5 65.56,110.28 68,112 70.36,113.55 72.78,115.02 75.26,116.42 77.8,117.75 80.4,119.02 83.04,120.24 85.72,121.4 88.45,122.51 91.2,123.58 93.99,124.61 96.8,125.6 99.39,126.46 102.03,127.27 104.71,128.04 107.43,128.76 110.17,129.43 112.95,130.08 115.75,130.68 118.57,131.26 121.4,131.81 124.24,132.34 127.09,132.84 129.95,133.33 132.8,133.8 135.56,134.23 138.34,134.61 141.14,134.96 143.95,135.28 146.78,135.57 149.61,135.84 152.46,136.09 155.31,136.33 158.16,136.56 161.02,136.79 163.87,137.03 166.72,137.27 169.57,137.53 172.4,137.8" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><rect x="32.5" y="62.2" width="35" height="49.3" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3"/><circle cx="59" cy="14.1" r="3" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="69.8" cy="39.9" r="3" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="86" cy="61.7" r="3" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="107.6" cy="78" r="3" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="134.6" cy="88.9" r="3" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="167" cy="95.7" r="3" style="fill:var(--node-fill);stroke:var(--dep);stroke-width:1"/><circle cx="39.2" cy="16.8" r="3" style="fill:var(--line2)"/><circle cx="48.2" cy="50.8" r="3" style="fill:var(--line2)"/><circle cx="62.6" cy="78" r="3" style="fill:var(--line2)"/><circle cx="84.2" cy="97" r="3" style="fill:var(--line2)"/><circle cx="113" cy="109.3" r="3" style="fill:var(--line2)"/><circle cx="147.2" cy="117.4" r="3" style="fill:var(--line2)"/><circle cx="183.2" cy="121.5" r="3" style="fill:var(--line2)"/><circle cx="24.8" cy="20.9" r="3" style="fill:var(--accent)"/><circle cx="32" cy="61.7" r="3" style="fill:var(--accent)"/><circle cx="46.4" cy="91.6" r="3" style="fill:var(--accent)"/><circle cx="68" cy="112" r="3" style="fill:var(--accent)"/><circle cx="96.8" cy="125.6" r="3" style="fill:var(--accent)"/><circle cx="132.8" cy="133.8" r="3" style="fill:var(--accent)"/><circle cx="172.4" cy="137.8" r="3" style="fill:var(--accent)"/><text class="skl f-text" x="55.4" y="93.6" text-anchor="start">𝑖</text><text class="skl f-text" x="184.4" y="137.8" text-anchor="middle">𝐹₁</text><text class="skl f-text" x="192" y="121.5" text-anchor="middle">𝐹₂</text><text class="skl f-text" x="180" y="95.7" text-anchor="middle">𝐹₃</text><text class="skl f-text2" x="196" y="156" text-anchor="end">𝑓₁</text><text class="skl f-text2" x="20" y="8" text-anchor="start">𝑓₂</text></svg>
+<div class="e s-main bt" data-edge="nds" style="grid-area:4/3/9/4;align-self:center;height:0;margin-left:0px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="nds" style="grid-area:4/3/9/4;align-self:end;height:calc(50% + -24.5px);margin-bottom:25px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="nds" style="grid-area:4/3/15/4;align-self:start;height:calc(50% + -64.5px);margin-top:65px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bt a-r" data-edge="nds" style="grid-area:4/3/15/4;align-self:center;height:0;margin-left:14.5px;margin-right:8px"></div>
+<div class="e s-main bt" data-edge="nds" style="grid-area:10/3/15/4;align-self:center;height:0;margin-left:0px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="nds" style="grid-area:4/3/15/4;align-self:end;height:calc(50% + -62px);margin-bottom:62.5px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="nds" style="grid-area:10/3/15/4;align-self:start;height:calc(50% + -17px);margin-top:17.5px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bt" data-edge="keep" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:19.5px"></div>
+<div class="e s-main bl" data-edge="keep" style="grid-area:4/5/5/6;align-self:end;height:calc(50% + 0.5px);margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-main bl" data-edge="keep" style="grid-area:4/5/9/6;align-self:start;height:calc(50% + -27.5px);margin-top:28px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-main bt a-r" data-edge="keep" style="grid-area:4/5/9/6;align-self:center;height:0;margin-left:19.5px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="keep" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="keep" style="grid-area:8/5/9/6;align-self:center;height:0;margin-left:0px;margin-right:19.5px"></div>
+<div class="e s-main bl" data-edge="keep" style="grid-area:4/5/9/6;align-self:end;height:calc(50% + -27.5px);margin-bottom:28px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-main bl" data-edge="keep" style="grid-area:8/5/9/6;align-self:start;height:calc(50% + 0.5px);margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-loop br bb rbr" data-edge="next" style="grid-area:16/6/17/7;align-self:start;height:calc(50% + 1px);margin-left:34px;margin-right:37px"></div>
+<div class="e s-loop bl" data-edge="next" style="grid-area:9/6/16/7;margin-left:37px;margin-right:37px"></div>
+<div class="e s-loop bt" data-edge="next" style="grid-area:16/2/17/7;align-self:center;height:0;margin-left:42px;margin-right:42px"></div>
+<div class="e s-loop bl bb rbl" data-edge="next" style="grid-area:16/2/17/3;align-self:start;height:calc(50% + 1px);margin-left:37px;margin-right:34px"></div>
+<div class="e s-loop bl a-u-l" data-edge="next" style="grid-area:15/2/16/3;margin-left:37px;margin-right:37px"></div>
+<div class="tx lv-note ac vt c-text" data-id="h_a" style="grid-area:2/2/3/3">父代 + 子代<span class="s">共 2𝑁 个</span></div>
+<div class="tx lv-note ac vt c-text" data-id="h_b" style="grid-area:2/4/3/5">非支配排序<span class="s">逐层分出前沿</span></div>
+<div class="tx lv-note ac vt c-text" data-id="h_c" style="grid-area:2/6/3/7">新父代<span class="s">取满 𝑁 个</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb_t" style="grid-area:2/8/3/9">b<span class="s si">目标空间：分层前沿</span></div>
+<div class="tx lv-note ac vm" data-id="l_rej" style="grid-area:10/5/15/6;padding:0px 0px 0px 8px">淘汰</div>
+<div class="tx lv-note ac inl c-accent" data-id="l_next" style="grid-area:18/2/19/7">下一代：<span class="s si">对 \(P_{t+1}\) 做选择、交叉、变异得到 \(Q_{t+1}\)</span></div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:20/2/21/9">前沿按层整层放进新父代，放不下的那一层（𝐹₃）按拥挤距离从大到小取；<span class="ln">b 中虚线框是点 𝑖 两侧相邻点围成的长方形，周长的一半即拥挤距离（示意）</span></div>
+</div>
+</div>
+</body>
+</html>

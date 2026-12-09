@@ -1,0 +1,34 @@
+{
+  "id": "fig_arch_model",
+  "kind": "method",
+  "grammar": "pipeline_row",
+  "candidates": ["layered_stack", "pipeline_row", "causal_loop"],
+  "palette": ["#A35E43", "#F7F0ED"],
+  "intent": "The phone model is one causal chain from usage to shutdown, closed by the temperature feedback into load and resistance.",
+  "description": "Method figure of the battery model, drawn as one connected diagram. One horizontal row of five modules from left to right, joined by short solid arrows in the accent colour. Module 1 titled \"Usage chain m(t)\": a tiny flat illustration of a smartphone screen above a small row of four mode blocks in the main colour steps joined by thin arrows. Module 2 titled \"Rail loads\": a small stacked-bar glyph and the formula \"P_load = Σ P_k\". Module 3 titled \"Electrical closure\": a tiny resistor-capacitor circuit glyph and the formula \"R_0 i² − V_oc i + P_b = 0\". Module 4 titled \"State ODEs\": three small stacked capsules \"charge z\", \"polarisation v_1\", \"temperature T\", with a tiny thermometer glyph beside the last. Module 5 titled \"Shutdown events\": a small falling voltage curve meeting a horizontal dashed line, and the formula \"v = V_cut  or  Δ = 0\". Below the row, one dashed curved feedback arrow in the secondary colour labelled \"T raises leakage\" runs from Module 4 back and points into Module 2, and a second dashed curved feedback arrow in the secondary colour labelled \"T raises R_0, R_1\" runs from Module 4 back and points into Module 3. Above Module 5 a small output card \"Output: T_TE, unusable charge\" receives a short arrow from Module 5. No other text.",
+  "strings": [
+    "Usage chain m(t)",
+    "Rail loads",
+    "P_load = Σ P_k",
+    "Electrical closure",
+    "R_0 i² − V_oc i + P_b = 0",
+    "State ODEs",
+    "charge z",
+    "polarisation v_1",
+    "temperature T",
+    "Shutdown events",
+    "v = V_cut  or  Δ = 0",
+    "T raises leakage",
+    "T raises R_0, R_1",
+    "Output: T_TE, unusable charge"
+  ],
+  "relations": [
+    "an arrow from \"Usage chain m(t)\" points into \"Rail loads\"",
+    "an arrow from \"Rail loads\" points into \"Electrical closure\"",
+    "an arrow from \"Electrical closure\" points into \"State ODEs\"",
+    "an arrow from \"State ODEs\" points into \"Shutdown events\"",
+    "the dashed arrow labelled \"T raises leakage\" points into \"Rail loads\"",
+    "the dashed arrow labelled \"T raises R_0, R_1\" points into \"Electrical closure\"",
+    "an arrow from \"Shutdown events\" points into the card \"Output: T_TE, unusable charge\""
+  ]
+}

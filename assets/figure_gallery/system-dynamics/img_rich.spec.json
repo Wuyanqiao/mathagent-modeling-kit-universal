@@ -1,0 +1,41 @@
+{
+ "id": "fig_framework_value",
+ "kind": "method",
+ "grammar": "causal_loop",
+ "candidates": [
+  "causal_loop",
+  "nested_scales",
+  "model_optimizer_tiers"
+ ],
+ "intent": "The team business is a reinforcing win-revenue-payroll loop held back by the salary cap and by debt.",
+ "description": "Method figure: causal loop diagram of the team business in system-dynamics notation, drawn as one connected diagram. Variable nodes are short labelled boxes, each with a small flat illustration beside it: \"Wins W\" with a basketball, \"Fan demand D\" with three small fan silhouettes, \"Revenue R\" with a stack of coins, \"Payroll S\" with a team jersey, \"Team value V\" with a small arena and outlined in the highlight colour, \"Debt B\" with a small bank building. Curved arrows carry a polarity sign at each arrowhead. Wins to Fan demand (+), Fan demand to Revenue (+), Revenue to Payroll (+), Payroll to Wins (+): these four arrows form the reinforcing loop marked \"R1\" at its centre and are drawn in the accent colour. Payroll to Debt (+) and Debt to Payroll (−) form the balancing loop marked \"B1\", drawn in the secondary colour. Revenue to Team value (+) and Debt to Team value (−) are dark gray. A gray box \"Salary cap\" points into Payroll with a (−) sign. A dashed arrow in the third colour from a tag \"owner decision a_t\" points into Debt. Along the bottom edge, a one-row legend strip: a short accent-colour line followed by \"reinforcing loop\", a short secondary-colour line followed by \"balancing loop\", a short dashed third-colour line followed by \"owner lever\".",
+ "strings": [
+  "Wins W",
+  "Fan demand D",
+  "Revenue R",
+  "Payroll S",
+  "Team value V",
+  "Debt B",
+  "Salary cap",
+  "owner decision a_t",
+  "+",
+  "−",
+  "R1",
+  "B1",
+  "reinforcing loop",
+  "balancing loop",
+  "owner lever"
+ ],
+ "relations": [
+  "an arrow from \"Wins W\" points to \"Fan demand D\"",
+  "an arrow from \"Fan demand D\" points to \"Revenue R\"",
+  "an arrow from \"Revenue R\" points to \"Payroll S\"",
+  "an arrow from \"Payroll S\" points to \"Wins W\"",
+  "an arrow from \"Salary cap\" points into \"Payroll S\"",
+  "a dashed arrow from \"owner decision a_t\" points into \"Debt B\""
+ ],
+ "palette": [
+  "#437EA3",
+  "#EDF3F7"
+ ]
+}

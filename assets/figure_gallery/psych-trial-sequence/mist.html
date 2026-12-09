@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>心理学实验单试次流程（雾蓝灰）</title>
+<!-- 模板画廊 108·心理学实验单试次流程（psych-trial-sequence）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 394px 24px 118px 8px;grid-template-rows:8px minmax(19.5px,auto) 8px minmax(42px,auto) 16px minmax(42px,auto) 16px minmax(42px,auto) 16px minmax(42px,auto) 16px minmax(40px,auto) 10px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.b{font-size:13px}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:psych-trial-sequence/mist" data-mh-template="psych-trial-sequence">
+<div class="g">
+<div class="n ac" data-id="q1" data-mh-node="true" data-mh-col="c3-3" style="grid-area:4/4/5/5">知情同意<span class="s">填写基本信息</span></div>
+<div class="n ac" data-id="q2" data-mh-node="true" data-mh-col="c3-3" style="grid-area:6/4/7/5">练习<span class="s">20 试次，带反馈</span></div>
+<div class="n key ac" data-id="q3" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" style="grid-area:8/4/9/5">正式实验<span class="s">4 组 × 60 试次</span></div>
+<div class="n alt ac" data-id="q4" data-mh-node="true" data-mh-col="c3-3" style="grid-area:10/4/11/5">组间休息<span class="s">1 min</span></div>
+<div class="n ac" data-id="q5" data-mh-node="true" data-mh-col="c3-3" style="grid-area:12/4/13/5">问卷与致谢</div>
+<svg class="mini" data-id="trial" style="grid-area:4/2/13/3;justify-self:start;align-self:start;width:394px;height:262px" width="394" height="262" viewBox="0 0 394 262"><rect x="0.5" y="0.5" width="95" height="63" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="49" y="45" width="94" height="62" style="fill:var(--alt-fill);stroke:var(--accent);stroke-width:2"/><rect x="96.5" y="88.5" width="95" height="63" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="144.5" y="132.5" width="95" height="63" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><rect x="192.5" y="176.5" width="95" height="63" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><polyline points="8,82 193.13,251.54" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polygon points="198,256 190,253.49 194.79,248.25" style="fill:var(--line2)"/><polyline points="41,30 55,30" style="fill:none;stroke:var(--text);stroke-width:2;stroke-linejoin:round"/><polyline points="48,23 48,37" style="fill:none;stroke:var(--text);stroke-width:2;stroke-linejoin:round"/><text class="skl b f-text" x="96" y="64" text-anchor="middle">红</text><text class="skl f-text2" x="96" y="79" text-anchor="middle">（蓝色字）</text><text class="skl b f-text" x="192" y="162" text-anchor="middle">正确</text><text class="skl b f-text" x="102" y="9" text-anchor="start">注视点</text><text class="skl f-text2" x="102" y="25" text-anchor="start">500 ms</text><text class="skl b f-text" x="150" y="53" text-anchor="start">色词刺激（判断字色）</text><text class="skl f-text2" x="150" y="69" text-anchor="start">≤ 2000 ms，按键即消失</text><text class="skl b f-text" x="198" y="97" text-anchor="start">空屏</text><text class="skl f-text2" x="198" y="113" text-anchor="start">300 ms</text><text class="skl b f-text" x="246" y="141" text-anchor="start">反馈</text><text class="skl f-text2" x="246" y="157" text-anchor="start">500 ms</text><text class="skl b f-text" x="294" y="185" text-anchor="start">试次间隔</text><text class="skl f-text2" x="294" y="201" text-anchor="start">800–1200 ms 随机</text><text class="skl f-text2" x="204" y="254" text-anchor="start">时间</text></svg>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:5/4/6/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:7/4/8/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:9/4/10/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e4" style="grid-area:11/4/12/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-minor bt" data-edge="rp" style="grid-area:10/3/11/4;align-self:center;height:0;margin-left:16px;margin-right:0px"></div>
+<div class="e s-minor bl bt rtl" data-edge="rp" style="grid-area:8/3/9/4;align-self:end;height:calc(50% + 0.5px);margin-left:11.5px;margin-right:8px"></div>
+<div class="e s-minor bl bb rbl" data-edge="rp" style="grid-area:10/3/11/4;align-self:start;height:calc(50% + 0.5px);margin-left:11.5px;margin-right:8px"></div>
+<div class="e s-minor bl" data-edge="rp" style="grid-area:9/3/10/4;margin-left:11.5px;margin-right:11.5px"></div>
+<div class="e s-minor bt a-r" data-edge="rp" style="grid-area:8/3/9/4;align-self:center;height:0;margin-left:16px;margin-right:0px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">单试次流程（Stroop 色词任务）</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/5">b<span class="s si">实验程序</span></div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:14/2/15/5">图中为字义与字色不一致的试次；一致、不一致试次各半，随机呈现；<span class="ln">反应时从刺激出现时开始记录；各屏时长与试次数为示意</span></div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>VAR 模型与脉冲响应 / 方差分解（雾蓝灰）</title>
+<!-- 模板画廊 139·VAR 模型与脉冲响应 / 方差分解（var-irf）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 120px 16px 120px 16px 120px 24px 120px 8px;grid-template-rows:8px minmax(17px,auto) 8px minmax(56.5px,auto) 10px minmax(64px,auto) 4px minmax(15px,auto) 40px minmax(17px,auto) 8px minmax(80px,auto) 4px minmax(15px,auto) 12px minmax(32px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-stage.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-6.15px;border-top:10.8px solid var(--c);border-left:4.65px solid transparent;border-right:4.65px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:var-irf/mist" data-mh-template="var-irf">
+<div class="g">
+<div class="grp" data-id="gtop" style="grid-area:2/2/9/9;margin:-8px"></div>
+<div class="grp" data-id="gbot" style="grid-area:10/2/15/7;margin:-8px"></div>
+<div class="n ac" data-id="n1" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/2/5/3">平稳性检验<span class="s">ADF、PP 单位根<br>不平稳则差分</span></div>
+<div class="n ac" data-id="n2" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/4/5/5">滞后阶数选择<span class="s">AIC、SC、HQ<br>取 𝑝 = 2（示意）</span></div>
+<div class="n key ac" data-id="n3" data-mh-node="true" data-mh-focus="true" data-mh-row="r3-3" style="grid-area:4/6/5/7">VAR(𝑝) 估计<span class="s">逐方程 OLS<br>Granger 因果检验</span></div>
+<div class="n ac" data-id="n4" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9">稳定性检验<span class="s">AR 特征根<br>均在单位圆内</span></div>
+<div class="n out ac" data-id="res" data-mh-node="true" data-mh-col="c7-7" style="grid-area:12/8/15/9">传导机制解读<span class="s">响应方向与峰值期<br>持续期数<br>各冲击的贡献度</span></div>
+<svg class="mini" data-id="ser" style="grid-area:6/2/7/3;justify-self:center;align-self:center;width:112px;height:52px" width="112" height="52" viewBox="0 0 112 52"><line x1="0" y1="51.5" x2="112" y2="51.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,43.4 14,39.6 26,36.8 38,31.1 50,28.3 62,22.7 74,19.9 86,14.2 98,11.4 110,5.8" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="2,31.1 14,27.4 26,34.9 38,25.5 50,33 62,26.4 74,34 86,25.5 98,32.1 110,28.3" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round"/></svg>
+<div class="mini mtab" data-id="ic" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:104px;height:42.4px;grid-template-columns:repeat(3,34.67px);grid-template-rows:17.4px 6px repeat(2,7px)"><div class="th">𝑝</div><div class="th">AIC</div><div class="th">SC</div><div class="sk"><div style="width:19px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:15px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:9px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:17px;height:3px"></div></div></div>
+<svg class="mini" data-id="granger" style="grid-area:6/6/7/7;justify-self:center;align-self:center;width:120px;height:64px" width="120" height="64" viewBox="0 0 120 64"><polyline points="31.7,36.9 40.51,30.38" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon points="47.1,25.5 42.14,34.27 37.27,27.68" style="fill:var(--accent)"/><polyline points="88.3,36.9 78.2,29.43" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="72.9,25.5 81.12,27.17 76.9,32.88" style="fill:var(--line)"/><polyline points="35,47 79.4,47" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="86,47 78.4,50.55 78.4,43.45" style="fill:var(--line)"/><circle cx="60" cy="16" r="16" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="18" cy="47" r="16" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="102" cy="47" r="16" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="60" y="16" text-anchor="middle">GDP</text><text class="skl f-text" x="18" y="47" text-anchor="middle">M2</text><text class="skl f-text" x="102" y="47" text-anchor="middle">CPI</text></svg>
+<svg class="mini" data-id="roots" style="grid-area:6/8/7/9;justify-self:center;align-self:center;width:120px;height:64px" width="120" height="64" viewBox="0 0 120 64"><polyline points="26,32.5 94,32.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="60.5,1 60.5,63" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><circle cx="60" cy="32" r="29" style="fill:none;stroke:var(--line);stroke-width:1"/><circle cx="82" cy="32" r="2.5" style="fill:var(--accent)"/><circle cx="44" cy="32" r="2.5" style="fill:var(--accent)"/><circle cx="67" cy="17" r="2.5" style="fill:var(--accent)"/><circle cx="67" cy="47" r="2.5" style="fill:var(--accent)"/><circle cx="49" cy="21" r="2.5" style="fill:var(--accent)"/><circle cx="49" cy="43" r="2.5" style="fill:var(--accent)"/></svg>
+<svg class="mini" data-id="irf1" style="grid-area:12/2/13/3;justify-self:center;align-self:center;width:120px;height:80px" width="120" height="80" viewBox="0 0 120 80"><polyline points="8.5,2 8.5,78" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="8,40.5 118,40.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="9,40 10.2,37.5 11.36,34.91 12.5,32.28 13.64,29.65 14.8,27.06 16,24.55 17.25,22.18 18.58,19.98 20,18 21.8,15.78 23.69,13.64 25.66,11.68 27.71,10.02 29.82,8.76 32,8 34.65,7.87 37.43,8.42 40.28,9.43 43.16,10.7 46,12 48.27,13.14 50.52,14.5 52.77,15.99 55.03,17.56 57.31,19.13 59.63,20.63 62,22 64.47,23.29 66.98,24.54 69.52,25.75 72.09,26.9 74.7,28 77.33,29.04 80,30 82.79,30.91 85.66,31.75 88.57,32.52 91.49,33.23 94.39,33.88 97.24,34.47 100,35 102.76,35.46 105.45,35.84 108.1,36.14 110.73,36.42 113.35,36.69 116,37" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="9,40 11.18,38.77 13.35,37.5 15.53,36.25 17.74,35.07 20,34 22.32,32.98 24.67,31.98 27.07,31.09 29.51,30.4 32,30 34.71,29.94 37.48,30.18 40.3,30.66 43.14,31.29 46,32 48.61,32.79 51.24,33.78 53.88,34.88 56.55,36.01 59.25,37.08 62,38 64.49,38.71 67.01,39.37 69.56,39.98 72.13,40.55 74.73,41.07 77.36,41.56 80,42 82.81,42.43 85.69,42.83 88.6,43.19 91.52,43.49 94.41,43.73 97.25,43.91 100,44 102.77,43.99 105.46,43.86 108.11,43.66 110.73,43.43 113.35,43.2 116,43" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="9,40 10.8,37.6 12.58,35.13 14.35,32.66 16.15,30.27 18.02,28.02 20,26 22.24,23.93 24.56,21.91 26.97,20.13 29.44,18.77 32,18 34.67,17.98 37.44,18.58 40.28,19.6 43.14,20.81 46,22 48.62,23.14 51.24,24.47 53.88,25.9 56.54,27.35 59.24,28.75 62,30 64.48,31 66.99,31.97 69.54,32.89 72.11,33.76 74.71,34.57 77.34,35.32 80,36 82.8,36.62 85.67,37.15 88.58,37.62 91.5,38.02 94.4,38.38 97.24,38.7 100,39 102.77,39.26 105.46,39.45 108.11,39.6 110.73,39.72 113.35,39.85 116,40" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="irf2" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:120px;height:80px" width="120" height="80" viewBox="0 0 120 80"><polyline points="8.5,2 8.5,78" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="8,40.5 118,40.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="9,40 11.74,41 14.47,42.01 17.21,43.01 20,44 22.34,44.9 24.7,45.89 27.09,46.82 29.51,47.57 32,48 34.7,48.04 37.47,47.74 40.28,47.23 43.13,46.61 46,46 48.6,45.43 51.23,44.77 53.88,44.05 56.55,43.32 59.26,42.62 62,42 64.5,41.49 67.02,40.99 69.57,40.52 72.15,40.08 74.74,39.68 77.36,39.31 80,39 82.82,38.73 85.69,38.52 88.61,38.36 91.52,38.24 94.41,38.14 97.25,38.07 100,38 102.77,37.95 105.46,37.94 108.11,37.95 110.73,37.97 113.35,37.99 116,38" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="9,40 10.35,42.3 11.68,44.66 12.99,47.05 14.3,49.43 15.64,51.75 17.03,53.98 18.47,56.08 20,58 21.83,60.1 23.72,62.17 25.68,64.09 27.71,65.77 29.81,67.11 32,68 34.64,68.4 37.41,68.24 40.26,67.69 43.15,66.89 46,66 48.64,65 51.27,63.74 53.9,62.3 56.56,60.8 59.26,59.33 62,58 64.49,56.91 67,55.84 69.55,54.79 72.12,53.78 74.72,52.81 77.35,51.88 80,51 82.8,50.14 85.67,49.32 88.58,48.55 91.5,47.82 94.39,47.15 97.24,46.54 100,46 102.76,45.54 105.45,45.16 108.1,44.86 110.73,44.58 113.35,44.31 116,44" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="9,40 11.18,42.03 13.34,44.09 15.51,46.14 17.72,48.12 20,50 22.29,51.88 24.61,53.82 26.99,55.61 29.44,57.07 32,58 34.66,58.28 37.42,58.07 40.26,57.51 43.13,56.77 46,56 48.62,55.22 51.24,54.25 53.89,53.17 56.55,52.06 59.26,50.98 62,50 64.49,49.2 67.01,48.42 69.56,47.66 72.13,46.93 74.73,46.24 77.35,45.59 80,45 82.81,44.44 85.68,43.92 88.59,43.45 91.51,43.03 94.4,42.65 97.24,42.3 100,42 102.77,41.74 105.46,41.55 108.11,41.4 110.73,41.28 113.35,41.15 116,41" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="fevd" style="grid-area:12/6/13/7;justify-self:center;align-self:center;width:120px;height:80px" width="120" height="80" viewBox="0 0 120 80"><polyline points="8.5,2 8.5,77" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="8,76.5 84,76.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="10,6 20,15.8 30,24.2 40,29.8 50,34 60,36.1 70,37.5 80,38.2" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="10,75 20,71.8 30,69 40,67.6 50,66.2 60,65.5 70,64.8 80,64.8" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="10,75 20,70.4 30,64.8 40,60.6 50,57.8 60,56.4 70,55.7 80,55" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="skl f-text2" x="86" y="35" text-anchor="start">自身</text><text class="skl f-text" x="86" y="52" text-anchor="start">M2</text><text class="skl f-text2" x="86" y="68" text-anchor="start">CPI</text></svg>
+<div class="e s-main bt a-r" data-edge="e1" style="grid-area:4/3/5/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e2" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e3" style="grid-area:4/7/5/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-stage bl a-d-l" data-edge="s1" style="grid-area:9/4/10/5;margin-left:58.5px;margin-right:58.5px;margin-top:8px;margin-bottom:8px"></div>
+<div class="e s-main bt a-r" data-edge="e4" style="grid-area:12/7/15/8;align-self:center;height:0;margin-left:8px;margin-right:0px"></div>
+<div class="tx lv-title al vm" data-id="h1" style="grid-area:2/2/3/9">模型设定与检验</div>
+<div class="tx lv-title al vm" data-id="h2" style="grid-area:10/2/11/7">动态分析：脉冲响应与方差分解</div>
+<div class="tx lv-note ac vm" data-id="c1" style="grid-area:8/2/9/3">原序列与一阶差分</div>
+<div class="tx lv-note ac vm" data-id="c2" style="grid-area:8/4/9/5">信息准则对比</div>
+<div class="tx lv-note ac vm" data-id="c3" style="grid-area:8/6/9/7">Granger 因果关系</div>
+<div class="tx lv-note ac vm" data-id="c4" style="grid-area:8/8/9/9">特征根与单位圆</div>
+<div class="tx lv-note ac vm" data-id="c5" style="grid-area:14/2/15/3">M2 冲击 → GDP</div>
+<div class="tx lv-note ac vm" data-id="c6" style="grid-area:14/4/15/5">CPI 冲击 → GDP</div>
+<div class="tx lv-note ac vm" data-id="c7" style="grid-area:14/6/15/7">GDP 方差分解</div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:16/2/17/9">\(Y_t = c + A_1 Y_{t-1} + \cdots + A_p Y_{t-p} + ε_t\)<span class="ln">示例变量为 GDP 增速、CPI、M2 增速；虚线为 95% 置信带，横轴为期数；曲线均为示意</span></div>
+</div>
+</div>
+</body>
+</html>

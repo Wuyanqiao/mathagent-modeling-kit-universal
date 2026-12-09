@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>诊断试验流程（STARD 式）（墨白）</title>
+<!-- 模板画廊 185·诊断试验流程（STARD 式）（diagnostic-accuracy）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 28px 10px 124px 16px 124px 20px 200px 8px;grid-template-rows:8px minmax(42px,auto) 12px minmax(56.5px,auto) 12px minmax(42px,auto) 22px minmax(40px,auto) 16px minmax(42px,auto) 16px minmax(52px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:diagnostic-accuracy/ink" data-mh-template="diagnostic-accuracy">
+<div class="g">
+<div class="lab ac" data-id="s_en" data-mh-col="c1-1" style="grid-area:2/2/5/3">入<span class="ln">组</span></div>
+<div class="lab ac" data-id="s_it" data-mh-col="c1-1" style="grid-area:6/2/9/3">试<span class="ln">验</span></div>
+<div class="lab ac" data-id="s_rf" data-mh-col="c1-1" data-mh-row="r9-9" style="grid-area:10/2/11/3">参<span class="ln">考</span></div>
+<div class="lab ac" data-id="s_dx" data-mh-col="c1-1" data-mh-row="r11-11" style="grid-area:12/2/13/3">诊<span class="ln">断</span></div>
+<div class="n ac" data-id="elg" data-mh-node="true" data-mh-col="c3-5" style="grid-area:2/4/3/7">符合纳入标准 𝑛 = 512<span class="s">连续纳入，2 家医院</span></div>
+<div class="n alt al" data-id="exc" data-mh-node="true" data-mh-col="c7-7" style="grid-area:4/8/5/9">排除 𝑛 = 38<span class="s">既往已确诊 𝑛 = 21<br>拒绝参加 𝑛 = 17</span></div>
+<div class="n key ac" data-id="idx" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-5" data-mh-row="r5-5" style="grid-area:6/4/7/7">接受待评价试验 𝑛 = 474<span class="s">低剂量 CT + 智能判读</span></div>
+<div class="n alt al" data-id="inc" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">判读不确定 𝑛 = 8<span class="s">单独报告，不进四格表</span></div>
+<div class="n ac" data-id="pos" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-7" style="grid-area:8/4/9/5">试验阳性 𝑛 = 182</div>
+<div class="n ac" data-id="neg" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7">试验阴性 𝑛 = 284</div>
+<div class="n ac" data-id="rp" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5">参考标准 𝑛 = 178<span class="s">未完成 𝑛 = 4</span></div>
+<div class="n ac" data-id="rn" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r9-9" style="grid-area:10/6/11/7">参考标准 𝑛 = 280<span class="s">未完成 𝑛 = 4</span></div>
+<div class="n out ac" data-id="dp" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r11-11" style="grid-area:12/4/13/5">有病 𝑛 = 152<span class="s">无病 𝑛 = 26</span></div>
+<div class="n out ac" data-id="dn" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r11-11" style="grid-area:12/6/13/7">有病 𝑛 = 18<span class="s">无病 𝑛 = 262</span></div>
+<svg class="mini" data-id="tab" style="grid-area:8/8/13/9;justify-self:start;align-self:start;width:200px;height:164px" width="200" height="164" viewBox="0 0 200 164"><text class="skl f-text" x="124" y="7" text-anchor="middle">参考标准</text><text class="skl f-text2" x="94" y="25" text-anchor="middle">有病</text><text class="skl f-text2" x="154" y="25" text-anchor="middle">无病</text><rect x="64.5" y="34.5" width="60" height="28" style="fill:var(--accent-fill);stroke:var(--sep);stroke-width:1"/><rect x="124.5" y="34.5" width="59" height="28" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="64.5" y="62.5" width="60" height="28" style="fill:var(--node-fill);stroke:var(--sep);stroke-width:1"/><rect x="124.5" y="62.5" width="59" height="28" style="fill:var(--accent-fill);stroke:var(--sep);stroke-width:1"/><rect x="65" y="35" width="59" height="27" style="fill:none;stroke:var(--accent);stroke-width:2"/><rect x="125" y="63" width="58" height="27" style="fill:none;stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="0" y="48.5" text-anchor="start">试验阳性</text><text class="skl f-text" x="0" y="76.5" text-anchor="start">试验阴性</text><text class="skl f-text" x="94" y="48.5" text-anchor="middle">152</text><text class="skl f-text2" x="154" y="48.5" text-anchor="middle">26</text><text class="skl f-text2" x="94" y="76.5" text-anchor="middle">18</text><text class="skl f-text" x="154" y="76.5" text-anchor="middle">262</text><polyline points="0,95.5 196,95.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text" x="0" y="106" text-anchor="start">灵敏度 89.4%</text><text class="skl f-text" x="0" y="122" text-anchor="start">特异度 91.0%</text><text class="skl f-text2" x="0" y="138" text-anchor="start">阳性预测值 85.4%</text><text class="skl f-text2" x="0" y="154" text-anchor="start">阴性预测值 93.6%</text><text class="skl f-text2" x="86" y="106" text-anchor="start">= 152 / 170</text><text class="skl f-text2" x="86" y="122" text-anchor="start">= 262 / 288</text></svg>
+<div class="e s-main bl a-d-l" data-edge="v0" style="grid-area:3/5/6/6;margin-left:7.5px;margin-right:7.5px"></div>
+<div class="e s-main bl" data-edge="h0" style="grid-area:4/5/5/6;align-self:start;height:calc(50% + 0.5px);margin-left:7.5px;margin-right:7.5px"></div>
+<div class="e s-main bl" data-edge="h0" style="grid-area:3/5/4/6;margin-left:7.5px;margin-right:7.5px"></div>
+<div class="e s-main bt a-r" data-edge="h0" style="grid-area:4/5/5/8;align-self:center;height:0;margin-left:7.5px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="h1" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="arm" style="grid-area:7/5/8/6;align-self:start;height:calc(50% + 0.5px);margin-left:7.5px;margin-right:7.5px"></div>
+<div class="e s-main bt" data-edge="arm" style="grid-area:7/4/8/6;align-self:center;height:0;margin-left:61.5px;margin-right:7.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="arm" style="grid-area:7/4/8/5;align-self:end;height:calc(50% + 0.5px);margin-left:61.5px;margin-right:61.5px"></div>
+<div class="e s-main bt" data-edge="arm" style="grid-area:7/5/8/7;align-self:center;height:0;margin-left:7.5px;margin-right:61.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="arm" style="grid-area:7/6/8/7;align-self:end;height:calc(50% + 0.5px);margin-left:61.5px;margin-right:61.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="p1" style="grid-area:9/4/10/5;margin-left:61.5px;margin-right:61.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="p2" style="grid-area:11/4/12/5;margin-left:61.5px;margin-right:61.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="n1" style="grid-area:9/6/10/7;margin-left:61.5px;margin-right:61.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="n2" style="grid-area:11/6/12/7;margin-left:61.5px;margin-right:61.5px"></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:14/2/15/9">参照 STARD 2015 流程图；粗框格为判对的两格，人数与指标均为示意</div>
+</div>
+</div>
+</body>
+</html>

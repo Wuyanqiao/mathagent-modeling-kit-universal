@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+/* 仅作极端兜底的结构示例。正式生成必须按题目真实依赖重组 DOM，不能照抄节点。 */
+*{box-sizing:border-box}html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+body{font-family:"Times New Roman","SimSun","Songti SC",serif;color:#000}
+.fig{display:inline-flex;flex-direction:column;align-items:center;gap:12px;width:fit-content;padding:24px 28px;background:transparent}
+.node{border:1px solid #000;background:#fff;padding:10px 18px;font-size:15px;line-height:1.35;text-align:center;min-width:178px}.node b{display:block;font-size:16px;margin-bottom:3px}.node small{display:block;font-size:15px;line-height:1.35}
+.input{display:flex;gap:18px}.input .node{border-style:dashed}
+.core{min-width:350px;font-weight:700;border-width:1.4px}
+.arrow{font-size:18px;line-height:1;color:#000}
+.branches{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px;border-top:1px solid #000;padding-top:14px}
+.lane{display:flex;flex-direction:column;align-items:center;gap:9px}
+.lane .node{width:242px}.output{min-width:350px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-quality="roadmap-v2" data-mh-palette="mono">
+  <div class="input">
+    <div class="node" data-mh-node="true" data-mh-role="input"><b>研究对象与题设条件</b><small>写入本题几何、状态与边界</small></div>
+    <div class="node" data-mh-node="true" data-mh-role="input"><b>观测数据与决策信息</b><small>写入本题数据来源与变量</small></div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="node core" data-mh-node="true" data-mh-focus="true"><b>共享数学内核</b><small>写清状态表示、递推关系和统一判据</small></div>
+  <div class="arrow">↓</div>
+  <div class="branches">
+    <div class="lane">
+      <div class="node" data-mh-node="true"><b>基准问题刻画</b><small>列出两项题目特有的数学变换</small></div><div class="arrow">↓</div>
+      <div class="node" data-mh-node="true"><b>条件扩展与反演</b><small>说明新增约束及其传递关系</small></div>
+    </div>
+    <div class="lane">
+      <div class="node" data-mh-node="true"><b>并行情景建模</b><small>列出真实分支和关键判定条件</small></div><div class="arrow">↓</div>
+      <div class="node" data-mh-node="true"><b>优化决策与推广</b><small>说明目标变化和边界求解过程</small></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="node output" data-mh-node="true" data-mh-role="output"><b>综合结论与交付结果</b><small>写清各分支汇合后的结论类别，不填结果数值</small></div>
+</div>
+</body>
+</html>

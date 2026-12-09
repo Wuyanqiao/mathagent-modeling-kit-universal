@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>大模型智能体框架（规划—记忆—工具—行动）（墨白）</title>
+<!-- 模板画廊 80·大模型智能体框架（规划—记忆—工具—行动）（llm-agent）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 150px 36px 76px 12px 76px 36px 150px 8px;grid-template-rows:8px minmax(17px,auto) 4px minmax(42px,auto) 32px minmax(57px,auto) 32px minmax(42px,auto) 28px minmax(42px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.cyl{position:relative;border-radius:50% / 5px;padding-top:15px;padding-bottom:10px}
+.n.cyl::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:10px;box-sizing:border-box;border:1px solid;border-color:inherit;border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-loop.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-5.1px;border-left:9.2px solid var(--c);border-top:4.1px solid transparent;border-bottom:4.1px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a2-l::before{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a2-r::before{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a2-u-l::before{content:"";position:absolute;width:0;height:0;top:0;left:-4.05px;border-bottom:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:llm-agent/ink" data-mh-template="llm-agent">
+<div class="g">
+<div class="grp" data-id="gP" style="grid-area:2/4/5/7;margin:-8px"></div>
+<div class="grp" data-id="gM" style="grid-area:2/2/7/3;margin:-8px"></div>
+<div class="grp" data-id="gT" style="grid-area:2/8/9/9;margin:-8px"></div>
+<div class="n ac" data-id="p1" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/4/5/5">任务分解<span class="s">拆子目标</span></div>
+<div class="n ac" data-id="p2" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/6/5/7">反思修正<span class="s">自我评估</span></div>
+<div class="n ac" data-id="m1" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r3-3" style="grid-area:4/2/5/3">短期记忆<span class="s">对话上下文</span></div>
+<div class="n alt cyl ac" data-id="m2" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r5-5" style="grid-area:6/2/7/3">长期记忆<span class="s">向量库检索</span></div>
+<div class="n ac" data-id="t1" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9">网络搜索<span class="s">搜索接口</span></div>
+<div class="n ac" data-id="t2" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9;justify-self:center;align-self:center;width:150px;height:42px;padding:0">代码执行<span class="s">Python 沙箱</span></div>
+<div class="n ac" data-id="t3" data-mh-node="true" data-mh-col="c7-7" style="grid-area:8/8/9/9">数据库查询<span class="s">生成并执行 SQL</span></div>
+<div class="n key ac" data-id="llm" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-5" style="grid-area:6/4/9/7;justify-self:center;align-self:center;width:150px;height:96px;padding:0">大模型（LLM）<span class="s">推理与决策<br>生成下一步行动</span></div>
+<div class="n alt ac" data-id="env" data-mh-node="true" data-mh-col="c3-5" style="grid-area:10/4/11/7">环境 / 用户<span class="s">执行行动、给出结果</span></div>
+<div class="e s-main bl a-d-l a2-u-l" data-edge="k_p" style="grid-area:5/5/7/6;margin-left:5.5px;margin-right:5.5px;margin-top:8px;margin-bottom:39.5px"></div>
+<div class="e s-main bt a-r a2-l" data-edge="k_m" style="grid-area:6/3/7/5;align-self:center;height:0;margin-left:8px;margin-right:69px"></div>
+<div class="e s-main bt a-l a2-r" data-edge="k_t" style="grid-area:6/6/9/8;align-self:center;height:0;margin-left:69px;margin-right:8px"></div>
+<div class="e s-main bl a-d-l" data-edge="act" style="grid-area:8/5/10/6;margin-left:5.5px;margin-right:5.5px;margin-top:24.5px"></div>
+<div class="e s-loop bt" data-edge="obs" style="grid-area:10/3/11/4;align-self:center;height:0;margin-left:22px;margin-right:0px"></div>
+<div class="e s-loop bl bt rtl" data-edge="obs" style="grid-area:6/3/9/4;align-self:end;height:calc(50% + 1px);margin-left:17px;margin-right:14px"></div>
+<div class="e s-loop bl bb rbl" data-edge="obs" style="grid-area:10/3/11/4;align-self:start;height:calc(50% + 1px);margin-left:17px;margin-right:14px"></div>
+<div class="e s-loop bl" data-edge="obs" style="grid-area:9/3/10/4;margin-left:17px;margin-right:17px"></div>
+<div class="e s-loop bt a-r" data-edge="obs" style="grid-area:6/3/9/5;align-self:center;height:0;margin-left:22px;margin-right:69px"></div>
+<div class="tx lv-title ac vm" data-id="h_p" style="grid-area:2/4/3/7">规划</div>
+<div class="tx lv-title ac vm" data-id="h_m" style="grid-area:2/2/3/3">记忆</div>
+<div class="tx lv-title ac vm" data-id="h_t" style="grid-area:2/8/3/9">工具</div>
+<div class="tx lv-note al vm" data-id="l_act" style="grid-area:9/6/10/7;padding:0px 0px 0px 4px;justify-self:start;align-self:center">行动</div>
+<div class="tx lv-note ar vm" data-id="l_obs" style="grid-area:8/2/9/4;padding:0px 22px 0px 0px;justify-self:end;align-self:center">观察与反馈</div>
+<div class="tx lv-note ac vm" data-id="foot" style="grid-area:12/2/13/9">按 ReAct 方式循环：思考 → 行动 → 观察，直到任务完成；双向箭头表示读写或调用后返回</div>
+</div>
+</div>
+</body>
+</html>

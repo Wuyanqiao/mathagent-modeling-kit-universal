@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>排队系统模型（M/M/c）（雾蓝灰）</title>
+<!-- 模板画廊 53·排队系统模型（M/M/c）（queue-system）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 56px 84px 127px 48px 44px 64px 44px 8px;grid-template-rows:8px minmax(15px,auto) 12px minmax(28px,auto) 6px minmax(30px,auto) 0px minmax(16px,auto) 0px minmax(28px,auto) 12px minmax(15px,auto) 18px minmax(17px,auto) 8px minmax(30px,auto) 6px minmax(30px,auto) 6px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.ell{border-radius:50%}
+.grp.key{border:2px solid var(--accent);background:var(--accent-fill)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:queue-system/mist" data-mh-template="queue-system">
+<div class="g">
+<div class="grp key" data-id="gsrv" data-mh-focus="true" style="grid-area:4/6/11/7;margin:-8px"></div>
+<div class="rule rh" data-id="sep" style="grid-area:13/2/14/9"></div>
+<div class="n ell ac" data-id="sv1" data-mh-node="true" data-mh-col="c5-5" style="grid-area:4/6/5/7;justify-self:center;align-self:center;width:28px;height:28px;padding:0">1</div>
+<div class="n ell ac" data-id="sv2" data-mh-node="true" data-mh-col="c5-5" style="grid-area:6/6/7/7;justify-self:center;align-self:center;width:28px;height:28px;padding:0">2</div>
+<div class="n ell ac" data-id="sv3" data-mh-node="true" data-mh-col="c5-5" style="grid-area:10/6/11/7;justify-self:center;align-self:center;width:28px;height:28px;padding:0">𝑐</div>
+<svg class="mini" data-id="q" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:127px;height:24px" width="127" height="24" viewBox="0 0 127 24"><polyline points="0,0.5 127,0.5" style="fill:none;stroke:var(--node-stroke);stroke-width:1;stroke-linejoin:round"/><polyline points="0,23.5 127,23.5" style="fill:none;stroke:var(--node-stroke);stroke-width:1;stroke-linejoin:round"/><polyline points="18.5,0 18.5,24" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="36.5,0 36.5,24" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="54.5,0 54.5,24" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="72.5,0 72.5,24" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="90.5,0 90.5,24" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="108.5,0 108.5,24" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="126,0 126,24" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><circle cx="45.5" cy="12" r="5" style="fill:var(--line2)"/><circle cx="63.5" cy="12" r="5" style="fill:var(--line2)"/><circle cx="81.5" cy="12" r="5" style="fill:var(--line2)"/><circle cx="99.5" cy="12" r="5" style="fill:var(--line2)"/><circle cx="117" cy="12" r="5" style="fill:var(--line2)"/></svg>
+<svg class="mini" data-id="dots" style="grid-area:8/6/9/7;justify-self:center;align-self:center;width:4px;height:16px" width="4" height="16" viewBox="0 0 4 16"><circle cx="2" cy="3" r="1.5" style="fill:var(--line2)"/><circle cx="2" cy="8" r="1.5" style="fill:var(--line2)"/><circle cx="2" cy="13" r="1.5" style="fill:var(--line2)"/></svg>
+<div class="mini mtab" data-id="tab" style="grid-area:16/4/19/5;justify-self:center;align-self:center;width:120px;height:42.4px;grid-template-columns:repeat(4,30px);grid-template-rows:17.4px 6px repeat(2,7px)"><div class="th">𝑐</div><div class="th">𝜌</div><div class="th">队长</div><div class="th">等待</div><div class="sk"><div style="width:16px;height:3px"></div></div><div class="sk"><div style="width:11px;height:3px"></div></div><div class="sk"><div style="width:8px;height:3px"></div></div><div class="sk"><div style="width:8px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:7px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:8px;height:3px"></div></div><div class="sk"><div style="width:6px;height:3px"></div></div></div>
+<div class="mini mbars" data-id="bar" style="grid-area:16/6/19/9;justify-self:center;align-self:center;width:76px;height:48px;gap:14px"><div style="width:16px;height:43.2px;background:var(--bar-base)"></div><div style="width:16px;height:21.6px;background:var(--accent)"></div><div style="width:16px;height:11.3px;background:var(--bar-base)"></div></div>
+<div class="e s-main bt a-r" data-edge="arr" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="fan" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:23.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:4/5/5/6;align-self:end;height:calc(50% + 0.5px);margin-left:23.5px;margin-right:23.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:6/5/7/6;align-self:start;height:calc(50% + 0.5px);margin-left:23.5px;margin-right:23.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:5/5/6/6;margin-left:23.5px;margin-right:23.5px"></div>
+<div class="e s-main bt a-r" data-edge="fan" style="grid-area:4/5/5/7;align-self:center;height:0;margin-left:23.5px;margin-right:36px"></div>
+<div class="e s-main bt a-r" data-edge="fan" style="grid-area:6/5/7/7;align-self:center;height:0;margin-left:0px;margin-right:36px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:6/5/7/6;align-self:end;height:calc(50% + 0.5px);margin-left:23.5px;margin-right:23.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:10/5/11/6;align-self:start;height:calc(50% + 0.5px);margin-left:23.5px;margin-right:23.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:7/5/10/6;margin-left:23.5px;margin-right:23.5px"></div>
+<div class="e s-main bt a-r" data-edge="fan" style="grid-area:10/5/11/7;align-self:center;height:0;margin-left:23.5px;margin-right:36px"></div>
+<div class="e s-main bt" data-edge="dep" style="grid-area:4/6/5/8;align-self:center;height:0;margin-left:36px;margin-right:31.5px"></div>
+<div class="e s-main bl" data-edge="dep" style="grid-area:4/7/5/8;align-self:end;height:calc(50% + 0.5px);margin-left:31.5px;margin-right:31.5px"></div>
+<div class="e s-main bl" data-edge="dep" style="grid-area:6/7/7/8;align-self:start;height:calc(50% + 0.5px);margin-left:31.5px;margin-right:31.5px"></div>
+<div class="e s-main bl" data-edge="dep" style="grid-area:5/7/6/8;margin-left:31.5px;margin-right:31.5px"></div>
+<div class="e s-main bt a-r" data-edge="dep" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:31.5px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="dep" style="grid-area:6/6/7/8;align-self:center;height:0;margin-left:36px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="dep" style="grid-area:10/6/11/8;align-self:center;height:0;margin-left:36px;margin-right:31.5px"></div>
+<div class="e s-main bl" data-edge="dep" style="grid-area:6/7/7/8;align-self:end;height:calc(50% + 0.5px);margin-left:31.5px;margin-right:31.5px"></div>
+<div class="e s-main bl" data-edge="dep" style="grid-area:10/7/11/8;align-self:start;height:calc(50% + 0.5px);margin-left:31.5px;margin-right:31.5px"></div>
+<div class="e s-main bl" data-edge="dep" style="grid-area:7/7/10/8;margin-left:31.5px;margin-right:31.5px"></div>
+<div class="tx lv-note ac vb" data-id="h_q" style="grid-area:4/4/5/5;padding:0px 0px 4px 0px">等待队列</div>
+<div class="tx lv-note ac vm" data-id="h_s" style="grid-area:2/6/3/7">服务台</div>
+<div class="tx lv-body ar vm" data-id="src" style="grid-area:6/2/7/3;padding:0px 4px 0px 0px">顾客源<span class="s">（无限）</span></div>
+<div class="tx lv-note ac vt" data-id="l_arr" style="grid-area:6/3/7/4">泊松到达 𝜆</div>
+<div class="tx lv-body al vm" data-id="leave" style="grid-area:6/8/7/9;padding:0px 0px 0px 4px">离开</div>
+<div class="tx lv-note ac vt" data-id="a_q" style="grid-area:8/4/11/5;padding:6px 0px 0px 0px">先到先服务，容量不限</div>
+<div class="tx lv-note ac vm" data-id="l_mu" style="grid-area:12/5/13/8">每台服务率 𝜇</div>
+<div class="tx lv-title al inl" data-id="h_m" style="grid-area:14/2/15/5">稳态指标<span class="s si">𝑀/𝑀/𝑐，𝑐 台并行</span></div>
+<div class="tx lv-body al vm" data-id="f1" style="grid-area:16/2/17/4">𝜌 = 𝜆/(𝑐𝜇) &lt; 1<span class="s">服务强度，小于 1 才稳定</span></div>
+<div class="tx lv-body al vm" data-id="f2" style="grid-area:18/2/19/4">𝐿 = 𝜆 𝑊<span class="s">Little 公式</span></div>
+<div class="tx lv-note ac vm" data-id="c_tab" style="grid-area:20/4/21/5">不同 𝑐 的稳态指标</div>
+<div class="tx lv-note ac vm" data-id="c_bar" style="grid-area:20/6/21/9">平均等待（𝑐 = 2, 3, 4）<span class="ln">深色为选定方案（示意）</span></div>
+</div>
+</div>
+</body>
+</html>

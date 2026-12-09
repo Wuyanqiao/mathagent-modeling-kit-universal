@@ -1,0 +1,45 @@
+{
+ "id": "fig_roadmap",
+ "kind": "architecture",
+ "target_aspect": "2:1",
+ "layout": "TOPO=4→1 五问并列（不是前后链）",
+ "description": "Overview of our approach for a mathematical modeling paper on running a professional basketball team. Landscape swimlane layout: five horizontal lanes, one per question, with a shared input column at the far left; each lane reads from left to right as input, then model, then output, joined by solid dark gray arrows. The shared column titled \"Shared inputs\" holds three stacked boxes: \"Game and player stats\" with a small flat illustration of a basketball, \"Team finances\" with a small stack of coins, \"League rules: cap, schedule\" with a small calendar. Lane 1, outlined in the accent colour: input \"Performance, economy\", model box \"Model I: Season MDP\" with the formula \"max E Σ γ^t π_t\", output \"Q1  Leverage policy: a(t)\" filled in the highlight colour. Lane 2, outlined in the secondary colour: input \"Draft, trades, free agents\" with a row of three small jersey illustrations, model box \"Model II: Player value\" with \"V = W + R − L\", output \"Q2  Acquisition plan: roster\". Lane 3, outlined in the third colour: input \"Expansion site\" with a small map outline and two dots, model box \"Model III: Expansion gravity\" with \"F_ij ∝ P_i P_j / d²\", output \"Q3  Expansion response: Δπ\". Lane 4, outlined in the accent colour: input \"Attendance, demand\" with a small ticket illustration, model box \"Model IV: Ticket pricing\" with \"max Σ p_g q_g\", output \"Q4  Price path: p_g\". Lane 5, outlined in the secondary colour: input \"Key player injury\" with a small bandage illustration, a tag \"re-plan with Model I\", output \"Q5  Injury response: a'\". Along the bottom edge, a one-row legend strip: a small square in the accent colour followed by \"business operations\", one in the secondary colour followed by \"team operations\", one in the third colour followed by \"league structure\".",
+ "strings": [
+  "Shared inputs",
+  "Game and player stats",
+  "Team finances",
+  "League rules: cap, schedule",
+  "Performance, economy",
+  "Model I: Season MDP",
+  "max E Σ γ^t π_t",
+  "Q1  Leverage policy: a(t)",
+  "Draft, trades, free agents",
+  "Model II: Player value",
+  "V = W + R − L",
+  "Q2  Acquisition plan: roster",
+  "Expansion site",
+  "Model III: Expansion gravity",
+  "F_ij ∝ P_i P_j / d²",
+  "Q3  Expansion response: Δπ",
+  "Attendance, demand",
+  "Model IV: Ticket pricing",
+  "max Σ p_g q_g",
+  "Q4  Price path: p_g",
+  "Key player injury",
+  "re-plan with Model I",
+  "Q5  Injury response: a'",
+  "business operations",
+  "team operations",
+  "league structure"
+ ],
+ "relations": [
+  "an arrow from \"Model I: Season MDP\" points to \"Q1  Leverage policy: a(t)\"",
+  "an arrow from \"Model II: Player value\" points to \"Q2  Acquisition plan: roster\"",
+  "an arrow from \"Model IV: Ticket pricing\" points to \"Q4  Price path: p_g\"",
+  "the figure has five horizontal lanes, one per question"
+ ],
+ "palette": [
+  "#437EA3",
+  "#EDF3F7"
+ ]
+}

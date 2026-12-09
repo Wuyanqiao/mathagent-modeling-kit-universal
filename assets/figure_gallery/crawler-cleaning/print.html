@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>网络数据采集与清洗流程（黑白打印）</title>
+<!-- 模板画廊 152·网络数据采集与清洗流程（crawler-cleaning）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 96px 16px 96px 16px 96px 16px 96px 24px 80px 8px;grid-template-rows:8px minmax(17px,auto) 0px minmax(14px,auto) 0px minmax(57px,auto) 8px minmax(42px,auto) 40px minmax(17px,auto) 6px minmax(56.5px,auto) 16px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.cyl{position:relative;border-radius:50% / 5px;padding-top:15px;padding-bottom:10px}
+.n.cyl::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:10px;box-sizing:border-box;border:1px solid;border-color:inherit;border-radius:50%}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-loop.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-5.1px;border-top:9.2px solid var(--c);border-left:4.1px solid transparent;border-right:4.1px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-stage.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-6.15px;border-top:10.8px solid var(--c);border-left:4.65px solid transparent;border-right:4.65px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:crawler-cleaning/print" data-mh-template="crawler-cleaning">
+<div class="g">
+<div class="grp" data-id="g1" style="grid-area:2/2/9/9;margin:-8px"></div>
+<div class="grp" data-id="g2" style="grid-area:10/2/13/9;margin:-8px"></div>
+<div class="n alt ac" data-id="u1" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r5-5" style="grid-area:6/2/7/3">种子 URL<span class="s">列表页入口</span></div>
+<div class="n ac" data-id="u2" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5">发送请求<span class="s">限速 1 次/秒<br>失败重试 3 次</span></div>
+<div class="n key ac" data-id="u3" data-mh-node="true" data-mh-focus="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7">页面解析<span class="s">XPath<br>JSON 接口</span></div>
+<div class="n cyl ac" data-id="u4" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">原始存储<span class="s">MongoDB</span></div>
+<div class="n soft al" data-id="law" data-mh-node="true" style="grid-area:8/2/9/5">合规：遵守 robots 协议<span class="s">只采公开数据，不采个人信息</span></div>
+<div class="n ac" data-id="v1" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r11-11" style="grid-area:12/2/13/3">去重<span class="s">URL 与正文<br>SimHash</span></div>
+<div class="n ac" data-id="v2" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r11-11" style="grid-area:12/4/13/5">缺失与异常<span class="s">空字段、乱码<br>异常日期</span></div>
+<div class="n ac" data-id="v3" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r11-11" style="grid-area:12/6/13/7">文本规范<span class="s">去 HTML 标签<br>统一编码</span></div>
+<div class="n out ac" data-id="v4" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r11-11" style="grid-area:12/8/13/9">结构化数据<span class="s">字段说明<br>与采集日志</span></div>
+<svg class="mini" data-id="parse" style="grid-area:8/6/9/9;justify-self:center;align-self:center;width:208px;height:40px" width="208" height="40" viewBox="0 0 208 40"><rect x="0.5" y="2.5" width="61" height="35" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><polyline points="6,10 40,10" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><polyline points="10,17 56,17" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="10,24 50,24" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="10,31 54,31" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="70,20 89.4,20" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="96,20 88.4,23.55 88.4,16.45" style="fill:var(--line)"/><rect x="104.5" y="2.5" width="103" height="35" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><polyline points="104,13.5 208,13.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="104,25.5 208,25.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="139.5,2 139.5,38" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><polyline points="173.5,2 173.5,38" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-linejoin:round"/><rect x="104.5" y="2.5" width="103" height="11" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:1"/></svg>
+<svg class="mini" data-id="fun" style="grid-area:6/10/13/11;justify-self:center;align-self:center;width:80px;height:172px" width="80" height="172" viewBox="0 0 80 172"><text class="skl f-text2" x="0" y="8" text-anchor="start">抓取页面</text><text class="skl f-text" x="0" y="23" text-anchor="start">58 320</text><rect x="0.5" y="32.5" width="79" height="7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="0" y="52" text-anchor="start">解析成功</text><text class="skl f-text" x="0" y="67" text-anchor="start">55 102</text><rect x="0.5" y="76.5" width="74" height="7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="0" y="96" text-anchor="start">去重后</text><text class="skl f-text" x="0" y="111" text-anchor="start">41 876</text><rect x="0.5" y="120.5" width="56" height="7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="0" y="140" text-anchor="start">清洗后</text><text class="skl f-text" x="0" y="155" text-anchor="start">39 540</text><rect x="0.5" y="164.5" width="53" height="7" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/></svg>
+<div class="e s-main bt a-r" data-edge="e1" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e2" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e3" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-loop br bt rtr" data-edge="loop" style="grid-area:4/6/5/7;align-self:end;height:calc(50% + 1px);margin-left:44.5px;margin-right:47px"></div>
+<div class="e s-loop bl" data-edge="loop" style="grid-area:5/6/6/7;margin-left:47px;margin-right:47px"></div>
+<div class="e s-loop bt" data-edge="loop" style="grid-area:4/4/5/7;align-self:center;height:0;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="e s-loop bl bt rtl" data-edge="loop" style="grid-area:4/4/5/5;align-self:end;height:calc(50% + 1px);margin-left:47px;margin-right:44.5px"></div>
+<div class="e s-loop bl a-d-l" data-edge="loop" style="grid-area:5/4/6/5;margin-left:47px;margin-right:47px"></div>
+<div class="e s-main bt a-r" data-edge="f1" style="grid-area:12/3/13/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="f2" style="grid-area:12/5/13/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="f3" style="grid-area:12/7/13/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-stage bl a-d-l" data-edge="s1" style="grid-area:9/5/10/6;margin-left:6.5px;margin-right:6.5px;margin-top:8px;margin-bottom:8px"></div>
+<div class="tx lv-title al vm" data-id="h1" style="grid-area:2/2/3/3">数据采集</div>
+<div class="tx lv-note ac vb" data-id="lpl" style="grid-area:2/4/3/7">翻页、下一页</div>
+<div class="tx lv-title al vm" data-id="h2" style="grid-area:10/2/11/9">数据清洗</div>
+<div class="tx lv-title ac vm" data-id="hf" style="grid-area:2/10/3/11">样本量</div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:14/2/15/11">合规说明右侧的小图：网页正文解析成字段表；最右一列为各步之后剩下的条数（示意）</div>
+</div>
+</div>
+</body>
+</html>

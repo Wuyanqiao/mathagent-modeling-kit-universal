@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>模型假设与适用边界（假设—依据—影响—放宽方向）（雾蓝灰）</title>
+<!-- 模板画廊 125·模型假设与适用边界（假设—依据—影响—放宽方向）（assumption-boundary）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 110px 14px 86px 14px 86px 14px 86px 16px 110px 8px;grid-template-rows:8px minmax(30px,auto) 12px minmax(40px,auto) 10px minmax(40px,auto) 10px minmax(40px,auto) 10px minmax(40px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:assumption-boundary/mist" data-mh-template="assumption-boundary">
+<div class="g">
+<div class="rule rh" data-id="q12" style="grid-area:5/2/6/9"></div>
+<div class="rule rh" data-id="q23" style="grid-area:7/2/8/9"></div>
+<div class="rule rh" data-id="q34" style="grid-area:9/2/10/9"></div>
+<div class="n alt ac" data-id="h_h" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r1-1" style="grid-area:2/2/3/3">假设</div>
+<div class="n alt ac" data-id="h_b" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/4/3/5">依据</div>
+<div class="n alt ac" data-id="h_e" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/6/3/7">不成立时</div>
+<div class="n alt ac" data-id="h_r" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/8/3/9">放宽方向</div>
+<div class="n key al" data-id="h3" data-mh-node="true" data-mh-focus="true" data-mh-col="c1-1" style="grid-area:8/2/9/3">H3 接触率恒定</div>
+<svg class="mini" data-id="dom" style="grid-area:4/10/11/11;justify-self:center;align-self:center;width:110px;height:188px" width="110" height="188" viewBox="0 0 110 188"><rect x="15" y="66" width="58" height="104" style="fill:var(--alt-fill)"/><polyline points="15,66 73,66 73,170" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 6;stroke-linejoin:round"/><polyline points="14.5,171 14.5,10.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="14.5,4 18.05,11.6 10.95,11.6" style="fill:var(--axis)"/><polyline points="14,170.5 101.4,170.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="108,170.5 100.4,174.05 100.4,166.95" style="fill:var(--axis)"/><circle cx="30" cy="140" r="2.5" style="fill:var(--line);stroke:var(--line);stroke-width:1"/><circle cx="52" cy="104" r="2.5" style="fill:var(--line);stroke:var(--line);stroke-width:1"/><circle cx="60" cy="150" r="2.5" style="fill:var(--line);stroke:var(--line);stroke-width:1"/><circle cx="88" cy="130" r="2.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="96" cy="92" r="2.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="32" cy="50" r="2.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><text class="skl f-text" x="44" y="120" text-anchor="middle">适用区</text><text class="skl f-text2" x="108" y="30" text-anchor="end">需放宽 H1、H2</text><text class="skl f-text2" x="19" y="9" text-anchor="start">流动强度</text><text class="skl f-text2" x="108" y="160" text-anchor="end">时长</text><text class="skl f-text2" x="73" y="180" text-anchor="middle">60 天</text></svg>
+<div class="e s-main bt a-r" data-edge="a1" style="grid-area:2/3/3/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a2" style="grid-area:2/5/3/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a3" style="grid-area:2/7/3/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-title ac inl" data-id="h_p" style="grid-area:2/10/3/11">适用范围<span class="s si">（示意）</span></div>
+<div class="tx lv-body al vm" data-id="h1" style="grid-area:4/2/5/3;padding:0px 0px 0px 6px">H1 人口总数不变</div>
+<div class="tx lv-body al vm" data-id="b1" style="grid-area:4/4/5/5;padding:0px 0px 0px 6px">研究期 60 天<span class="s">出生死亡忽略</span></div>
+<div class="tx lv-note al vm" data-id="e1" style="grid-area:4/6/5/7;padding:0px 0px 0px 6px">长期预测偏高</div>
+<div class="tx lv-note al vm" data-id="x1" style="grid-area:4/8/5/9;padding:0px 0px 0px 6px">加入出生率 𝜇</div>
+<div class="tx lv-body al vm" data-id="h2" style="grid-area:6/2/7/3;padding:0px 0px 0px 6px">H2 人群均匀混合</div>
+<div class="tx lv-body al vm" data-id="b2" style="grid-area:6/4/7/5;padding:0px 0px 0px 6px">城市内部<span class="s">人员流动频繁</span></div>
+<div class="tx lv-note al vm" data-id="e2" style="grid-area:6/6/7/7;padding:0px 0px 0px 6px">高估传播速度</div>
+<div class="tx lv-note al vm" data-id="x2" style="grid-area:6/8/7/9;padding:0px 0px 0px 6px">分区网络模型</div>
+<div class="tx lv-body al vm" data-id="b3" style="grid-area:8/4/9/5;padding:0px 0px 0px 6px">干预前 14 天<span class="s">增长率平稳</span></div>
+<div class="tx lv-note al vm" data-id="e3" style="grid-area:8/6/9/7;padding:0px 0px 0px 6px">无法反映防控</div>
+<div class="tx lv-note al vm" data-id="x3" style="grid-area:8/8/9/9;padding:0px 0px 0px 6px">分段 𝛽(𝑡)</div>
+<div class="tx lv-body al vm" data-id="h4" style="grid-area:10/2/11/3;padding:0px 0px 0px 6px">H4 康复后免疫</div>
+<div class="tx lv-body al vm" data-id="b4" style="grid-area:10/4/11/5;padding:0px 0px 0px 6px">观察期内<span class="s">再感染极少</span></div>
+<div class="tx lv-note al vm" data-id="e4" style="grid-area:10/6/11/7;padding:0px 0px 0px 6px">低估长期病例</div>
+<div class="tx lv-note al vm" data-id="x4" style="grid-area:10/8/11/9;padding:0px 0px 0px 6px">改用 SEIRS</div>
+<div class="tx lv-note ar vm" data-id="foot" style="grid-area:12/2/13/11">粗框为对结果影响最大的假设；右图实心点为可用本模型的情形，空心点需放宽假设</div>
+</div>
+</div>
+</body>
+</html>

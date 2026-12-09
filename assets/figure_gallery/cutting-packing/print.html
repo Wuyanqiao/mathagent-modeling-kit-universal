@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>下料 / 装箱问题示意（黑白打印）</title>
+<!-- 模板画廊 170·下料 / 装箱问题示意（cutting-packing）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:"Times New Roman", "Noto Serif SC", "Source Han Serif SC", SimSun, "Songti SC", serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 296px 20px 196px 4px 12px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(44px,auto) 28px minmax(56.5px,auto) 28px minmax(44px,auto) 16px minmax(19.5px,auto) 6px minmax(122px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-loop.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-5.1px;border-right:9.2px solid var(--c);border-top:4.1px solid transparent;border-bottom:4.1px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:cutting-packing/print" data-mh-template="cutting-packing">
+<div class="g">
+<div class="n key ac" data-id="master" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" style="grid-area:4/4/5/5">限制主问题<span class="s">\(\min \sum_{j} x_{j}\)，满足各件需求</span></div>
+<div class="n ac" data-id="sub" data-mh-node="true" data-mh-col="c3-3" style="grid-area:6/4/7/5">定价子问题（背包）<span class="s">\(\max \sum_{i} π_{i} a_{i}\)<br>切出总长不超过 6 m</span></div>
+<div class="n out ac" data-id="res" data-mh-node="true" data-mh-col="c3-3" style="grid-area:8/4/9/5">所得切割方案<span class="s">3 种方式，共 30 根</span></div>
+<svg class="mini" data-id="cut" style="grid-area:4/2/9/3;justify-self:start;align-self:start;width:296px;height:176px" width="296" height="176" viewBox="0 0 296 176"><text class="skl f-text" x="0" y="20" text-anchor="start">方式 1</text><rect x="50.5" y="8.5" width="86.4" height="23" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="93.7" y="20" text-anchor="middle">2.4</text><rect x="136.9" y="8.5" width="64.8" height="23" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="169.3" y="20" text-anchor="middle">1.8</text><rect x="201.7" y="8.5" width="64.8" height="23" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="234.1" y="20" text-anchor="middle">1.8</text><text class="skl f-text" x="296" y="20" text-anchor="end">× 12</text><text class="skl f-text" x="0" y="60" text-anchor="start">方式 2</text><rect x="50.5" y="48.5" width="86.4" height="23" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="93.7" y="60" text-anchor="middle">2.4</text><rect x="136.9" y="48.5" width="54" height="23" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="163.9" y="60" text-anchor="middle">1.5</text><rect x="190.9" y="48.5" width="54" height="23" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="217.9" y="60" text-anchor="middle">1.5</text><rect x="244.9" y="48.5" width="21.6" height="23" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3"/><text class="skl f-text2" x="255.7" y="60" text-anchor="middle">余</text><text class="skl f-text" x="296" y="60" text-anchor="end">× 8</text><text class="skl f-text" x="0" y="100" text-anchor="start">方式 3</text><rect x="50.5" y="88.5" width="54" height="23" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="77.5" y="100" text-anchor="middle">1.5</text><rect x="104.5" y="88.5" width="54" height="23" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="131.5" y="100" text-anchor="middle">1.5</text><rect x="158.5" y="88.5" width="54" height="23" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="185.5" y="100" text-anchor="middle">1.5</text><rect x="212.5" y="88.5" width="54" height="23" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="239.5" y="100" text-anchor="middle">1.5</text><text class="skl f-text" x="296" y="100" text-anchor="end">× 10</text><polyline points="50,124.5 267,124.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="50.5,120 50.5,125" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="86.5,120 86.5,125" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="122.5,120 122.5,125" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="158.5,120 158.5,125" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="194.5,120 194.5,125" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="230.5,120 230.5,125" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="266.5,120 266.5,125" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="50" y="136" text-anchor="middle">0</text><text class="skl f-text2" x="266" y="136" text-anchor="middle">6 m</text><rect x="0.5" y="159.5" width="17" height="13" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="24" y="166" text-anchor="start">2.4 m</text><rect x="74.5" y="159.5" width="17" height="13" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="98" y="166" text-anchor="start">1.8 m</text><rect x="148.5" y="159.5" width="17" height="13" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="172" y="166" text-anchor="start">1.5 m</text><rect x="222.5" y="159.5" width="17" height="13" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3"/><text class="skl f-text2" x="246" y="166" text-anchor="start">余料</text></svg>
+<svg class="mini" data-id="pack" style="grid-area:12/2/13/3;justify-self:start;align-self:start;width:296px;height:122px" width="296" height="122" viewBox="0 0 296 122"><rect x="0.5" y="0.5" width="59" height="39" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="30.5" y="20.5" text-anchor="middle">1</text><rect x="59.5" y="0.5" width="40" height="55" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="80" y="28.5" text-anchor="middle">2</text><rect x="0.5" y="39.5" width="35" height="60" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="18.5" y="70" text-anchor="middle">3</text><rect x="35.5" y="39.5" width="24" height="29" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="48" y="54.5" text-anchor="middle">4</text><rect x="59.5" y="55.5" width="40" height="44" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="80" y="78" text-anchor="middle">5</text><rect x="124.5" y="0.5" width="51" height="49" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="150.5" y="25.5" text-anchor="middle">6</text><rect x="175.5" y="0.5" width="48" height="31" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="200" y="16.5" text-anchor="middle">7</text><rect x="124.5" y="49.5" width="69" height="33" style="fill:var(--out-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text2" x="159.5" y="66.5" text-anchor="middle">8</text><rect x="1" y="1" width="98" height="98" style="fill:none;stroke:var(--line);stroke-width:2"/><rect x="125" y="1" width="98" height="98" style="fill:none;stroke:var(--line);stroke-width:2"/><text class="skl f-text" x="50" y="113" text-anchor="middle">箱 1</text><text class="skl f-text" x="174" y="113" text-anchor="middle">箱 2</text><text class="skl f-text2" x="232" y="40" text-anchor="start">数字为物品</text><text class="skl f-text2" x="232" y="58" text-anchor="start">编号，空白</text><text class="skl f-text2" x="232" y="76" text-anchor="start">为剩余空间</text></svg>
+<div class="e s-main bl a-d-l" data-edge="dual" style="grid-area:5/4/6/5;margin-left:97.5px;margin-right:97.5px"></div>
+<div class="e s-loop bt" data-edge="newcol" style="grid-area:6/5/7/7;align-self:center;height:0;margin-left:0px;margin-right:10px"></div>
+<div class="e s-loop br bt rtr" data-edge="newcol" style="grid-area:4/6/5/7;align-self:end;height:calc(50% + 1px);margin-left:2px;margin-right:5px"></div>
+<div class="e s-loop br bb rbr" data-edge="newcol" style="grid-area:6/6/7/7;align-self:start;height:calc(50% + 1px);margin-left:2px;margin-right:5px"></div>
+<div class="e s-loop bl" data-edge="newcol" style="grid-area:5/6/6/7;margin-left:5px;margin-right:5px"></div>
+<div class="e s-loop bt a-l" data-edge="newcol" style="grid-area:4/5/5/7;align-self:center;height:0;margin-left:0px;margin-right:10px"></div>
+<div class="e s-main bl a-d-l" data-edge="stop" style="grid-area:7/4/8/5;margin-left:97.5px;margin-right:97.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">一维下料：原料长 6 m 的切法</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:10/2/11/3">b<span class="s si">二维装箱：物品摆进箱子</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:2/4/3/7">c<span class="s si">列生成求解下料</span></div>
+<div class="tx lv-note al vm" data-id="l_dual" style="grid-area:5/4/6/5;justify-self:start;align-self:center">对偶价格 𝜋</div>
+<div class="tx lv-note ar vm c-accent" data-id="l_new" style="grid-area:5/4/6/5;justify-self:end;align-self:center">加入新切法</div>
+<div class="tx lv-note ar vm" data-id="l_stop" style="grid-area:7/4/8/5;justify-self:end;align-self:center">无更好切法时停止</div>
+<div class="tx lv-num ac vm" data-id="rate" style="grid-area:10/4/13/5">97.3%<span class="s">下料的原料利用率</span></div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:14/2/15/7">a 中每根条是一种切割方式，右边是按该方式切的根数；三种方式共用料 30 根（示意）</div>
+</div>
+</div>
+</body>
+</html>

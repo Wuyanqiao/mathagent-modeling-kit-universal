@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>BP 神经网络结构（全连接）（雾蓝灰）</title>
+<!-- 模板画廊 83·BP 神经网络结构（全连接）（bp-neural-net）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 56px 8px 26px 0px 44px 0px 38px 6px 26px 6px 38px 0px 44px 0px 26px 8px 64px 20px 126px 8px;grid-template-rows:8px minmax(32px,auto) 12px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 0px minmax(16px,auto) 10px minmax(20px,auto) 4px minmax(14.5px,auto) 0px minmax(15px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.grp.key{border:2px solid var(--accent);background:var(--accent-fill)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-minor.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:bp-neural-net/mist" data-mh-template="bp-neural-net">
+<div class="g">
+<div class="grp key" data-id="gh" data-mh-focus="true" style="grid-area:4/10/27/11;margin:-6px"></div>
+<div class="n ell ac" data-id="x1" data-mh-node="true" data-mh-col="c3-3" style="grid-area:4/4/9/5;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑥₁</div>
+<div class="n ell ac" data-id="x2" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-13" style="grid-area:10/4/15/5;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑥₂</div>
+<div class="n ell ac" data-id="x3" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r15-19" style="grid-area:16/4/21/5;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑥₃</div>
+<div class="n ell ac" data-id="x4" data-mh-node="true" data-mh-col="c3-3" style="grid-area:22/4/27/5;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑥₄</div>
+<div class="n alt ell al" data-id="n1" data-mh-node="true" data-mh-col="c9-9" style="grid-area:4/10/7/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0"></div>
+<div class="n alt ell al" data-id="n2" data-mh-node="true" data-mh-col="c9-9" style="grid-area:8/10/11/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0"></div>
+<div class="n alt ell al" data-id="n3" data-mh-node="true" data-mh-col="c9-9" style="grid-area:12/10/15/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0"></div>
+<div class="n alt ell al" data-id="n4" data-mh-node="true" data-mh-col="c9-9" style="grid-area:16/10/19/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0"></div>
+<div class="n alt ell al" data-id="n5" data-mh-node="true" data-mh-col="c9-9" style="grid-area:20/10/23/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0"></div>
+<div class="n alt ell al" data-id="n6" data-mh-node="true" data-mh-col="c9-9" style="grid-area:24/10/27/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0"></div>
+<div class="n out ell ac" data-id="y1" data-mh-node="true" data-mh-col="c15-15" data-mh-row="r9-13" style="grid-area:10/16/15/17;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑦₁</div>
+<div class="n out ell ac" data-id="y2" data-mh-node="true" data-mh-col="c15-15" data-mh-row="r15-19" style="grid-area:16/16/21/17;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑦₂</div>
+<div class="n al" data-id="cfg" data-mh-node="true" style="grid-area:4/20/13/21">训练设置<span class="s">学习率 0.01<br>迭代 1000 次<br>停止阈值 0.001</span></div>
+<svg class="mini" data-id="loss" style="grid-area:22/20/27/21;justify-self:start;align-self:end;width:116px;height:32px" width="116" height="32" viewBox="0 0 116 32"><line x1="0" y1="31.5" x2="116" y2="31.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,2.5 16,12.3 30,17.7 44,20.9 58,22.8 72,23.9 86,24.7 100,24.9 114,25.2" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round"/><polyline points="2,2 16,10.6 30,15.5 44,17.9 58,19.3 72,20.1 86,20.4 100,20.4 114,20.1" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/></svg>
+<div class="e s-minor bt a-l" data-edge="back" style="grid-area:30/6/31/15;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<svg class="crv" style="grid-area:1/1/36/22;width:552px;height:340.5px" width="552" height="340.5" viewBox="0 0 552 340.5"><polyline data-edge="w11" points="97.97,75.09 187.03,68.84" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w12" points="97.72,78.68 187.26,97.53" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w13" points="96.67,81.73 188.23,126.71" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w14" points="95.29,83.94 189.5,156.67" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w15" points="93.95,85.42 190.74,187.3" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w16" points="92.8,86.4 191.8,218.4" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w21" points="96.67,118.27 188.23,73.29" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w22" points="97.72,121.32 187.26,102.47" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w23" points="97.97,124.91 187.03,131.16" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w24" points="97.27,128.3 187.68,160.03" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w25" points="95.99,130.94 188.85,189.59" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w26" points="94.6,132.76 190.13,219.91" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w31" points="94.6,163.24 190.13,76.09" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w32" points="95.99,165.06 188.85,106.41" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w33" points="97.27,167.7 187.68,135.97" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w34" points="97.97,171.09 187.03,164.84" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w35" points="97.72,174.68 187.26,193.53" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w36" points="96.67,177.73 188.23,222.71" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w41" points="92.8,209.6 191.8,77.6" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w42" points="93.95,210.58 190.74,108.7" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w43" points="95.29,212.06 189.5,139.33" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w44" points="96.67,214.27 188.23,169.29" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w45" points="97.72,217.32 187.26,198.47" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="w46" points="97.97,220.91 187.03,227.16" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v11" points="209.77,73.29 301.33,118.27" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v21" points="210.74,102.47 300.28,121.32" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v31" points="210.97,131.16 300.03,124.91" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v41" points="210.32,160.03 300.73,128.3" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v51" points="209.15,189.59 302.01,130.94" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v61" points="207.87,219.91 303.4,132.76" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v12" points="207.87,76.09 303.4,163.24" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v22" points="209.15,106.41 302.01,165.06" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v32" points="210.32,135.97 300.73,167.7" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v42" points="210.97,164.84 300.03,171.09" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v52" points="210.74,193.53 300.28,174.68" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="v62" points="209.77,222.71 301.33,177.73" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/></svg>
+<div class="tx lv-body ac vb" data-id="hx" style="grid-area:2/2/3/7;padding:0px 0px 0px 28px">输入层<span class="s">4 个影响因素</span></div>
+<div class="tx lv-body ac vb" data-id="hh" style="grid-area:2/8/3/13">隐含层<span class="s">Sigmoid 激活</span></div>
+<div class="tx lv-body ac vb" data-id="hy" style="grid-area:2/14/3/19;padding:0px 28px 0px 0px">输出层<span class="s">线性输出</span></div>
+<div class="tx lv-note ar vm" data-id="t1" style="grid-area:4/2/9/3">气温</div>
+<div class="tx lv-note ar vm" data-id="t2" style="grid-area:10/2/15/3">湿度</div>
+<div class="tx lv-note ar vm" data-id="t3" style="grid-area:16/2/21/3">日类型</div>
+<div class="tx lv-note ar vm" data-id="t4" style="grid-area:22/2/27/3">前日负荷</div>
+<div class="tx lv-note al vm" data-id="u1" style="grid-area:10/18/15/19">日最大负荷</div>
+<div class="tx lv-note al vm" data-id="u2" style="grid-area:16/18/21/19">日最小负荷</div>
+<div class="tx lv-note ac vt" data-id="lw" style="grid-area:4/6/5/9;justify-self:center;align-self:start">权值 𝑤</div>
+<div class="tx lv-note ac vt" data-id="lv" style="grid-area:4/12/5/15;justify-self:center;align-self:start">权值 𝑣</div>
+<div class="tx lv-note al vm" data-id="bpr" style="grid-area:30/16/31/17"></div>
+<div class="tx lv-note al vm" data-id="bpl" style="grid-area:30/4/31/5"></div>
+<div class="tx lv-note ac vt" data-id="bpt" style="grid-area:32/4/33/17">误差反向传播：按梯度逐层修正权值与阈值</div>
+<div class="tx lv-note ac vm" data-id="fh" style="grid-area:28/6/29/15">\(h_j = f(\sum_i w_{ij} x_i - b_j)\)</div>
+<div class="tx lv-note al vb" data-id="lt" style="grid-area:20/20/21/21">MSE 曲线（示意）</div>
+<div class="tx lv-note al vt" data-id="lt2" style="grid-area:22/20/27/21;justify-self:start;align-self:start">粗线训练、细线验证</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:34/2/35/21">注：4–6–2 结构，隐含层节点数按经验公式试算后取定；输入先归一化到 [0, 1]（示意）</div>
+</div>
+</div>
+</body>
+</html>

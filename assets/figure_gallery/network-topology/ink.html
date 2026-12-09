@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>网络 / 供应链拓扑示意（墨白）</title>
+<!-- 模板画廊 34·网络 / 供应链拓扑示意（network-topology）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 36px 0px 28px 0px 46px 0px 46px 0px 28px 0px 46px 0px 46px 0px 28px 0px 46px 0px 46px 0px 28px 0px 8px 0px 60px 8px;grid-template-rows:8px minmax(17px,auto) 2px minmax(15px,auto) 8px minmax(24px,auto) 0px minmax(24px,auto) 0px minmax(24px,auto) 0px minmax(24px,auto) 0px minmax(24px,auto) 0px minmax(24px,auto) 0px minmax(24px,auto) 0px minmax(24px,auto) 0px minmax(24px,auto) 12px minmax(15px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:network-topology/ink" data-mh-template="network-topology">
+<div class="g">
+<svg class="mini" data-id="net" style="grid-area:6/4/23/23;justify-self:start;align-self:start;width:388px;height:216px" width="388" height="216" viewBox="0 0 388 216"><polyline points="14,36 134,60" style="fill:none;stroke:var(--line2);stroke-width:3;stroke-linejoin:round"/><polyline points="14,108 134,60" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><polyline points="14,108 134,156" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="14,180 134,156" style="fill:none;stroke:var(--line2);stroke-width:3;stroke-linejoin:round"/><polyline points="134,60 254,36" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><polyline points="134,60 254,108" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><polyline points="134,156 254,108" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="134,156 254,180" style="fill:none;stroke:var(--line2);stroke-width:3;stroke-linejoin:round"/><polyline points="254,36 374,12" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><polyline points="254,36 374,60" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="254,108 374,60" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="254,108 374,108" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><polyline points="254,108 374,156" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="254,180 374,156" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><polyline points="254,180 374,204" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/><circle cx="14" cy="36" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="14" cy="108" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="14" cy="180" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="134" cy="60" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="134" cy="156" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="254" cy="36" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="254" cy="108" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="254" cy="180" r="11" style="fill:var(--node-fill);stroke:var(--accent);stroke-width:2;stroke-dasharray:6 6"/><circle cx="374" cy="12" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="374" cy="60" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="374" cy="108" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="374" cy="156" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="374" cy="204" r="11" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/></svg>
+<svg class="mini" data-id="lg1" style="grid-area:24/8/25/9;justify-self:center;align-self:center;width:46px;height:15px" width="46" height="15" viewBox="0 0 46 15"><polyline points="6,7.5 42,7.5" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="lg2" style="grid-area:24/14/25/15;justify-self:center;align-self:center;width:46px;height:15px" width="46" height="15" viewBox="0 0 46 15"><polyline points="6,7.5 42,7.5" style="fill:none;stroke:var(--line2);stroke-width:2;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="lg3" style="grid-area:24/20/25/21;justify-self:center;align-self:center;width:46px;height:15px" width="46" height="15" viewBox="0 0 46 15"><polyline points="6,7.5 42,7.5" style="fill:none;stroke:var(--line2);stroke-width:3;stroke-linejoin:round"/></svg>
+<div class="tx lv-title ac vm" data-id="h_s" style="grid-area:2/2/3/7;padding:0px 10px 0px 0px">供应商</div>
+<div class="tx lv-note ac vm" data-id="u_s" style="grid-area:4/2/5/7;padding:0px 10px 0px 0px">3 家</div>
+<div class="tx lv-title ac vm" data-id="h_w" style="grid-area:2/8/3/13">仓库</div>
+<div class="tx lv-note ac vm" data-id="u_w" style="grid-area:4/8/5/13">2 座</div>
+<div class="tx lv-title ac vm" data-id="h_d" style="grid-area:2/14/3/19">配送中心</div>
+<div class="tx lv-note ac vm" data-id="u_d" style="grid-area:4/14/5/19">3 个（虚线为新建）</div>
+<div class="tx lv-title ac vm" data-id="h_c" style="grid-area:2/20/3/25;padding:0px 0px 0px 38px">需求区</div>
+<div class="tx lv-note ac vm" data-id="u_c" style="grid-area:4/20/5/25;padding:0px 0px 0px 38px">5 个</div>
+<div class="tx lv-note al vm" data-id="h_dem" style="grid-area:4/26/5/27">月需求</div>
+<div class="tx lv-note ac vm" data-id="t_S1" style="grid-area:8/4/9/5">S1</div>
+<div class="tx lv-note ac vm" data-id="t_S2" style="grid-area:14/4/15/5">S2</div>
+<div class="tx lv-note ac vm" data-id="t_S3" style="grid-area:20/4/21/5">S3</div>
+<div class="tx lv-note ac vm" data-id="t_W1" style="grid-area:10/10/11/11">W1</div>
+<div class="tx lv-note ac vm" data-id="t_W2" style="grid-area:18/10/19/11">W2</div>
+<div class="tx lv-note ac vm" data-id="t_D1" style="grid-area:8/16/9/17">D1</div>
+<div class="tx lv-note ac vm" data-id="t_D2" style="grid-area:14/16/15/17">D2</div>
+<div class="tx lv-note ac vm" data-id="t_D3" style="grid-area:20/16/21/17">D3</div>
+<div class="tx lv-note ac vm" data-id="t_C1" style="grid-area:6/22/7/23">C1</div>
+<div class="tx lv-note ac vm" data-id="t_C2" style="grid-area:10/22/11/23">C2</div>
+<div class="tx lv-note ac vm" data-id="t_C3" style="grid-area:14/22/15/23">C3</div>
+<div class="tx lv-note ac vm" data-id="t_C4" style="grid-area:18/22/19/23">C4</div>
+<div class="tx lv-note ac vm" data-id="t_C5" style="grid-area:22/22/23/23">C5</div>
+<div class="tx lv-note al vm" data-id="q_C1" style="grid-area:6/26/7/27">260 t</div>
+<div class="tx lv-note al vm" data-id="q_C2" style="grid-area:10/26/11/27">340 t</div>
+<div class="tx lv-note al vm" data-id="q_C3" style="grid-area:14/26/15/27">300 t</div>
+<div class="tx lv-note al vm" data-id="q_C4" style="grid-area:18/26/19/27">380 t</div>
+<div class="tx lv-note al vm" data-id="q_C5" style="grid-area:22/26/23/27">310 t</div>
+<div class="tx lv-note al vm" data-id="lg_t" style="grid-area:24/2/25/7">线宽 ∝ 月运量</div>
+<div class="tx lv-note al vm" data-id="lg1_t" style="grid-area:24/10/25/13;padding:0px 0px 0px 4px">&lt; 200 t</div>
+<div class="tx lv-note al vm" data-id="lg2_t" style="grid-area:24/16/25/19;padding:0px 0px 0px 4px">200–500 t</div>
+<div class="tx lv-note al vm" data-id="lg3_t" style="grid-area:24/22/25/27;padding:0px 0px 0px 4px">&gt; 500 t（示意）</div>
+<div class="tx lv-note al vm" data-id="foot" style="grid-area:26/2/27/27">目标：运输成本与设施固定成本之和；约束：节点容量、流量守恒、需求满足（示意）</div>
+</div>
+</div>
+</body>
+</html>
