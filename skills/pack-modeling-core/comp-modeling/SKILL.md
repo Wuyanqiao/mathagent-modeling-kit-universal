@@ -7,6 +7,8 @@ argument-hint: [problem-analysis-or-topic]
 # 竞赛建模求解
 
 > **Cross-Agent Compatibility Note (MathAgent Modeling Kit)**: Ensure the workspace was initialized via `mma init <dir> --preset <preset>` (or MCP `init_workspace`), which creates `data/`, populates `_utils/` & `_templates/`, and writes `.mh/writing_spec.json` (single source of truth for `fast_mode`, `bigdata`, `stats_mode`, `problem_scope`, `preset`, mirrored into `AGENTS.md`/`CLAUDE.md`). **Always run Python scripts via `mma python <script.py>`** (uses the bundled 254+ pkg scientific runtime); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated). Ignore any legacy desktop-backend/Modex wording below (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or the `mathagent-modeling` MCP tools.
+>
+> **建模业务强化协议（Phase M1–M3）**：① 建模选型遵循「L1 全景目录（`mma model catalog` / `mode="catalog"`）→ 6 维结构化分面路由（`mma model recommend "<题意>" --task-family ... --decision-type ... --objective-count ... --uncertainty-mode ... --data-structure ... --sample-size ... --workspace .`）→ 精确拉取卡片与算法 API 契约（`mma model get <id>` / `mode="algorithm_spec"`）」，对比 2–3 套候选方法（透明 Baseline + 主改进模型 + 稳健备选），并用 `mma decide propose/choose`（MCP `record_modeling_decision`）将权衡结果写入 `DECISION_LOG.md`（同步 Web 展示台 Human Gate）；② 每一核心建模子问题必须明确规划 `Baseline → 残差/瓶颈诊断 → Improved` 迭代梯队（仅纯理论/推导问可显式标注 `[EXEMPT_BASELINE]`）；③ 为核心方程与守恒律产出 `MATH_SANITY_SPEC.json`（声明变量单位 `units`、核心方程 `equations` 与守恒/单纯形/边界不变量 `invariants`），并在进入编码前必跑 `mma model probe --workspace .`（6 维风险探测→`MODEL_RISK_PROBE.json`）与 `mma model sanity --workspace .`（SymPy 量纲齐次性校验）；④ `subagent_mode` 开启时可在建模末派发只读 Model Critic 子代理独立挑刺假设、量纲与漏约束。
 
 基于赛题分析进行数学建模与求解：**$ARGUMENTS**
 

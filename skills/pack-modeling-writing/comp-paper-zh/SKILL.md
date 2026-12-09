@@ -9,6 +9,8 @@ argument-hint: [competition-type]
 > **Cross-Agent Compatibility Note (MathAgent Modeling Kit)**: Ensure the workspace was initialized via `mma init <dir> --preset <preset>` (or MCP `init_workspace`), which creates `data/`, populates `_utils/` & `_templates/`, and writes `.mh/writing_spec.json` (single source of truth for `fast_mode`, `bigdata`, `stats_mode`, `problem_scope`, `preset`, mirrored into `AGENTS.md`/`CLAUDE.md`). **Always run Python scripts via `mma python <script.py>`** (uses the bundled 254+ pkg scientific runtime); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated). Ignore any legacy desktop-backend/Modex wording below (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or the `mathagent-modeling` MCP tools.
 >
 > **修改牵连同步与备选图铁律**：① 若对已成稿的论文公式、数值、假设或图表做出任何修改，必须立即运行 `mma impact check --workspace .`（MCP `check_change_impact`），逐项联动同步摘要、符号表、正文各问表格、图表引用与结论，确保通过 `writing`/`compile` 硬门禁；② `figures/_optional/` 中的备选加分图必须经用户在展示台挑选并确认采纳（`mma figure adopt-optional`）后才编入正文。
+>
+> **论文断言双向溯源与模型论证协议（Phase M2 / M4）**：① 模型选择理由与备选淘汰依据直接引用 `DECISION_LOG.md`，同口径基线对比表直接引用 `figures/problem_*_arena.json` 与 `EXPERIMENT_LEDGER.jsonl`；② 完稿时同步产出 `CLAIM_TRACE.md`（Markdown 表格逐条登记 `claim_id | section | claimed_value | run_id | result_key | note`），把摘要和正文每一处核心定量结论锚定到具体实验 `run_id` 与结果 JSON 键位，并确保 `PARAMETER_SOURCES.json` 中所有 `L2` 参数有真实出处、`L4` 参数均已通过敏感性扫描；③ 交稿前运行 `mma verify claims --workspace .`（常规模式 `writing`/`compile` 门禁硬阻断，`fast_mode` 下 WARN）及 `mma eval run --workspace .`（ModelingJudge 100 分自评）。
 
 Write a competition paper based on modeling results: **$ARGUMENTS**
 

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, ai_refine, assets, config, dashboard, gates, installer, mechanism_overlay, optional_figures, paths, pptx_export, progress, reviewer, runtime, setup_all, workspace
+from . import __version__, ai_refine, assets, config, dashboard, decisions, eval_judge, experiments, gates, installer, mechanism_overlay, modeling_kb, optional_figures, paths, pptx_export, progress, reviewer, runtime, setup_all, workspace
 
 
 def _print_json(data: Any) -> None:
@@ -377,6 +377,325 @@ def _cmd_impact(args: argparse.Namespace) -> int:
         capture=False,
     )
     return proc.returncode
+
+
+def _cmd_model(args: argparse.Namespace) -> int:
+    act = args.model_action
+    if act == "catalog":
+        res = modeling_kb.get_modeling_catalog(domain=args.domain or "")
+        if args.json:
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        print(res.get("catalog_markdown", ""))
+        print(f"(methods={res.get('method_count', 0)}, algorithms={res.get('algorithm_count', 0)}, ~{res.get('approx_tokens', 0)} tokens)")
+        return 0 if res.get("ok") else 1
+
+    if act == "search":
+        res = modeling_kb.search_modeling_methods(
+            " ".join(args.query),
+            domain=args.domain or "",
+            task_family=args.task_family or "",
+            decision_type=args.decision_type or "",
+            objective_count=args.objective_count or "",
+            uncertainty_mode=args.uncertainty_mode or "",
+            data_structure=args.data_structure or "",
+            sample_size=args.sample_size,
+            role_tier=args.role_tier or "",
+            limit=args.limit,
+        )
+        if args.json:
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        print(f"Matched {res.get('total_matched', 0)}/{res.get('total_library', 0)} modeling methods (showing {res.get('returned', 0)}):")
+        for m in res.get("items", []):
+            alg = f" | algo={m['algorithm_ref']}" if m.get("algorithm_ref") else ""
+            print(f"  {m['id']:26s} [{m['domain']:16s} | {m['role_tier']:8s} | s={m.get('score', 0):5.2f}] {m['name']} ({m['en']}){alg}")
+        return 0 if res.get("ok") else 1
+
+    if act == "get":
+        res = modeling_kb.get_modeling_method(args.method_id)
+        _print_json(res)
+        return 0 if res.get("ok") else 1
+
+    if act == "recommend":
+        ws = Path(args.workspace).resolve() if args.workspace else None
+        res = modeling_kb.recommend_modeling_methods(
+            " ".join(args.query),
+            domain=args.domain or "",
+            task_family=args.task_family or "",
+            decision_type=args.decision_type or "",
+            objective_count=args.objective_count or "",
+            uncertainty_mode=args.uncertainty_mode or "",
+            data_structure=args.data_structure or "",
+            sample_size=args.sample_size,
+            workspace=ws,
+            limit=args.limit,
+        )
+        if args.json:
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        if not res.get("ok"):
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+            return 1
+        print(f"Modeling Recommendation [domain={res['detected_domain']}] for: {res['query']}")
+        bm = res["baseline_method"]
+        fb = res["fallback_method"]
+        print(f"  Baseline  : {bm['id']} — {bm['name']} ({bm['en']})")
+        print("  Primary Candidates:")
+        for c in res.get("primary_candidates", []):
+            print(f"    - {c['id']:26s} (s={c.get('score', 0):5.2f}) {c['name']} | form: {c.get('mathematical_form', '')[:65]}")
+        print(f"  Fallback  : {fb['id']} — {fb['name']}")
+        if res.get("matched_algorithm_specs"):
+            print("  Algorithm API Contracts:")
+            for sp in res["matched_algorithm_specs"]:
+                rk = ", ".join(sp.get("return_keys", {}).keys()) or sp.get("return_type", "")
+                print(f"    - {sp['import_stmt']}  |  {sp['signature']}  -> keys: [{rk}]")
+        if res.get("pre_risk_flags"):
+            print("  Pre-Risk Flags:")
+            for rf in res["pre_risk_flags"]:
+                print(f"    [{rf['severity'].upper()}] {rf['method_id']}: {rf['reason']}")
+        print(f"  Triplet   : {res.get('recommended_triplet_recipe', '-')}")
+        return 0
+
+    if act == "algo-list":
+        res = modeling_kb.list_reusable_algorithms(args.domain or "")
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Verified Pure-Python Modeling Algorithms ({res['count']} functions | {res['workspace_import_prefix']}):")
+        for it in res.get("items", []):
+            print(f"  {it['id']:44s} [{it['domain']:16s}] {it['summary']}")
+        return 0
+
+    if act == "algo-spec":
+        res = modeling_kb.get_algorithm_spec(args.algo_ref)
+        if args.json:
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        if not res.get("ok"):
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+            return 1
+        print(f"Algorithm Contract: {res['id']} [{res['domain']}]")
+        print(f"  Import   : {res['import_stmt']}")
+        print(f"  Signature: {res['signature']}")
+        print(f"  Returns  : {res['return_type']} -> {res['return_keys']}")
+        if res.get("pitfalls"):
+            print(f"  Pitfalls : {' ; '.join(res['pitfalls'])}")
+        if res.get("example"):
+            print("  Example  :")
+            for ln in res["example"].splitlines():
+                print(f"    {ln}")
+        return 0
+
+    if act == "probe":
+        ws = Path(args.workspace).resolve()
+        cli_args = [str(ws)]
+        if args.no_write:
+            cli_args.append("--no-write")
+        if args.json:
+            cli_args.append("--json")
+        proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "model_risk_probe.py", cli_args, cwd=ws, capture=False)
+        return proc.returncode
+
+    if act == "sanity":
+        ws = Path(args.workspace).resolve()
+        cli_args = [str(ws)]
+        if args.json:
+            cli_args.append("--json")
+        proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "math_sanity_check.py", cli_args, cwd=ws, capture=False)
+        return proc.returncode
+
+    return 1
+
+
+def _cmd_decide(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    act = args.decide_action
+    if act == "list":
+        res = decisions.list_decisions(ws)
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Modeling Decisions ({res['count']} total | pending={res['pending_count']}, decided={res['decided_count']}):")
+        for d in res.get("items", []):
+            st = f"DECIDED -> {d.get('chosen')}" if d.get("status") == "decided" else f"PENDING (rec={d.get('recommended')})"
+            print(f"  [{d['id']:20s}] {d.get('title', '')} — {st}")
+        return 0
+
+    if act == "propose":
+        opts = json.loads(args.options_json) if args.options_json else []
+        res = decisions.propose_decision(
+            ws,
+            args.decision_id,
+            stage=args.stage,
+            title=args.title,
+            question=args.question,
+            options=opts,
+            recommended=args.recommended,
+            context=args.context,
+        )
+        if args.json:
+            _print_json(res)
+        elif res.get("ok"):
+            print(f"Proposed decision [{args.decision_id}] -> {res['decision_log']}")
+        else:
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+        return 0 if res.get("ok") else 1
+
+    if act == "choose":
+        res = decisions.record_decision(
+            ws,
+            args.decision_id,
+            args.option,
+            rationale=args.rationale,
+            actor=args.actor,
+            stage=args.stage,
+            title=args.title,
+        )
+        if args.json:
+            _print_json(res)
+        elif res.get("ok"):
+            print(f"Finalized decision [{args.decision_id}] -> {args.option} (synced to {res['decision_log']})")
+        else:
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+        return 0 if res.get("ok") else 1
+
+    return 1
+
+
+def _cmd_exp(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    act = args.exp_action
+    if act == "log":
+        try:
+            metrics = json.loads(args.metrics)
+        except json.JSONDecodeError as exc:
+            print(f"Error: invalid --metrics JSON: {exc}", file=sys.stderr)
+            return 1
+        res = experiments.log_experiment(
+            ws,
+            args.subproblem,
+            args.role,
+            args.method_id,
+            metrics,
+            code_file=args.code_file,
+            data_file=args.data_file,
+            seed=args.seed,
+            constraints_ok=not args.infeasible,
+            max_violation=args.max_violation,
+            runtime_sec=args.runtime_sec,
+            notes=args.notes,
+            run_id=args.run_id,
+        )
+        if args.json:
+            _print_json(res)
+        elif res.get("ok"):
+            e = res["entry"]
+            print(f"Logged experiment {e['run_id']} [{e['subproblem']}/{e['model_role']}] {e['method_id']} -> {e['metrics']}")
+        else:
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+        return 0 if res.get("ok") else 1
+
+    if act == "list":
+        res = experiments.list_experiments(ws, subproblem=args.subproblem or "", role=args.role or "")
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Experiment Ledger ({res['count']}/{res['total_runs']} runs):")
+        for e in res.get("items", []):
+            ok_tag = "OK" if e.get("constraints_ok", True) else "INFEASIBLE"
+            print(f"  {e['run_id']:24s} [{e['subproblem']}/{e['model_role']:10s}] {e['method_id']:22s} ({ok_tag}) {e['metrics']}")
+        return 0
+
+    if act == "compare":
+        res = experiments.compare_subproblem(
+            ws,
+            args.subproblem,
+            primary_metric=args.primary_metric or "",
+            lower_is_better=not args.higher_is_better,
+        )
+        if args.json:
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        if not res.get("ok"):
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+            return 1
+        print(f"Subproblem Arena [{res['subproblem']}] (baseline={res['baseline_run_id']}, primary={res['primary_metric']}, winner={res['recommended_winner']}):")
+        for c in res.get("comparisons", []):
+            d_str = ", ".join(
+                f"{k}={v['value']} ({v['delta_pct']:+.2f}%)" if v.get("delta_pct") is not None else f"{k}={v['value']}"
+                for k, v in (c.get("deltas_vs_baseline") or {}).items()
+            )
+            print(f"  {c['run_id']:24s} [{c['model_role']:10s}] {c['method_id']:20s} | {d_str}")
+        print(f"Arena JSON: {res['arena_json']}")
+        return 0
+
+    if act == "promote":
+        res = experiments.promote_experiment(ws, args.run_id, notes=args.notes or "")
+        if args.json:
+            _print_json(res)
+        elif res.get("ok"):
+            print(f"Promoted {res['promoted_from']} -> {res['final_entry']['run_id']} (arena: {res['arena']['arena_json']})")
+        else:
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+        return 0 if res.get("ok") else 1
+
+    return 1
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    cli_args = [str(ws)]
+    if args.json:
+        cli_args.append("--json")
+    proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "claim_trace_check.py", cli_args, cwd=ws, capture=False)
+    return proc.returncode
+
+
+def _cmd_eval(args: argparse.Namespace) -> int:
+    if args.eval_action == "list":
+        res = eval_judge.list_benchmark_cases()
+        if args.json:
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        print(f"ModelingBench-Mini Benchmark Suite ({res.get('count', 0)} cases):")
+        for c in res.get("cases", []):
+            contest = c.get("contest") or c.get("preset") or "-"
+            print(f"  {c['id']:22s} [{contest:8s} | {c['domain']:16s}] {c['title']} (baseline={c.get('expected_baseline', '-')})")
+        return 0 if res.get("ok") else 1
+
+    if args.eval_action == "retrieval":
+        res = eval_judge.evaluate_modeling_retrieval()
+        if args.json:
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        if not res.get("ok"):
+            print(f"Error: {res.get('error')}", file=sys.stderr)
+            return 1
+        print(f"Modeling Retrieval Benchmark ({res['benchmark']}, n={res['case_count']} cases):")
+        for label, key in (("Mode A — Raw Free-Text Prompt Only", "raw_prompt_only"), ("Mode B — 6-Dim Structured Facets + Prompt", "faceted_routing")):
+            m = res[key]
+            print(
+                f"  {label}:\n"
+                f"    Recall@3={m['recall_at_3']:.1%} | Recall@5={m['recall_at_5']:.1%} | MRR={m['mrr']:.4f} | "
+                f"DomainAcc={m['domain_accuracy']:.1%} | BaselineHit={m['baseline_hit_rate']:.1%} | MisrouteRate={m['misroute_rate']:.1%}"
+            )
+            if m["missed_top3_ids"]:
+                print(f"    Missed Top-3: {', '.join(m['missed_top3_ids'])}")
+            if m["misrouted_ids"]:
+                print(f"    Misrouted   : {', '.join(m['misrouted_ids'])}")
+        return 0
+
+    ws = Path(args.workspace).resolve()
+    res = eval_judge.evaluate_workspace(ws)
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"ModelingJudge Score: {res['total_score']}/{res['max_score']} — {res['grade']}")
+    for dim, info in res["dimensions"].items():
+        notes = f" | {'; '.join(info['notes'])}" if info.get("notes") else ""
+        print(f"  {dim:26s}: {info['score']:2d}/{info['max']:2d}{notes}")
+    return 0
 
 
 def _cmd_figure_gen_image(args: argparse.Namespace) -> int:
@@ -1235,6 +1554,165 @@ def build_parser() -> argparse.ArgumentParser:
     sp_icons.add_argument("--workspace", default=".")
     sp_icons.add_argument("--json", action="store_true")
     sp_icons.set_defaults(func=_cmd_impact)
+
+    # model (HMML-Lite 96-method KB, 32 pure-Python algorithms, 6-dim risk probe & SymPy math sanity)
+    sp_mod = sub.add_parser("model", help="Search/recommend 96 HMML-Lite methods, list 32 Python algorithms, run 6-dim risk probe & SymPy sanity")
+    mod_sub = sp_mod.add_subparsers(dest="model_action", required=True)
+
+    sp_mcat = mod_sub.add_parser("catalog", help="Print compact Progressive-Disclosure L1 Catalog of all 96 methods + 32 Python algorithms")
+    sp_mcat.add_argument("--domain", default="")
+    sp_mcat.add_argument("--json", action="store_true")
+    sp_mcat.set_defaults(func=_cmd_model)
+
+    sp_ms = mod_sub.add_parser("search", help="Search the 96-method HMML-Lite knowledge base (hybrid BM25 + 6-dim facets)")
+    sp_ms.add_argument("query", nargs="*")
+    sp_ms.add_argument("--domain", default="")
+    sp_ms.add_argument("--task-family", default="")
+    sp_ms.add_argument("--decision-type", default="", choices=("", "continuous", "discrete_integer", "routing_sequence", "allocation", "none_estimation"))
+    sp_ms.add_argument("--objective-count", default="", choices=("", "single", "multi"))
+    sp_ms.add_argument("--uncertainty-mode", default="", choices=("", "deterministic", "stochastic", "robust_interval", "game_strategic"))
+    sp_ms.add_argument("--data-structure", default="", choices=("", "tabular", "time_series", "panel", "spatial", "graph", "no_data_mechanistic", "pairwise_matrix"))
+    sp_ms.add_argument("--sample-size", type=int, default=None)
+    sp_ms.add_argument("--role-tier", default="")
+    sp_ms.add_argument("--limit", type=int, default=10)
+    sp_ms.add_argument("--json", action="store_true")
+    sp_ms.set_defaults(func=_cmd_model)
+
+    sp_mg = mod_sub.add_parser("get", help="Get full Method Card JSON + live reflected Python algorithm API contract")
+    sp_mg.add_argument("method_id")
+    sp_mg.set_defaults(func=_cmd_model)
+
+    sp_mr = mod_sub.add_parser("recommend", help="One-stop modeling router: Baseline + Primary + Fallback + API contracts + pre-risks")
+    sp_mr.add_argument("query", nargs="*")
+    sp_mr.add_argument("--domain", default="")
+    sp_mr.add_argument("--task-family", default="")
+    sp_mr.add_argument("--decision-type", default="", choices=("", "continuous", "discrete_integer", "routing_sequence", "allocation", "none_estimation"))
+    sp_mr.add_argument("--objective-count", default="", choices=("", "single", "multi"))
+    sp_mr.add_argument("--uncertainty-mode", default="", choices=("", "deterministic", "stochastic", "robust_interval", "game_strategic"))
+    sp_mr.add_argument("--data-structure", default="", choices=("", "tabular", "time_series", "panel", "spatial", "graph", "no_data_mechanistic", "pairwise_matrix"))
+    sp_mr.add_argument("--sample-size", type=int, default=None)
+    sp_mr.add_argument("--workspace", default="")
+    sp_mr.add_argument("--limit", type=int, default=3)
+    sp_mr.add_argument("--json", action="store_true")
+    sp_mr.set_defaults(func=_cmd_model)
+
+    sp_mal = mod_sub.add_parser("algo-list", help="List 32 verified pure-Python modeling algorithm functions in vendor/algorithms/")
+    sp_mal.add_argument("--domain", default="")
+    sp_mal.add_argument("--json", action="store_true")
+    sp_mal.set_defaults(func=_cmd_model)
+
+    sp_mas = mod_sub.add_parser("algo-spec", help="Inspect live reflected signature, return-key schema, pitfalls & runnable snippet for an algorithm")
+    sp_mas.add_argument("algo_ref", help="e.g. dea_ccr_efficiency or eval_weights.dea_ccr_efficiency")
+    sp_mas.add_argument("--json", action="store_true")
+    sp_mas.set_defaults(func=_cmd_model)
+
+    sp_mpr = mod_sub.add_parser("probe", help="Run 6-dimension modeling risk probe (writes MODEL_RISK_PROBE.json)")
+    sp_mpr.add_argument("--workspace", default=".")
+    sp_mpr.add_argument("--no-write", action="store_true")
+    sp_mpr.add_argument("--json", action="store_true")
+    sp_mpr.set_defaults(func=_cmd_model)
+
+    sp_msan = mod_sub.add_parser("sanity", help="Run SymPy dimensional homogeneity & algebraic conservation invariant check")
+    sp_msan.add_argument("--workspace", default=".")
+    sp_msan.add_argument("--json", action="store_true")
+    sp_msan.set_defaults(func=_cmd_model)
+
+    # decide (Human Gate decisions & DECISION_LOG.md)
+    sp_dec = sub.add_parser("decide", help="Manage Human Gate modeling decisions (DECISION_LOG.md + .mh/decisions.json)")
+    dec_sub = sp_dec.add_subparsers(dest="decide_action", required=True)
+
+    sp_dl = dec_sub.add_parser("list", help="List pending and finalized modeling decisions")
+    sp_dl.add_argument("--workspace", default=".")
+    sp_dl.add_argument("--json", action="store_true")
+    sp_dl.set_defaults(func=_cmd_decide)
+
+    sp_dp = dec_sub.add_parser("propose", help="Propose a Human Gate decision with candidate options")
+    sp_dp.add_argument("decision_id")
+    sp_dp.add_argument("--stage", default="modeling")
+    sp_dp.add_argument("--title", default="")
+    sp_dp.add_argument("--question", default="")
+    sp_dp.add_argument("--options-json", default="[]", help="JSON array of {id, label, pros, cons, risk_level}")
+    sp_dp.add_argument("--recommended", default="")
+    sp_dp.add_argument("--context", default="")
+    sp_dp.add_argument("--workspace", default=".")
+    sp_dp.add_argument("--json", action="store_true")
+    sp_dp.set_defaults(func=_cmd_decide)
+
+    sp_dc = dec_sub.add_parser("choose", help="Finalize a decision option and sync DECISION_LOG.md")
+    sp_dc.add_argument("decision_id")
+    sp_dc.add_argument("option")
+    sp_dc.add_argument("--rationale", default="")
+    sp_dc.add_argument("--actor", default="user")
+    sp_dc.add_argument("--stage", default="modeling")
+    sp_dc.add_argument("--title", default="")
+    sp_dc.add_argument("--workspace", default=".")
+    sp_dc.add_argument("--json", action="store_true")
+    sp_dc.set_defaults(func=_cmd_decide)
+
+    # exp (Versioned Experiment Ledger & Baseline vs Improved Arena)
+    sp_exp = sub.add_parser("exp", help="Log, compare, and promote Baseline/Improved/Final experiments (EXPERIMENT_LEDGER.jsonl)")
+    exp_sub = sp_exp.add_subparsers(dest="exp_action", required=True)
+
+    sp_el = exp_sub.add_parser("log", help="Append an immutable experiment run entry to EXPERIMENT_LEDGER.jsonl")
+    sp_el.add_argument("subproblem", help="Subproblem id, e.g. q1, q2")
+    sp_el.add_argument("role", choices=("baseline", "candidate", "improved", "final", "ablation", "sensitivity"))
+    sp_el.add_argument("method_id", help="Method ID from HMML-Lite KB or custom identifier")
+    sp_el.add_argument("--metrics", required=True, help="JSON object of quantitative metrics, e.g. '{\"rmse\": 0.12}'")
+    sp_el.add_argument("--code-file", default="")
+    sp_el.add_argument("--data-file", default="")
+    sp_el.add_argument("--seed", type=int, default=42)
+    sp_el.add_argument("--infeasible", action="store_true", help="Mark run constraints_ok=False")
+    sp_el.add_argument("--max-violation", type=float, default=0.0)
+    sp_el.add_argument("--runtime-sec", type=float, default=None)
+    sp_el.add_argument("--notes", default="")
+    sp_el.add_argument("--run-id", default="")
+    sp_el.add_argument("--workspace", default=".")
+    sp_el.add_argument("--json", action="store_true")
+    sp_el.set_defaults(func=_cmd_exp)
+
+    sp_els = exp_sub.add_parser("list", help="List logged experiment runs")
+    sp_els.add_argument("--subproblem", default="")
+    sp_els.add_argument("--role", default="")
+    sp_els.add_argument("--workspace", default=".")
+    sp_els.add_argument("--json", action="store_true")
+    sp_els.set_defaults(func=_cmd_exp)
+
+    sp_ec = exp_sub.add_parser("compare", help="Compare all runs for a subproblem vs Baseline and write problem_N_arena.json")
+    sp_ec.add_argument("subproblem")
+    sp_ec.add_argument("--primary-metric", default="")
+    sp_ec.add_argument("--higher-is-better", action="store_true")
+    sp_ec.add_argument("--workspace", default=".")
+    sp_ec.add_argument("--json", action="store_true")
+    sp_ec.set_defaults(func=_cmd_exp)
+
+    sp_ep = exp_sub.add_parser("promote", help="Promote a feasible run_id to official `final` status for its subproblem")
+    sp_ep.add_argument("run_id")
+    sp_ep.add_argument("--notes", default="")
+    sp_ep.add_argument("--workspace", default=".")
+    sp_ep.add_argument("--json", action="store_true")
+    sp_ep.set_defaults(func=_cmd_exp)
+
+    # verify (CLAIM_TRACE.md & PARAMETER_SOURCES.json audit)
+    sp_ver = sub.add_parser("verify", help="Verify paper claim traceability and parameter source L1-L4 compliance")
+    ver_sub = sp_ver.add_subparsers(dest="verify_action", required=True)
+    sp_vc2 = ver_sub.add_parser("claims", help="Verify CLAIM_TRACE.md & PARAMETER_SOURCES.json against ledger & manuscript")
+    sp_vc2.add_argument("--workspace", default=".")
+    sp_vc2.add_argument("--json", action="store_true")
+    sp_vc2.set_defaults(func=_cmd_verify)
+
+    # eval (ModelingBench-Mini & ModelingJudge 100-point rubric)
+    sp_ev = sub.add_parser("eval", help="List ModelingBench-Mini cases or score a workspace with ModelingJudge (100-pt rubric)")
+    ev_sub = sp_ev.add_subparsers(dest="eval_action", required=True)
+    sp_evl = ev_sub.add_parser("list", help="List the 6-domain ModelingBench-Mini benchmark cases")
+    sp_evl.add_argument("--json", action="store_true")
+    sp_evl.set_defaults(func=_cmd_eval)
+    sp_evr = ev_sub.add_parser("run", help="Evaluate workspace modeling quality on the 6-dimension 100-point ModelingJudge rubric")
+    sp_evr.add_argument("--workspace", default=".")
+    sp_evr.add_argument("--json", action="store_true")
+    sp_evr.set_defaults(func=_cmd_eval)
+    sp_evret = ev_sub.add_parser("retrieval", help="Run quantitative Recall@3 / Recall@5 / MRR / misroute-rate benchmark on the Retrieval Golden Set")
+    sp_evret.add_argument("--json", action="store_true")
+    sp_evret.set_defaults(func=_cmd_eval)
 
     # script escape hatch
     sp_sc = sub.add_parser("script", help="List or run any vendored tool or shared-script directly")

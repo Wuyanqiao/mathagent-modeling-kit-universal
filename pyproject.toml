@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mathagent-modeling-kit"
-version = "1.0.3"
+version = "1.0.4"
 description = "Cross-agent Mathematical Modeling Competition Toolkit (Skills + Unified CLI + Lightweight MCP)"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -415,6 +415,10 @@ def _populate_utils(workspace: Path) -> tuple[list[str], list[str]]:
         shutil.copy2(cns_pal_src, utils_dir / "cns_palettes.json")
         copied.append("cns_palettes.json")
 
+    # Sync verified pure-Python reusable modeling algorithms into workspace/_utils/algorithms/
+    algo_copied = _copy_tree_no_overwrite(paths.VENDOR_ALGORITHMS_DIR, utils_dir / "algorithms")
+    copied.extend(f"algorithms/{p}" for p in algo_copied)
+
     return copied, tpl_copied
 
 
@@ -553,9 +557,27 @@ def _build_agent_guide(
 # 0. 启动实时可视化成果与进度预览台（返回 http://127.0.0.1:<port>/ 供随时预览图表/文档/进度）
 mma preview . --background
 
-# 1. 使用内置科学计算 Python 运行一切建模与绘图脚本（含 numpy/scipy/pandas/matplotlib/pulp/cvxpy/ortools/pymoo/statsmodels/torch）
+# 1. 使用内置科学计算 Python 运行一切建模与绘图脚本（含 numpy/scipy/pandas/sympy/matplotlib/pulp/cvxpy/ortools/pymoo/statsmodels/torch）
+#    可直接复用 32 个已验证纯 Python 核心算法模块：from _utils.algorithms import topsis_score, entropy_weights, ahp_weights, sobol_saltelli_indices, did_twfe, ...
 mma python code/solve_q1.py
 mma python figures/gen_fig_1.py
+
+# 1.5 数学建模方法论知识库 (96 套 HMML-Lite 方法卡) · L1 目录浏览 · 6 维分面路由 · 算法 API 契约 · 风险探测 · 审批与台账
+mma model catalog
+mma model recommend "多目标路径优化 碳排放" --objective-count multi --decision-type routing_sequence --workspace .
+mma model algo-list
+mma model algo-spec dea_ccr_efficiency
+mma model probe --workspace .
+mma model sanity --workspace .
+mma decide list --workspace .
+mma decide choose q1_model opt_a --rationale "满足多目标约束且可解释性强" --workspace .
+mma exp log q1 baseline opt_lp --metrics '{{"total_cost": 12500.0, "runtime_s": 0.42}}' --code-file code/q1_base.py --workspace .
+mma exp log q1 improved opt_milp_nsga2 --metrics '{{"total_cost": 10840.0, "runtime_s": 4.15}}' --code-file code/q1_imp.py --workspace .
+mma exp compare q1 --primary-metric total_cost --workspace .
+mma exp promote q1_improved_002 --workspace .
+mma verify claims --workspace .
+mma eval run --workspace .
+mma eval retrieval
 
 # 2. 实时汇报阶段进度（自动刷新 PROGRESS.md 与 Web 预览台；每阶段开始与结束务必调用）
 mma progress set analysis running --note "开始拆解赛题与数据探索"
@@ -611,10 +633,12 @@ mma gate compile --workspace .
 
 ## 关键产物约定
 - `data/`：赛题原文与原始附件数据（脚本同时兼容 `user_data/`）
-- `PROBLEM_ANALYSIS.md`：赛题拆解与变量定义（统计建模为 `TOPIC_PLAN.md`）
-- `MODELING_REPORT.md`：逐问数学模型、公式推导、假设与求解算法
-- `code/`：可复现求解脚本与 JSON/CSV 数值结果（禁止在论文中编造数字）
-- `figures/`：所有图表与 `FIGURE_REPORT.md`、`figures/FIGURE_SOURCES.json`
+- `PROBLEM_ANALYSIS.md` + `SUBPROBLEM_DAG.json` + `PARAMETER_SOURCES.json`：赛题拆解、子问题依赖 DAG、变量定义与 L1–L4 参数溯源台账（统计建模为 `TOPIC_PLAN.md`）
+- `DECISION_LOG.md`：关键建模决策审批日志（Human Gate：候选方案对比与定稿依据，同步至 Web 预览台）
+- `MODELING_REPORT.md` + `MODEL_RISK_PROBE.json` + `MATH_SANITY_SPEC.json`：逐问数学模型、6 维风险探测报告与 SymPy 量纲/守恒校验规格
+- `code/` + `EXPERIMENT_LEDGER.jsonl`：可复现求解脚本、Baseline/Improved/Final 逐问实验台账与 JSON/CSV 数值结果（禁止在论文中编造数字）
+- `figures/`：所有图表与 `FIGURE_REPORT.md`、`figures/FIGURE_SOURCES.json`、`figures/problem_*_arena.json`
+- `CLAIM_TRACE.md`：论文核心结论数字 ↔ `run_id` ↔ JSON 键位双向溯源表
 - `paper/`：`{'main.md 与 main.docx' if is_docx else 'main.tex 与 main.pdf'}`
 """
 

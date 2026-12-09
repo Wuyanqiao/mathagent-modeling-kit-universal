@@ -1,6 +1,6 @@
 ---
 name: math-modeling-orchestrator
-description: "数学建模竞赛全流程总控（国赛 CUMCM / 美赛 MCM·ICM / 华为杯 / MathorCup / 统计建模 / 亚太杯 / 数维杯 / 东北三省 / 华数杯 / 华中杯等 23 套 2025–2026 官方规则预设），兼容 Antigravity（Subagent / Swarm）、Codex Subagent、Claude Code Subagents、DSH 与 Cursor。启动前以表单问答确认竞赛预设、赛题数据位置、绘图偏好（含 n≤m≤n+5 弹性备选图池）、运行与子代理模式、静默展示台本机端口（默认 18765，绝不自动弹窗）及 4 项可选 API 账号密码本（跳过零报错降级）；负责全自动进度上报、一站式配图路由、274 套全代码图库、13,048 条离线 CNS 剧本与审计色卡、三协议 AI 生图、全链路修改牵连审计、Tier-A 精准铁血硬安检门与最终 LaTeX/Word 交付。Use when user starts a mathematical modeling competition project or asks for end-to-end modeling, coding, plotting, and paper writing."
+description: "数学建模竞赛全流程总控（国赛 CUMCM / 美赛 MCM·ICM / 华为杯 / MathorCup / 统计建模 / 亚太杯 / 数维杯 / 东北三省 / 华数杯 / 华中杯等 23 套 2025–2026 官方规则预设），兼容 Antigravity（Subagent / Swarm）、Codex Subagent、Claude Code Subagents、DSH 与 Cursor。内置 96 套 HMML-Lite 数学建模方法论知识库、32 个已验证纯 Python 核心算法库、6 维风险探测与 SymPy 量纲/守恒检验、Human Gate 关键决策审批（DECISION_LOG.md）、Baseline→Improved 实验台账与 Arena 硬门禁、论文断言双向溯源（CLAIM_TRACE.md + L1–L4 参数分级）及 ModelingJudge 100 分评审；配合一站式配图路由、274 套全代码图库、13,048 条离线 CNS 剧本与审计色卡、33 个高内聚 MCP 工具、全链路修改牵连审计与静默双主题展示台完成端到端交付。Use when user starts a mathematical modeling competition project or asks for end-to-end modeling, coding, plotting, and paper writing."
 argument-hint: [contest-type-and-problem]
 ---
 
@@ -64,9 +64,10 @@ argument-hint: [contest-type-and-problem]
 2. **实时进度不断流 + 静默成果展示台**  
    - 阶段开始：`mma progress set <stage> running --workspace <ws> --note "正在做的具体动作"`（或 MCP `report_progress`）
    - 阶段结束：**必跑** `mma gate <stage> --workspace <ws>`（或 MCP `run_quality_gate`），Tier-A 精准铁血硬安检门会阻断任何客观硬缺陷，并自动刷新进度看板与静默展示台。
-3. **CLI 与轻量 MCP 双通道互补（共 28 个 MCP 工具）**  
+3. **CLI 与轻量 MCP 双通道互补（共 33 个 MCP 工具）**  
    - 重计算、批量脚本与底层调试走 `mma` CLI；
-   - 一站式配图路由（`plan_figure_pack`）、274 套配方 / 188 模板 / 13,048 条 CNS 剧本与审计色卡 / 语义+拓扑顶会参考图、原生可编辑 PPTX 导出、A/B 选优、可编辑分层 3D 科研机制图、账号密码本查询（`get_credential_guide`）、修改牵连审计（`check_change_impact`）、弹性备选图管理（`manage_optional_figures`）、23 套官方赛制规则（`get_contest_spec`）、真实 BibTeX 检索、铁血门禁（附 `next_actions`）、编译导出、受控 Python 运行、进度上报、静默展示台与异步审稿均可直接调用 `mathagent-modeling` MCP（**28 个工具**）；未挂 MCP 时同名 `mma` 子命令完全等价。
+   - **建模业务内核 5 大高内聚工具**：96 套 HMML-Lite 方法知识库与 32 个纯 Python 算法路由（`recommend_modeling_methods`）、6 维风险探测与 SymPy 量纲/守恒校验（`probe_modeling_risks`）、Human Gate 关键建模审批日志（`record_modeling_decision`）、Baseline→Improved 实验台账与 Arena 对比（`manage_experiments`）、论文断言溯源与 ModelingJudge 100 分评审（`verify_claim_trace`）；
+   - 以及一站式配图路由（`plan_figure_pack`）、274 套配方 / 188 模板 / 13,048 条 CNS 剧本与审计色卡 / 语义+拓扑顶会参考图、原生可编辑 PPTX 导出、A/B 选优、可编辑分层 3D 科研机制图、账号密码本查询（`get_credential_guide`）、修改牵连审计（`check_change_impact`）、弹性备选图管理（`manage_optional_figures`）、23 套官方赛制规则（`get_contest_spec`）、真实 BibTeX 检索、铁血门禁（附 `next_actions`）、编译导出、受控 Python 运行、进度上报、静默展示台与异步审稿均可直接调用 `mathagent-modeling` MCP（**33 个工具**）；未挂 MCP 时同名 `mma` 子命令完全等价。
 4. **改一处必查牵连（Full-Chain Change-Impact Sync Protocol）**  
    - 每完成里程碑写入后运行 `mma impact snapshot --workspace .` 记录产物指纹。
    - **凡后续修改了任意参数、假设、模型公式、代码结果、图表或论文某章节**：必须立刻执行 `mma impact check --workspace .`（或 MCP `check_change_impact`），按输出的下游牵连清单逐项复核并同步更新：**摘要（核心指标与方法名）↔ 符号表 ↔ 正文各问公式/表格 ↔ 图表与编号 ↔ 灵敏度分析 ↔ 优缺点与结论**，最后重跑 `mma gate writing` 与 `mma gate compile` 确保 0 断引、0 孤儿图、0 摘要数值脱节。
@@ -81,12 +82,12 @@ argument-hint: [contest-type-and-problem]
 
 | 阶段 ID | 对应技能（按需读取对应 `SKILL.md`） | 必调工具 / 能力触发点 | 核心产出 | 阶段结束必跑命令 |
 |---|---|---|---|---|
-| `analysis` | `comp-prob-analysis`（统计建模用 `comp-stats-topic`） | `plan_figure_pack` / `search_cns_references` / `get_cns_palette`（为 `FIGURE_MANIFEST` 规划 `[RESULT]+[COMPARE]+[VALIDATE]` 三件套与配色） | `PROBLEM_ANALYSIS.md`、`PROBLEM_FACTS.json`、`CAPABILITY_CHECKLIST.json`、`DATA_PROFILE.json` | `mma progress set analysis passed --workspace . --note "完成赛题拆解与数据建档"` |
-| `modeling` | `comp-modeling` | `search_literature`（真实 BibTeX） | `MODELING_REPORT.md`、`CROSS_PROBLEM_LEDGER.json` | `mma gate modeling --workspace .`（含 `figure_evidence_triplet_check` 预检 WARN + `next_actions`） |
-| `code` | `comp-code`（统计建模用 `comp-stats-analysis`） | `run_python_script` / `mma python` | `code/problem*.py`、`code/main.py`、`figures/problem_*_results.json`、`RESULTS.md`、`DELIVERABLES.json` | `mma gate code --workspace .` |
+| `analysis` | `comp-prob-analysis`（统计建模用 `comp-stats-topic`） | `recommend_modeling_methods`（查 96 套 HMML-Lite 方法卡+数据预风险）、`plan_figure_pack` / `search_cns_references` / `get_cns_palette`、`record_modeling_decision`（审题歧义 Human Gate） | `PROBLEM_ANALYSIS.md`、`SUBPROBLEM_DAG.json`、`PARAMETER_SOURCES.json`（L1–L4）、`PROBLEM_FACTS.json`、`CAPABILITY_CHECKLIST.json`、`DATA_PROFILE.json` | `mma progress set analysis passed --workspace . --note "完成赛题拆解、DAG 与数据建档"` |
+| `modeling` | `comp-modeling` | `recommend_modeling_methods`、`record_modeling_decision`（候选方案权衡与定稿→`DECISION_LOG.md`）、`probe_modeling_risks`（6 维风险探测+SymPy 量纲校验）、`search_literature`（真实 BibTeX） | `MODELING_REPORT.md`、`DECISION_LOG.md`、`MODEL_RISK_PROBE.json`、`MATH_SANITY_SPEC.json`、`CROSS_PROBLEM_LEDGER.json` | `mma gate modeling --workspace .`（含 `model_risk_probe` + SymPy `math_sanity_check` + `figure_evidence_triplet` 预检 + `next_actions`） |
+| `code` | `comp-code`（统计建模用 `comp-stats-analysis`） | `run_python_script` / `mma python`（复用 `_utils/algorithms/` 32 个纯 Python 核心算法）、`manage_experiments`（Baseline Gate → 诊断 → Improved/Final Arena 对比与晋升） | `code/problem*.py`、`code/main.py`、`EXPERIMENT_LEDGER.jsonl`、`figures/problem_*_results.json`、`figures/problem_*_arena.json`、`RESULTS.md`、`DELIVERABLES.json` | `mma gate code --workspace .`（常规模式 `baseline_arena_check` 硬阻断、`fast_mode` 下 WARN；+ SymPy `math_sanity_check`） |
 | `figures` | `paper-figure` / `nature-figure` / `paper-figure-html` / `paper-figure-drawio` / `mermaid-diagram` | `get_figure_recipe`（274套含 `#41–#44` 三联板）、`pick_reference_figures`（`--query`/`--layout`）、`select_ab_figure`、`export_figure_pptx`、`prepare_3d_grid_overlay` / `build_3d_mechanism_overlay`、`vision_check_figure` | `figures/fig_*.{pdf,png,pptx}`、`FIGURE_REPORT.md`、`figures/FIGURE_SOURCES.json` | `mma gate figures --workspace .`（`figure_evidence_triplet_check` 硬阻断 + `palette_audit` + `honesty_code_check` + `html_pdf_check`） |
-| `writing` | `comp-paper-zh` / `comp-paper-en` / `comp-paper-huawei-zh` 或对应 `*-docx` | `search_literature` | `paper/main.tex` 或 `paper/main.md` | `mma gate writing --workspace .` |
-| `compile` | `comp-compile-zh` / `comp-compile-en` / `docx-format-check` / `quality-check` | `compile_paper` / `export_docx` / `review_start` / `export_figure_pptx` | `paper/main.pdf` 或 `paper/main.docx` | `mma gate compile --workspace .` |
+| `writing` | `comp-paper-zh` / `comp-paper-en` / `comp-paper-huawei-zh` 或对应 `*-docx` | `search_literature`、`verify_claim_trace`（核对 `CLAIM_TRACE.md` 与 `PARAMETER_SOURCES.json` L2/L4 合规） | `paper/main.tex` 或 `paper/main.md`、`CLAIM_TRACE.md` | `mma gate writing --workspace .`（含 `claim_trace_check`：常规模式硬阻断、`fast_mode` 下 WARN） |
+| `compile` | `comp-compile-zh` / `comp-compile-en` / `docx-format-check` / `quality-check` | `compile_paper` / `export_docx` / `verify_claim_trace(mode="eval_judge")`（ModelingJudge 100 分评审）/ `review_start` / `export_figure_pptx` | `paper/main.pdf` 或 `paper/main.docx` | `mma gate compile --workspace .` + `mma eval run --workspace .` |
 
 ## 3. 跨宿主子代理协作协议（兼容 Antigravity / Codex / Claude Code / DSH / Cursor）
 
@@ -105,9 +106,15 @@ argument-hint: [contest-type-and-problem]
 1. **串行筑底（主协调者独占）**：`analysis` 与 `modeling` 由主 Agent 串行完成，冻结只读上游合同：`PROBLEM_ANALYSIS.md`、`PROBLEM_FACTS.json`、`CAPABILITY_CHECKLIST.json`、`MODELING_REPORT.md`、`CROSS_PROBLEM_LEDGER.json`，并运行 `mma impact snapshot --workspace .`。
 2. **并行求解（`code` 阶段分片）**：若 Q1..Qn 无强顺序依赖（或先跑完共享 `code/data_prep.py`），每个子代理**只读上游合同 + 仅写独占文件**（如 `code/problem{N}.py` 与 `figures/problem_{N}_results.json`），严禁互相编辑对方文件或共写 `RESULTS.md`。全部完成后主 Agent 汇总 `code/main.py`、`RESULTS.md` 并统一跑 `mma gate code --workspace .`。
 3. **并行制图（`figures` 阶段分片）**：按「数据图组 / 架构图组 / 备选加分图组（`figures/_optional/`）」分片并发，各自仅写分配的 `figures/fig_<id>.*`；主 Agent 合并 `figures/FIGURE_SOURCES.json` 与 `figures/latex_includes.tex` 后统一跑 `mma gate figures --workspace .`，再邀请用户挑选备选图。
-4. **并行终审（`compile` 阶段）**：编译 PDF / 导出 DOCX 的同时，可并发调用 `review_start`（若配置了 `[reviewer]`）或独立审稿子代理核对全文。
+4. **并行终审与独立批判官（Model / Formula-Code Critic）**：当 `subagent_mode` 为 `auto`/`parallel` 时，除编译并行终审外，可在 `modeling` 末与 `code` 末派发只读批判子代理（仅读 `MODELING_REPORT.md`、`MODEL_RISK_PROBE.json`、`code/`、`EXPERIMENT_LEDGER.jsonl`，不改文件）独立挑刺假设漏洞、量纲错位与“论文公式 ≠ 代码实现”偏差。
 
 ## 4. 核心差异化武器库速查
+
+- **96 套 HMML-Lite 方法知识库（L1 目录 + 6 维分面路由）& 32 个纯 Python 算法 API 契约（Phase M1）**：先用 `mma model catalog`（MCP `recommend_modeling_methods(mode="catalog")`）一眼通览全库，再用 `mma model recommend "<题面>" --task-family ... --objective-count ... --data-structure ... --workspace .` 精准路由，调用算法前用 `mma model algo-spec <函数名>`（`mode="algorithm_spec"`）查看实时反射签名、精确 `return_keys` 与示例；增改库后跑 `mma eval retrieval` 守住 Recall@3/MRR 红线
+- **6 维风险探测 & SymPy 量纲/守恒校验（Phase M2/M3）**：`mma model probe --workspace .`（输出 `MODEL_RISK_PROBE.json`）/ `mma model sanity --workspace .`（MCP `probe_modeling_risks`）
+- **Human Gate 建模决策审批（同步至 Web 展示台，Phase M2）**：`mma decide propose q1_model --title "..." --options-json '[...]'` → `mma decide choose q1_model opt_a --rationale "..."`（MCP `record_modeling_decision`），自动维护 `DECISION_LOG.md`
+- **Baseline Gate → 诊断 → Improved/Final Arena 实验台账（Phase M3）**：`mma exp log q1 baseline ...` → `mma exp log q1 improved ...` → `mma exp compare q1` → `mma exp promote <run_id>`（MCP `manage_experiments`）
+- **论文断言双向溯源 & ModelingJudge 100 分评审（Phase M4）**：`mma verify claims --workspace .` / `mma eval run --workspace .` / `mma eval list`（MCP `verify_claim_trace`）
 
 - **一站式配图路由（强烈建议赛题分析阶段先调）**：`mma figure recommend "多目标优化 碳排放" --scene 国赛`（MCP `plan_figure_pack`）——一次返回三件套蓝图、推荐配方、CNS 多面板剧本、架构模板与审计色卡
 - **274 套全代码数据图配方（含 156 套 journal + `#36–#40` 高阶饰件 + `#41–#44` 三联证据板）**：`mma recipe search "关键词" --code-only` → `mma recipe get <category> <num>`
@@ -128,6 +135,6 @@ argument-hint: [contest-type-and-problem]
 ## 5. 不可妥协的铁血红线（Tier-A 精准铁血门禁）
 
 1. **数字 100% 溯源与改后同步**：论文正文、表格与图表中出现的每个数值必须来自 `mma python` 实际运行结果；凡修改任意内容后必须跑 `mma impact check` 核对摘要/符号表/表格/图表/结论联动，零断引、零孤儿核心图、零摘要数值脱节。
-2. **门禁硬阻断不可绕过**：`mma gate` 在 Tier-A 模式下对以下客观违规全部 **HARD FAIL**：裸 `read_excel`、参数虚构、结果对账矛盾、逻辑探针反号、声称方法未在代码实现（`claim_code_check --strict`）、三件套缺项、图数越界（超出 `n ≤ m ≤ n+5`）、柱图截断 y 轴或静默 `fillna(0)`（`honesty_code_check`）、色板对比度 `< 3.0:1`、PDF 印刷字号/留白缺陷、图内长句超标、TeX/Markdown 格式违规、假 DOI/假文献、DOCX 缺图缺公式、23 套赛项官方页数/字符数/20MB/匿名/AI 声明/禁止封面合并红线。
+2. **门禁硬阻断不可绕过**：`mma gate` 在 Tier-A 模式下对以下客观违规全部 **HARD FAIL**：6 维高风险建模缺陷（`model_risk_probe`）、SymPy 量纲不齐或代数守恒违背（`math_sanity_check`）、核心子问题缺少同口径可行 Baseline + Improved/Final 对比（`baseline_arena_check`，`fast_mode` 降级为 WARN，纯理论问可标 `[EXEMPT_BASELINE]`）、论文核心结论未溯源至 `EXPERIMENT_LEDGER.jsonl` 或 L4 假定参数未做敏感性扫描（`claim_trace_check`，`fast_mode` 降级为 WARN）、裸 `read_excel`、参数虚构、结果对账矛盾、逻辑探针反号、声称方法未在代码实现（`claim_code_check --strict`）、三件套缺项、图数越界（超出 `n ≤ m ≤ n+5`）、柱图截断 y 轴或静默 `fillna(0)`（`honesty_code_check`）、色板对比度 `< 3.0:1`、PDF 印刷字号/留白缺陷、图内长句超标、TeX/Markdown 格式违规、假 DOI/假文献、DOCX 缺图缺公式、23 套赛项官方页数/字符数/20MB/匿名/AI 声明/禁止封面合并红线。
 3. **图表必过视觉与规范检查**：使用 `_utils/plot_utils.py` 统一样式，出图后结合多模态查看或 `mma vision check` 消除文字重叠/截断/乱码；备选图须经用户在展示台挑选确认后再编入正文。
 4. **赛制合规与匿名**：严禁在匿名盲审赛项正文中出现校名、队号或队员姓名；按 2025–2026 官方要求生成 AI 使用声明（`mma script run build_ai_disclosure`）。

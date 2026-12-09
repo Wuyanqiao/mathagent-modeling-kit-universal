@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from . import dashboard, optional_figures, paths, progress, runtime
+from . import dashboard, decisions, optional_figures, paths, progress, runtime
 
 
 def _detect_spec(ws: Path) -> dict[str, Any]:
@@ -215,6 +215,60 @@ def _compute_next_actions(
             priority="high",
         )
 
+    risk_chk = by_name.get("model_risk_probe")
+    if risk_chk and risk_chk.get("status") in ("warn", "fail"):
+        _add(
+            "resolve_modeling_risks",
+            "6-dimension model risk probe flagged modeling/data/scale/sensitivity risks; review MODEL_RISK_PROBE.json and update MODELING_REPORT.md.",
+            "mma model probe --workspace .",
+            "probe_modeling_risks",
+            priority="high" if risk_chk.get("status") == "fail" else "medium",
+        )
+
+    sanity_chk = by_name.get("math_sanity_check")
+    if sanity_chk and sanity_chk.get("status") == "fail":
+        _add(
+            "fix_math_sanity",
+            "SymPy dimensional homogeneity or algebraic conservation invariant check failed; fix units/equations or solver outputs.",
+            "mma model sanity --workspace .",
+            "probe_modeling_risks",
+            priority="high",
+        )
+
+    arena_chk = by_name.get("baseline_arena_check")
+    if arena_chk and arena_chk.get("status") in ("warn", "fail"):
+        _add(
+            "complete_baseline_arena",
+            "One or more core subproblems lack a feasible Baseline + Improved/Final comparison in EXPERIMENT_LEDGER.jsonl.",
+            "mma exp list --workspace .",
+            "manage_experiments",
+            priority="high" if arena_chk.get("status") == "fail" else "medium",
+        )
+
+    claim_chk = by_name.get("claim_trace_check")
+    if claim_chk and claim_chk.get("status") in ("warn", "fail"):
+        _add(
+            "fix_claim_traceability",
+            "CLAIM_TRACE.md or PARAMETER_SOURCES.json verification failed (tampered/stale paper number, missing run_id, or untested L4 assumption).",
+            "mma verify claims --workspace .",
+            "verify_claim_trace",
+            priority="high" if claim_chk.get("status") == "fail" else "medium",
+        )
+
+    try:
+        dec = decisions.list_decisions(ws)
+        if dec.get("pending_count", 0) > 0:
+            p_ids = [d["id"] for d in dec["items"] if d.get("status") != "decided"][:4]
+            _add(
+                "approve_pending_modeling_decisions",
+                f"{dec['pending_count']} Human Gate modeling decision(s) awaiting confirmation ({', '.join(p_ids)}).",
+                "mma decide list --workspace .",
+                "record_modeling_decision",
+                priority="high",
+            )
+    except Exception:
+        pass
+
     fig_dir = ws / "figures"
     if fig_dir.is_dir():
         try:
@@ -293,6 +347,7 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
     spec = _detect_spec(ws)
     mode = spec.get("output_mode", "latex")
     preset = str(spec.get("preset", "")).lower()
+    fast_mode = bool(spec.get("fast_mode", False))
     is_stats = preset.startswith("stats") or ((ws / "TOPIC_PLAN.md").is_file() and not (ws / "PROBLEM_ANALYSIS.md").is_file())
     stage = stage.strip().lower()
     checks: list[dict[str, Any]] = []
@@ -317,6 +372,8 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
                     checks.append(_run_script_check("logic_audit_syntax", S / "logic_audit.py", ["--syntax-only"], ws, advisory=False, skip_codes=(2,)))
                     if (ws / "PROBLEM_FACTS.json").is_file():
                         checks.append(_run_script_check("facts_audit_modeling", S / "facts_audit.py", ["--stage", "modeling"], ws, advisory=False, skip_codes=(), warn_codes=(2,)))
+            checks.append(_run_script_check("model_risk_probe", S / "model_risk_probe.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
+            checks.append(_run_script_check("math_sanity_check", S / "math_sanity_check.py", ["."], ws, advisory=False, skip_codes=(2,)))
             checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "modeling"], ws, advisory=True, skip_codes=(2,)))
 
         elif st == "code":
@@ -332,6 +389,8 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
                     checks.append(_run_script_check("facts_audit", S / "facts_audit.py", ["--stage", "code"], ws, advisory=False, skip_codes=(), warn_codes=(2,)))
                 if (ws / "MODELING_REPORT.md").is_file():
                     checks.append(_run_script_check("claim_code_check", S / "claim_code_check.py", ["--modeling", "MODELING_REPORT.md", "--codedir", "code", "--strict"], ws, advisory=False, skip_codes=(2,)))
+            checks.append(_run_script_check("baseline_arena_check", S / "baseline_arena_check.py", ["--root", "."], ws, advisory=fast_mode, skip_codes=(2,)))
+            checks.append(_run_script_check("math_sanity_check", S / "math_sanity_check.py", ["."], ws, advisory=False, skip_codes=(2,)))
             checks.append(_run_script_check("code_package_check", S / "code_package_check.py", [], ws, advisory=True, skip_codes=(2,)))
 
         elif st == "figures":
@@ -371,6 +430,7 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
                     checks.append(_run_script_check("ai_tell_check", S / "ai_tell_check.py", [str(main_md), "--source-format", "markdown"], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("bib_authenticity_check", S / "bib_authenticity_check.py", [], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("change_impact_audit", S / "change_impact_audit.py", ["consistency", "--root", "."], ws, advisory=False, skip_codes=(2,)))
+                    checks.append(_run_script_check("claim_trace_check", S / "claim_trace_check.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
                     checks.append(_run_script_check("abstract_emphasis_check", S / "abstract_emphasis_check.py", ["paper", "--source-format", "markdown"], ws, advisory=True, skip_codes=(2,)))
                     checks.append(_run_script_check("count_chapter_words", T / "count_chapter_words.py", ["--body", str(main_md)], ws, advisory=True, skip_codes=(2,)))
             else:
@@ -381,6 +441,7 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
                     checks.append(_run_script_check("bib_authenticity_check", S / "bib_authenticity_check.py", [], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("ai_tell_check", S / "ai_tell_check.py", ["paper", "--source-format", "latex"], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("change_impact_audit", S / "change_impact_audit.py", ["consistency", "--root", "."], ws, advisory=False, skip_codes=(2,)))
+                    checks.append(_run_script_check("claim_trace_check", S / "claim_trace_check.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
                     checks.append(_run_script_check("latex_typography_check", S / "latex_typography_check.py", ["paper"], ws, advisory=True, skip_codes=(2,)))
                     checks.append(_run_script_check("abstract_emphasis_check", S / "abstract_emphasis_check.py", ["paper", "--source-format", "latex"], ws, advisory=True, skip_codes=(2,)))
 
@@ -401,6 +462,7 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
                     checks.append(_run_script_check("pdf_page_density_check", S / "pdf_page_density_check.py", [str(main_pdf)], ws, advisory=True, skip_codes=(2,)))
                     checks.append(_run_script_check("venue_submission_check", T / "venue_submission_check.py", [str(ws), "--json"], ws, advisory=True, skip_codes=(2,)))
             checks.append(_run_script_check("change_impact_audit", S / "change_impact_audit.py", ["consistency", "--root", "."], ws, advisory=False, skip_codes=(2,)))
+            checks.append(_run_script_check("claim_trace_check", S / "claim_trace_check.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
             checks.append(_run_script_check("delivery_audit", S / "delivery_audit.py", [], ws, advisory=False, skip_codes=(2,)))
         else:
             raise ValueError(f"Unknown gate stage: {stage}. Valid: modeling, code, figures, writing, compile, all")

@@ -178,7 +178,7 @@ def select_python(prefer_runtime: bool = True) -> str:
 
 def check_packages(python_exe: str | None = None) -> dict[str, bool]:
     pkgs = [
-        "numpy", "scipy", "pandas", "matplotlib", "seaborn",
+        "numpy", "scipy", "pandas", "sympy", "matplotlib", "seaborn",
         "sklearn", "statsmodels", "networkx", "pulp",
         "docx", "pptx", "fitz", "PIL", "openpyxl",
     ]
@@ -261,6 +261,8 @@ def doctor_report() -> dict[str, Any]:
         ("recipe_gallery", paths.RECIPE_GALLERY_DIR / "index.json"),
         ("ref_gallery", paths.REF_GALLERY_DIR / "index.json"),
         ("cns_gallery", paths.CNS_GALLERY_DIR / "cns_index.json"),
+        ("model_library", paths.MODEL_METHODS_INDEX_FILE),
+        ("algorithms", paths.VENDOR_ALGORITHMS_DIR / "__init__.py"),
         ("contest_rules", paths.CONTEST_RULES_FILE),
         ("docx_cn_engine", paths.DOCX_ENGINE_DIR / "package.json"),
         ("docx_style_profiles", paths.DOCX_PROFILES_DIR),

@@ -7,6 +7,8 @@ argument-hint: [competition-problem-text]
 # 竞赛赛题分析
 
 > **Cross-Agent Compatibility Note (MathAgent Modeling Kit)**: Ensure the workspace was initialized via `mma init <dir> --preset <preset>` (or MCP `init_workspace`), which creates `data/`, populates `_utils/` & `_templates/`, and writes `.mh/writing_spec.json` (single source of truth for `fast_mode`, `bigdata`, `stats_mode`, `problem_scope`, `preset`, mirrored into `AGENTS.md`/`CLAUDE.md`). **Always run Python scripts via `mma python <script.py>`** (uses the bundled 254+ pkg scientific runtime); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated). Ignore any legacy desktop-backend/Modex wording below (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or the `mathagent-modeling` MCP tools.
+>
+> **建模业务强化协议（Phase M1–M2）**：① 子问题拆解完毕后同步产出 `SUBPROBLEM_DAG.json`（声明各问 `id`/`depends_on`/`outputs` 供多代理调度与风险探测校验）及 `PARAMETER_SOURCES.json`（将所有参数按 `L1 题面给定 / L2 权威文献年鉴（必填 source/doi） / L3 数据拟合反演 / L4 合理假定（必填 sensitivity_range）` 分级建档）；② 拟定每问候选建模路线时调用 `mma model recommend "<子问题关键词>" --workspace .`（MCP `recommend_modeling_methods`），从 96 套离线 HMML-Lite 方法卡中获取「Baseline + Primary + Fallback + 对应 `_utils/algorithms/` 纯 Python 算法 + 数据量/缺失率预风险提示」；③ 遇到重大审题歧义时调用 `mma decide propose/choose`（MCP `record_modeling_decision`）写入 `DECISION_LOG.md` 并同步至 Web 展示台等待用户确认或留痕。
 
 对本工作区的赛题进行深度分析（任务标题：**$ARGUMENTS**）。
 

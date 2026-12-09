@@ -1,4 +1,4 @@
-"""Tests for 28-tool MCP JSON-RPC 2.0 server, installer/setup config merging, reviewer timeout, and doctor."""
+"""Tests for 33-tool MCP JSON-RPC 2.0 server, installer/setup config merging, reviewer timeout, and doctor."""
 
 from __future__ import annotations
 
@@ -20,14 +20,14 @@ def _rpc(method: str, params: dict | None = None, req_id: int = 1) -> dict:
     return resp["result"]
 
 
-def test_mcp_protocol_and_28_tools(tmp_path: Path):
+def test_mcp_protocol_and_33_tools(tmp_path: Path):
     init = _rpc("initialize", {"protocolVersion": "2024-11-05"})
     assert init["serverInfo"]["name"] == "mathagent-modeling"
     assert _rpc("ping") == {}
 
     tools = _rpc("tools/list")["tools"]
     names = [t["name"] for t in tools]
-    assert len(tools) == 28
+    assert len(tools) == 33
     for expected in (
         "init_workspace", "run_python_script", "compile_paper", "export_docx",
         "search_figure_recipes", "get_figure_recipe", "vision_check_figure",
@@ -35,6 +35,8 @@ def test_mcp_protocol_and_28_tools(tmp_path: Path):
         "search_cns_references", "get_cns_palette", "export_figure_pptx", "select_ab_figure",
         "plan_figure_pack", "prepare_3d_grid_overlay", "build_3d_mechanism_overlay",
         "get_credential_guide", "check_change_impact", "manage_optional_figures",
+        "recommend_modeling_methods", "probe_modeling_risks", "record_modeling_decision",
+        "manage_experiments", "verify_claim_trace",
     ):
         assert expected in names
 

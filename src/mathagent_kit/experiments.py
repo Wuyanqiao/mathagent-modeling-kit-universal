@@ -1,0 +1,263 @@
+"""Versioned Per-Subproblem Experiment Ledger & Baseline-vs-Improved Arena (`EXPERIMENT_LEDGER.jsonl`).
+
+Tracks reproducible Baseline -> Candidate -> Improved -> Final experiment progression per subproblem.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from . import progress
+
+_VALID_ROLES = ("baseline", "candidate", "improved", "final", "ablation", "sensitivity")
+_SUB_RE = re.compile(r"^(?:q|p|rq|s)?(\d+)$", re.I)
+
+
+def _norm_sub(subproblem: str) -> str:
+    s = (subproblem or "q1").strip().lower()
+    m = _SUB_RE.match(s)
+    return f"q{m.group(1)}" if m else s
+
+
+def _sha256_file(path: Path | None) -> str:
+    if not path or not path.is_file():
+        return ""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    except OSError:
+        return ""
+
+
+def _ledger_path(ws: Path) -> Path:
+    return ws.resolve() / "EXPERIMENT_LEDGER.jsonl"
+
+
+def _read_entries(ws: Path) -> list[dict[str, Any]]:
+    lp = _ledger_path(ws)
+    if not lp.is_file():
+        return []
+    out: list[dict[str, Any]] = []
+    for ln in lp.read_text(encoding="utf-8", errors="replace").splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        try:
+            obj = json.loads(ln)
+            if isinstance(obj, dict):
+                out.append(obj)
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def _write_summary(ws: Path, entries: list[dict[str, Any]]) -> None:
+    by_sub: dict[str, list[dict[str, Any]]] = {}
+    for e in entries:
+        by_sub.setdefault(str(e.get("subproblem", "q1")), []).append(e)
+    summary = {
+        "schema_version": 1,
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "total_runs": len(entries),
+        "subproblems": {
+            sub: {
+                "run_count": len(runs),
+                "roles": sorted({str(r.get("model_role", "")) for r in runs}),
+                "has_baseline": any(r.get("model_role") == "baseline" and r.get("constraints_ok", True) for r in runs),
+                "has_improved_or_final": any(r.get("model_role") in ("improved", "final", "candidate") and r.get("constraints_ok", True) for r in runs),
+                "latest_run_id": runs[-1].get("run_id"),
+                "final_run_id": next((r.get("run_id") for r in reversed(runs) if r.get("model_role") == "final"), None),
+            }
+            for sub, runs in sorted(by_sub.items())
+        },
+    }
+    out = ws.resolve() / "figures" / "EXPERIMENT_SUMMARY.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def log_experiment(
+    ws: Path,
+    subproblem: str,
+    model_role: str,
+    method_id: str,
+    metrics: dict[str, Any],
+    *,
+    code_file: str = "",
+    data_file: str = "",
+    seed: int | None = 42,
+    constraints_ok: bool = True,
+    max_violation: float = 0.0,
+    runtime_sec: float | None = None,
+    notes: str = "",
+    artifacts: list[str] | None = None,
+    run_id: str = "",
+) -> dict[str, Any]:
+    """Append an immutable experiment run entry to `EXPERIMENT_LEDGER.jsonl`."""
+    ws = ws.resolve()
+    sub = _norm_sub(subproblem)
+    role = (model_role or "candidate").strip().lower()
+    if role not in _VALID_ROLES:
+        return {"ok": False, "error": f"Invalid model_role '{model_role}'. Valid: {_VALID_ROLES}"}
+    if not isinstance(metrics, dict) or not metrics:
+        return {"ok": False, "error": "`metrics` must be a non-empty JSON object of quantitative metrics"}
+
+    entries = _read_entries(ws)
+    existing_sub_n = sum(1 for e in entries if e.get("subproblem") == sub)
+    rid = run_id.strip() or f"{sub}_{role}_{existing_sub_n + 1:03d}"
+
+    code_p = (ws / code_file) if code_file and not Path(code_file).is_absolute() else (Path(code_file) if code_file else None)
+    data_p = (ws / data_file) if data_file and not Path(data_file).is_absolute() else (Path(data_file) if data_file else None)
+
+    record = {
+        "run_id": rid,
+        "subproblem": sub,
+        "model_role": role,
+        "method_id": (method_id or "custom").strip(),
+        "metrics": metrics,
+        "constraints_ok": bool(constraints_ok),
+        "max_violation": float(max_violation),
+        "seed": seed,
+        "runtime_sec": round(float(runtime_sec), 4) if runtime_sec is not None else None,
+        "code_file": code_file,
+        "code_sha256": _sha256_file(code_p),
+        "data_file": data_file,
+        "data_sha256": _sha256_file(data_p),
+        "artifacts": list(artifacts or []),
+        "notes": notes.strip(),
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    lp = _ledger_path(ws)
+    lp.parent.mkdir(parents=True, exist_ok=True)
+    with lp.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    entries.append(record)
+    _write_summary(ws, entries)
+    try:
+        progress.append_event(ws, "experiment_run", f"[{sub}/{role}] {method_id} ({rid}) -> {list(metrics.items())[:3]}", stage="code")
+    except Exception:
+        pass
+    return {"ok": True, "entry": record, "ledger_path": str(lp)}
+
+
+def list_experiments(ws: Path, *, subproblem: str = "", role: str = "") -> dict[str, Any]:
+    """List experiment runs optionally filtered by subproblem and/or role."""
+    ws = ws.resolve()
+    entries = _read_entries(ws)
+    sub_f = _norm_sub(subproblem) if subproblem else ""
+    role_f = (role or "").strip().lower()
+    filtered = [
+        e for e in entries
+        if (not sub_f or e.get("subproblem") == sub_f)
+        and (not role_f or e.get("model_role") == role_f)
+    ]
+    return {
+        "ok": True,
+        "count": len(filtered),
+        "total_runs": len(entries),
+        "ledger_path": str(_ledger_path(ws)),
+        "items": filtered,
+    }
+
+
+def compare_subproblem(ws: Path, subproblem: str, *, primary_metric: str = "", lower_is_better: bool = True) -> dict[str, Any]:
+    """Compare all candidate/improved/final runs for a subproblem against its Baseline run."""
+    ws = ws.resolve()
+    sub = _norm_sub(subproblem)
+    runs = [e for e in _read_entries(ws) if e.get("subproblem") == sub]
+    if not runs:
+        return {"ok": False, "error": f"No experiment runs logged for subproblem '{sub}'"}
+
+    baselines = [r for r in runs if r.get("model_role") == "baseline"]
+    base = baselines[-1] if baselines else runs[0]
+    base_metrics = base.get("metrics") or {}
+
+    comparisons: list[dict[str, Any]] = []
+    for r in runs:
+        m = r.get("metrics") or {}
+        deltas: dict[str, Any] = {}
+        for k, v in m.items():
+            if isinstance(v, (int, float)) and isinstance(base_metrics.get(k), (int, float)):
+                bv = float(base_metrics[k])
+                diff = float(v) - bv
+                pct = (diff / abs(bv) * 100.0) if abs(bv) > 1e-12 else None
+                deltas[k] = {
+                    "value": round(float(v), 6),
+                    "baseline": round(bv, 6),
+                    "delta": round(diff, 6),
+                    "delta_pct": round(pct, 3) if pct is not None else None,
+                }
+        comparisons.append({
+            "run_id": r["run_id"],
+            "model_role": r["model_role"],
+            "method_id": r["method_id"],
+            "constraints_ok": r.get("constraints_ok", True),
+            "metrics": m,
+            "deltas_vs_baseline": deltas,
+        })
+
+    # Suggest best feasible run if primary_metric is given (or first numeric metric)
+    metric_key = primary_metric or next((k for k, v in base_metrics.items() if isinstance(v, (int, float))), "")
+    best_run_id = None
+    if metric_key:
+        feasible = [c for c in comparisons if c["constraints_ok"] and isinstance(c["metrics"].get(metric_key), (int, float))]
+        if feasible:
+            feasible.sort(key=lambda c: float(c["metrics"][metric_key]) * (1.0 if lower_is_better else -1.0))
+            best_run_id = feasible[0]["run_id"]
+
+    arena = {
+        "ok": True,
+        "subproblem": sub,
+        "baseline_run_id": base["run_id"],
+        "has_explicit_baseline": bool(baselines),
+        "primary_metric": metric_key,
+        "lower_is_better": lower_is_better,
+        "recommended_winner": best_run_id,
+        "comparisons": comparisons,
+    }
+    sub_num = re.sub(r"^q", "", sub)
+    arena_p = ws / "figures" / f"problem_{sub_num}_arena.json"
+    arena_p.parent.mkdir(parents=True, exist_ok=True)
+    arena_p.write_text(json.dumps(arena, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    arena["arena_json"] = str(arena_p)
+    return arena
+
+
+def promote_experiment(ws: Path, run_id: str, *, notes: str = "") -> dict[str, Any]:
+    """Promote an existing feasible candidate/improved run as the official `final` run for its subproblem."""
+    ws = ws.resolve()
+    entries = _read_entries(ws)
+    target = next((e for e in reversed(entries) if e.get("run_id") == run_id), None)
+    if target is None:
+        return {"ok": False, "error": f"run_id '{run_id}' not found in EXPERIMENT_LEDGER.jsonl"}
+    if not target.get("constraints_ok", True):
+        return {"ok": False, "error": f"Cannot promote '{run_id}': constraints_ok is False (max_violation={target.get('max_violation')})"}
+
+    promoted = log_experiment(
+        ws,
+        str(target["subproblem"]),
+        "final",
+        str(target["method_id"]),
+        dict(target["metrics"]),
+        code_file=str(target.get("code_file") or ""),
+        data_file=str(target.get("data_file") or ""),
+        seed=target.get("seed"),
+        constraints_ok=True,
+        max_violation=float(target.get("max_violation") or 0.0),
+        runtime_sec=target.get("runtime_sec"),
+        notes=notes or f"Promoted from {run_id}",
+        artifacts=list(target.get("artifacts") or []),
+        run_id=f"{target['subproblem']}_final_from_{run_id}",
+    )
+    arena = compare_subproblem(ws, str(target["subproblem"]))
+    return {
+        "ok": bool(promoted.get("ok")),
+        "promoted_from": run_id,
+        "final_entry": promoted.get("entry"),
+        "arena": arena,
+    }

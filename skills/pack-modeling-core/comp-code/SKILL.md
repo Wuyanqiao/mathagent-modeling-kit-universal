@@ -7,6 +7,8 @@ argument-hint: [modeling-report-or-topic]
 # 竞赛编程实现
 
 > **Cross-Agent Compatibility Note (MathAgent Modeling Kit)**: Ensure the workspace was initialized via `mma init <dir> --preset <preset>` (or MCP `init_workspace`), which creates `data/`, populates `_utils/` & `_templates/`, and writes `.mh/writing_spec.json` (single source of truth for `fast_mode`, `bigdata`, `stats_mode`, `problem_scope`, `preset`, mirrored into `AGENTS.md`/`CLAUDE.md`). **Always run Python scripts via `mma python <script.py>`** (uses the bundled 254+ pkg scientific runtime); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated). Ignore any legacy desktop-backend/Modex wording below (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or the `mathagent-modeling` MCP tools.
+>
+> **建模求解与实验台账硬协议（Phase M1 / M3）**：① 优先复用工作区 `_utils/algorithms/` 下 32 个已验证纯 Python 核心算法（调用前先用 `mma model algo-spec <函数名>` 或 MCP `recommend_modeling_methods(mode="algorithm_spec", algo_ref=...)` 查看实时反射签名、精确 `return_keys` 与可运行示例，杜绝猜错字段名；大数据竞赛提交包仍遵守不依赖 `_utils/` 的独立封装规定）；② 严格遵循 **Baseline Gate → 残差/约束诊断 → Improved/Final 升级** 闭环：每跑完一次实验必须用 `mma exp log <qN> <baseline|improved|final|ablation|sensitivity> <method_id> --metrics '{...}' --code-file code/problemN.py --workspace .`（MCP `manage_experiments`）写入不可变台账 `EXPERIMENT_LEDGER.jsonl`，跑 `mma exp compare <qN>` 生成同口径对比表 `figures/problem_N_arena.json` 并用 `mma exp promote <run_id>` 晋升可行优胜模型；③ `mma gate code` 常规竞赛模式下 `baseline_arena_check` 与 SymPy `math_sanity_check` 均为 **HARD FAIL**（`fast_mode=1` 下 `baseline_arena_check` 降为 WARN），同时对所有 `L4` 参数完成敏感性扫描并在 `PARAMETER_SOURCES.json` 标记 `sensitivity_tested: true`。
 
 根据建模报告编写代码并执行计算：**$ARGUMENTS**
 

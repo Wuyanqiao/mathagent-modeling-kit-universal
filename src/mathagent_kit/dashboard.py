@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import gates, optional_figures, paths, progress
+from . import decisions, gates, optional_figures, paths, progress
 
 _TEMML_DIST_DIR = paths.DOCX_ENGINE_DIR / "node_modules" / "temml" / "dist"
 _SAFE_FIG_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
@@ -835,6 +835,7 @@ header {
 
   <!-- Tab 1: Overview & One-Click Downloads -->
   <section id="sec-overview">
+    <div id="decisions-panel" class="showcase-box hidden"></div>
     <div class="hero-grid">
       <div class="card">
         <div class="section-head">
@@ -1054,6 +1055,7 @@ function renderAll() {
   renderFiguresGallery();
   renderOptionalPanel(opt);
   renderAbPanel(STATE.ab_candidates || {groups: []});
+  renderDecisionsPanel(STATE.decisions || {items: []});
 
   const codeAll = [...(STATE.code_files||[]), ...(STATE.result_files||[])];
   document.getElementById('code-list').innerHTML = codeAll.map(f => `
@@ -1275,6 +1277,49 @@ function renderGatesPanel() {
   }).join('');
 }
 
+async function chooseDecision(did, optId) {
+  try {
+    const res = await fetch('/api/decision-select', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision_id: did, choice: optId, actor: 'dashboard-user' }),
+    });
+    const data = await res.json();
+    if (data.ok) { toast(`已锁定建模决策 ${did} → ${optId} (已写入 DECISION_LOG.md)`); await refreshState(true); }
+    else { toast(data.error || '决策记录失败'); }
+  } catch (e) { toast('网络错误'); }
+}
+
+function renderDecisionsPanel(dec) {
+  const box = document.getElementById('decisions-panel');
+  const items = (dec && dec.items) || [];
+  if (!items.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="section-head">
+    <h2>关键建模决策审批（Human Gate · DECISION_LOG.md）</h2>
+    <span class="hint">待审批 ${dec.pending_count || 0} 项 · 已定稿 ${dec.decided_count || 0} 项</span>
+  </div>` + items.map(d => {
+    const optsHtml = (d.options || []).map(o => {
+      const isChosen = d.chosen === o.id;
+      const isRec = d.recommended === o.id;
+      return `<div class="deliv-row" style="${isChosen?'border-color:rgba(21,128,61,0.55);background:rgba(21,128,61,0.06)':''}">
+        <div class="deliv-info">
+          <div class="deliv-name">${esc(o.label)} ${isRec?'<span class="chip accent">推荐</span>':''} ${isChosen?'<span class="chip ok">已选</span>':''}</div>
+          <div class="deliv-meta">优势：${esc(o.pros || '-')} · 风险：${esc(o.cons || '-')} (${esc(o.risk_level || 'low')})</div>
+        </div>
+        <div class="deliv-btns">
+          <button class="btn btn-sm ${isChosen?'btn-primary':''}" onclick="chooseDecision('${esc(d.id)}','${esc(o.id)}')">${isChosen?'已采用':'采用此方案'}</button>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div style="margin-top:12px">
+      <div style="font-weight:650;font-size:13.5px;margin-bottom:6px">[${esc(d.stage)}] ${esc(d.title)} <span class="chip ${d.status==='decided'?'ok':'warn'}">${d.status==='decided'?'已定稿':'待确认'}</span></div>
+      ${d.question ? `<div style="font-size:12.5px;color:var(--text-soft);margin-bottom:6px">${esc(d.question)}</div>` : ''}
+      <div class="deliv-list">${optsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
 async function runGate(stage) {
   document.getElementById('gate-busy').textContent = `正在执行 ${stage} 阶段铁血安检…`;
   try {
@@ -1305,6 +1350,7 @@ def _make_handler(ws: Path, server_ref: dict[str, Any]) -> type[BaseHTTPRequestH
         snap = progress.scan_workspace_snapshot(ws)
         snap["optional_figures"] = optional_figures.list_optional_figures(ws)
         snap["ab_candidates"] = list_ab_candidates(ws)
+        snap["decisions"] = decisions.list_decisions(ws)
         cache["fp"] = fp
         cache["snap"] = snap
         return snap
@@ -1465,6 +1511,10 @@ def _make_handler(ws: Path, server_ref: dict[str, Any]) -> type[BaseHTTPRequestH
                 self._send_json(list_ab_candidates(ws))
                 return
 
+            if parsed.path == "/api/decisions":
+                self._send_json(decisions.list_decisions(ws))
+                return
+
             if parsed.path == "/api/docx-media":
                 rel = (qs.get("path") or [""])[0]
                 member = (qs.get("name") or [""])[0]
@@ -1518,6 +1568,22 @@ def _make_handler(ws: Path, server_ref: dict[str, Any]) -> type[BaseHTTPRequestH
                     res = optional_figures.reject_optional_figure(ws, name)
                 else:
                     res = optional_figures.adopt_optional_figure(ws, name)
+                cache["fp"] = None
+                self._send_json(res, 200 if res.get("ok") else 400)
+                return
+            if parsed.path == "/api/decision-select":
+                length = int(self.headers.get("Content-Length") or 0)
+                body = {}
+                if length > 0 and length < 65536:
+                    try:
+                        body = json.loads(self.rfile.read(length).decode("utf-8", errors="replace"))
+                    except Exception:
+                        body = {}
+                did = str(body.get("decision_id") or (qs.get("decision_id") or [""])[0])
+                choice = str(body.get("choice") or body.get("option") or (qs.get("choice") or qs.get("option") or [""])[0])
+                rationale = str(body.get("rationale") or "")
+                actor = str(body.get("actor") or "dashboard-user")
+                res = decisions.record_decision(ws, did, choice, rationale=rationale, actor=actor)
                 cache["fp"] = None
                 self._send_json(res, 200 if res.get("ok") else 400)
                 return

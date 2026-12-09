@@ -1,7 +1,12 @@
 """Lightweight, zero-dependency MCP stdio server (JSON-RPC 2.0) over mathagent_kit core.
 
-Exposes 28 high-cohesion tools + domain contract resources:
+Exposes 33 high-cohesion tools + domain contract resources:
 - Workspace initialization across 23 official 2025-2026 competition presets (with silent port & subagent mode)
+- HMML-Lite 96-method mathematical modeling knowledge base + 32 verified pure-Python algorithm helpers (`recommend_modeling_methods`)
+- 6-dimension deterministic modeling risk probe & SymPy dimensional/invariant sanity checker (`probe_modeling_risks`)
+- Human Gate decision approval & shared `DECISION_LOG.md` manager (`record_modeling_decision`)
+- Versioned per-subproblem experiment ledger & Baseline-vs-Improved Arena (`manage_experiments`)
+- Manuscript claim-to-ledger traceability, L1–L4 parameter audit, ModelingBench-Mini & ModelingJudge 100-pt rubric (`verify_claim_trace`)
 - Optional credential book inspection (`get_credential_guide`) with zero-block offline fallbacks
 - Full-chain change-impact ripple audit & cross-artifact consistency check (`check_change_impact`)
 - Elastic optional figure pool (`n <= m <= n+5`) management (`manage_optional_figures`)
@@ -30,7 +35,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, assets, config, dashboard, gates, mechanism_overlay, optional_figures, paths, pptx_export, progress, reviewer, runtime, workspace
+from . import __version__, assets, config, dashboard, decisions, eval_judge, experiments, gates, mechanism_overlay, modeling_kb, optional_figures, paths, pptx_export, progress, reviewer, runtime, workspace
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -441,6 +446,104 @@ TOOLS: list[dict[str, Any]] = [
                 "category": {"type": "string", "default": "bonus"},
             },
             "required": ["workspace"],
+        },
+    },
+    {
+        "name": "recommend_modeling_methods",
+        "description": "Precision mathematical modeling router over 96 offline HMML-Lite methods + 32 verified pure-Python algorithms: browse compact L1 catalog (`mode='catalog'`), filter by 6 structured facets (`task_family`, `decision_type`, `objective_count`, `uncertainty_mode`, `data_structure`, `sample_size`) + hybrid BM25 (`mode='recommend'|'search'`), fetch full method card + live API contract (`mode='get'`), or inspect any algorithm's reflected signature, return_keys, pitfalls & runnable snippet (`mode='algorithm_spec'`).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "default": "recommend", "enum": ["recommend", "search", "get", "catalog", "algorithms", "algorithm_spec"]},
+                "query": {"type": "string", "default": "", "description": "Chinese or English modeling goal/problem description"},
+                "domain": {"type": "string", "default": "", "description": "Optional domain filter: optimization | forecasting | evaluation | mechanism | causal_stats | ml_explainable | graph_spatial | game_uncertainty"},
+                "task_family": {"type": "string", "default": "", "description": "Structured facet 1: optimization | forecasting | evaluation | mechanism | causal_stats | ml_explainable | graph_spatial | game_uncertainty"},
+                "decision_type": {"type": "string", "default": "", "enum": ["", "continuous", "discrete_integer", "routing_sequence", "allocation", "none_estimation"], "description": "Structured facet 2: decision variable type"},
+                "objective_count": {"type": "string", "default": "", "enum": ["", "single", "multi"], "description": "Structured facet 3: single vs multi-objective/criteria"},
+                "uncertainty_mode": {"type": "string", "default": "", "enum": ["", "deterministic", "stochastic", "robust_interval", "game_strategic"], "description": "Structured facet 4: uncertainty/game nature"},
+                "data_structure": {"type": "string", "default": "", "enum": ["", "tabular", "time_series", "panel", "spatial", "graph", "no_data_mechanistic", "pairwise_matrix"], "description": "Structured facet 5: input data topology"},
+                "sample_size": {"type": "integer", "description": "Structured facet 6: observation count n (auto-prunes data-hungry models on small samples)"},
+                "method_id": {"type": "string", "default": "", "description": "Exact method_id when mode='get'"},
+                "algo_ref": {"type": "string", "default": "", "description": "Algorithm name or module.fn when mode='algorithm_spec', e.g. 'dea_ccr_efficiency'"},
+                "role_tier": {"type": "string", "default": "", "enum": ["", "baseline", "primary", "advanced"]},
+                "workspace": {"type": "string", "default": "", "description": "Optional workspace path to read DATA_PROFILE.json for small-sample/missingness pre-risk flags"},
+                "data_profile": {"type": "object", "description": "Optional inline data profile dict (e.g. {'n_rows': 25})"},
+                "limit": {"type": "integer", "default": 3, "minimum": 1, "maximum": 40},
+            },
+        },
+    },
+    {
+        "name": "probe_modeling_risks",
+        "description": "Run the 6-dimension deterministic modeling risk probe (`model_risk_probe.py` -> MODEL_RISK_PROBE.json) and/or SymPy dimensional homogeneity & algebraic conservation invariant check (`math_sanity_check.py`).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
+                "mode": {"type": "string", "default": "both", "enum": ["both", "risk_probe", "math_sanity"]},
+                "write_report": {"type": "boolean", "default": True, "description": "Persist MODEL_RISK_PROBE.json in workspace root"},
+            },
+            "required": ["workspace"],
+        },
+    },
+    {
+        "name": "record_modeling_decision",
+        "description": "Manage Human Gate modeling decisions (`DECISION_LOG.md` + `.mh/decisions.json`, synced to Web preview dashboard): list decisions, propose candidate options, or finalize a chosen option with rationale.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
+                "action": {"type": "string", "default": "list", "enum": ["list", "propose", "choose"]},
+                "decision_id": {"type": "string", "default": "", "description": "Unique decision ID, e.g. 'q1_model_choice'"},
+                "stage": {"type": "string", "default": "modeling"},
+                "title": {"type": "string", "default": ""},
+                "question": {"type": "string", "default": ""},
+                "options": {"type": "array", "items": {"type": "object"}, "description": "Candidate options [{id, label, pros, cons, risk_level}]"},
+                "recommended": {"type": "string", "default": ""},
+                "context": {"type": "string", "default": ""},
+                "chosen_option": {"type": "string", "default": "", "description": "Selected option ID when action='choose'"},
+                "rationale": {"type": "string", "default": ""},
+                "actor": {"type": "string", "default": "user"},
+                "rejected_reasons": {"type": "object", "description": "Optional map of rejected option_id -> reason"},
+            },
+            "required": ["workspace"],
+        },
+    },
+    {
+        "name": "manage_experiments",
+        "description": "Manage the versioned per-subproblem experiment ledger (`EXPERIMENT_LEDGER.jsonl`) and Baseline-vs-Improved Arena: log runs, list runs, compare against Baseline (writes `figures/problem_N_arena.json`), promote a feasible run to `final`, or check Baseline Arena compliance.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
+                "action": {"type": "string", "default": "list", "enum": ["list", "log", "compare", "promote", "check_arena"]},
+                "subproblem": {"type": "string", "default": "", "description": "Subproblem ID, e.g. 'q1', 'q2'"},
+                "model_role": {"type": "string", "default": "candidate", "enum": ["baseline", "candidate", "improved", "final", "ablation", "sensitivity"]},
+                "method_id": {"type": "string", "default": ""},
+                "metrics": {"type": "object", "description": "Quantitative metrics dict (required when action='log')"},
+                "code_file": {"type": "string", "default": ""},
+                "data_file": {"type": "string", "default": ""},
+                "seed": {"type": "integer", "default": 42},
+                "constraints_ok": {"type": "boolean", "default": True},
+                "max_violation": {"type": "number", "default": 0.0},
+                "runtime_sec": {"type": "number"},
+                "notes": {"type": "string", "default": ""},
+                "artifacts": {"type": "array", "items": {"type": "string"}, "default": []},
+                "run_id": {"type": "string", "default": ""},
+                "primary_metric": {"type": "string", "default": ""},
+                "lower_is_better": {"type": "boolean", "default": True},
+            },
+            "required": ["workspace"],
+        },
+    },
+    {
+        "name": "verify_claim_trace",
+        "description": "Verify `CLAIM_TRACE.md` and `PARAMETER_SOURCES.json` (L1-L4) against `EXPERIMENT_LEDGER.jsonl` and the paper manuscript ('claims'), score a workspace on the 100-point 6-dimension ModelingJudge rubric ('eval_judge'), list ModelingBench-Mini cases ('benchmarks'), or run the quantitative Recall@3/MRR modeling retrieval benchmark ('retrieval_eval').",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "workspace": {"type": "string", "default": "", "description": "Absolute path to competition workspace directory (required for mode='claims' or 'eval_judge')"},
+                "mode": {"type": "string", "default": "claims", "enum": ["claims", "eval_judge", "benchmarks", "retrieval_eval"]},
+            },
         },
     },
 ]
@@ -892,6 +995,176 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         else:
             res = {"ok": False, "error": f"Unknown action: {action}"}
         return [_text_block(res)], not bool(res.get("ok"))
+
+    if name == "recommend_modeling_methods":
+        mode = (args.get("mode") or "recommend").strip()
+        if mode == "catalog":
+            res = modeling_kb.get_modeling_catalog(domain=args.get("task_family") or args.get("domain", ""))
+        elif mode == "search":
+            res = modeling_kb.search_modeling_methods(
+                args.get("query", ""),
+                domain=args.get("domain", ""),
+                task_family=args.get("task_family", ""),
+                decision_type=args.get("decision_type", ""),
+                objective_count=args.get("objective_count", ""),
+                uncertainty_mode=args.get("uncertainty_mode", ""),
+                data_structure=args.get("data_structure", ""),
+                sample_size=args.get("sample_size"),
+                role_tier=args.get("role_tier", ""),
+                limit=int(args.get("limit", 8)),
+            )
+        elif mode == "get":
+            res = modeling_kb.get_modeling_method(args.get("method_id", ""))
+        elif mode == "algorithms":
+            res = modeling_kb.list_reusable_algorithms(args.get("task_family") or args.get("domain", ""))
+        elif mode == "algorithm_spec":
+            res = modeling_kb.get_algorithm_spec(args.get("algo_ref") or args.get("method_id", ""))
+        else:
+            ws_raw = (args.get("workspace") or "").strip()
+            res = modeling_kb.recommend_modeling_methods(
+                args.get("query", ""),
+                domain=args.get("domain", ""),
+                task_family=args.get("task_family", ""),
+                decision_type=args.get("decision_type", ""),
+                objective_count=args.get("objective_count", ""),
+                uncertainty_mode=args.get("uncertainty_mode", ""),
+                data_structure=args.get("data_structure", ""),
+                sample_size=args.get("sample_size"),
+                data_profile=args.get("data_profile"),
+                workspace=Path(ws_raw) if ws_raw else None,
+                limit=int(args.get("limit", 3)),
+            )
+        return [_text_block(res)], not bool(res.get("ok"))
+
+    if name == "probe_modeling_risks":
+        ws = Path(args["workspace"]).resolve()
+        mode = (args.get("mode") or "both").strip()
+        out: dict[str, Any] = {"ok": True, "workspace": str(ws), "mode": mode}
+        if mode in ("both", "risk_probe"):
+            cli_args = [str(ws), "--json"]
+            if not bool(args.get("write_report", True)):
+                cli_args.append("--no-write")
+            proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "model_risk_probe.py", cli_args, cwd=ws, capture=True, timeout=60)
+            try:
+                rp = json.loads(proc.stdout)
+            except Exception:
+                rp = {"ok": proc.returncode in (0, 2), "returncode": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
+            out["risk_probe"] = rp
+            if proc.returncode not in (0, 2):
+                out["ok"] = False
+        if mode in ("both", "math_sanity"):
+            proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "math_sanity_check.py", [str(ws), "--json"], cwd=ws, capture=True, timeout=60)
+            try:
+                ms = json.loads(proc.stdout)
+            except Exception:
+                ms = {"ok": proc.returncode in (0, 2), "returncode": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
+            out["math_sanity"] = ms
+            if proc.returncode not in (0, 2):
+                out["ok"] = False
+        return [_text_block(out)], not bool(out["ok"])
+
+    if name == "record_modeling_decision":
+        ws = Path(args["workspace"])
+        action = (args.get("action") or "list").strip()
+        if action == "list":
+            res = decisions.list_decisions(ws)
+        elif action == "propose":
+            res = decisions.propose_decision(
+                ws,
+                args.get("decision_id", ""),
+                stage=args.get("stage", "modeling"),
+                title=args.get("title", ""),
+                question=args.get("question", ""),
+                options=args.get("options"),
+                recommended=args.get("recommended", ""),
+                context=args.get("context", ""),
+            )
+        elif action == "choose":
+            res = decisions.record_decision(
+                ws,
+                args.get("decision_id", ""),
+                args.get("chosen_option", ""),
+                rationale=args.get("rationale", ""),
+                actor=args.get("actor", "user"),
+                rejected_reasons=args.get("rejected_reasons"),
+                stage=args.get("stage", "modeling"),
+                title=args.get("title", ""),
+                question=args.get("question", ""),
+                options=args.get("options"),
+            )
+        else:
+            res = {"ok": False, "error": f"Unknown action: {action}"}
+        return [_text_block(res)], not bool(res.get("ok"))
+
+    if name == "manage_experiments":
+        ws = Path(args["workspace"]).resolve()
+        action = (args.get("action") or "list").strip()
+        if action == "list":
+            res = experiments.list_experiments(
+                ws,
+                subproblem=args.get("subproblem", ""),
+                role=args.get("model_role", "") if args.get("model_role") and "model_role" in args else "",
+            )
+            return [_text_block(res)], not bool(res.get("ok"))
+        if action == "log":
+            res = experiments.log_experiment(
+                ws,
+                args.get("subproblem", "q1"),
+                args.get("model_role", "candidate"),
+                args.get("method_id", "custom"),
+                args.get("metrics") or {},
+                code_file=args.get("code_file", ""),
+                data_file=args.get("data_file", ""),
+                seed=args.get("seed", 42),
+                constraints_ok=bool(args.get("constraints_ok", True)),
+                max_violation=float(args.get("max_violation", 0.0)),
+                runtime_sec=args.get("runtime_sec"),
+                notes=args.get("notes", ""),
+                artifacts=args.get("artifacts"),
+                run_id=args.get("run_id", ""),
+            )
+            return [_text_block(res)], not bool(res.get("ok"))
+        if action == "compare":
+            res = experiments.compare_subproblem(
+                ws,
+                args.get("subproblem", "q1"),
+                primary_metric=args.get("primary_metric", ""),
+                lower_is_better=bool(args.get("lower_is_better", True)),
+            )
+            return [_text_block(res)], not bool(res.get("ok"))
+        if action == "promote":
+            res = experiments.promote_experiment(ws, args.get("run_id", ""), notes=args.get("notes", ""))
+            return [_text_block(res)], not bool(res.get("ok"))
+        if action == "check_arena":
+            proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "baseline_arena_check.py", ["--root", str(ws), "--json"], cwd=ws, capture=True, timeout=60)
+            try:
+                payload = json.loads(proc.stdout)
+            except Exception:
+                payload = {"ok": proc.returncode in (0, 2), "returncode": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
+            return [_text_block(payload)], proc.returncode not in (0, 2)
+        return [_text_block({"ok": False, "error": f"Unknown action: {action}"})], True
+
+    if name == "verify_claim_trace":
+        mode = (args.get("mode") or "claims").strip()
+        if mode == "benchmarks":
+            res = eval_judge.list_benchmark_cases()
+            return [_text_block(res)], not bool(res.get("ok"))
+        if mode == "retrieval_eval":
+            res = eval_judge.evaluate_modeling_retrieval()
+            return [_text_block(res)], not bool(res.get("ok"))
+        ws_raw = (args.get("workspace") or "").strip()
+        if not ws_raw:
+            return [_text_block({"ok": False, "error": f"`workspace` is required when mode='{mode}'"})], True
+        ws = Path(ws_raw).resolve()
+        if mode == "eval_judge":
+            res = eval_judge.evaluate_workspace(ws)
+            return [_text_block(res)], not bool(res.get("ok"))
+        proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "claim_trace_check.py", [str(ws), "--json"], cwd=ws, capture=True, timeout=60)
+        try:
+            payload = json.loads(proc.stdout)
+        except Exception:
+            payload = {"ok": proc.returncode in (0, 2), "returncode": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
+        return [_text_block(payload)], proc.returncode not in (0, 2)
 
     return [_text_block({"error": f"Unknown tool: {name}"})], True
 
