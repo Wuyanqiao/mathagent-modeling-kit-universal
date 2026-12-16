@@ -10,6 +10,8 @@ __pycache__/
 .venv/
 venv/
 dist/
+# Word export loads the vendored runtime distributions directly.
+!vendor/tools/docx-cn-engine/node_modules/**/dist/
 build/
 *.egg-info/
 

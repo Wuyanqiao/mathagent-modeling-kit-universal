@@ -33,25 +33,191 @@ try:
 except Exception:
     pass
 
-_NUM_RE = re.compile(r"[-+]?\d+(?:,\d{3})*(?:\.\d+)?")
+_NONFINITE_RE = re.compile(r"(?<![A-Za-z0-9_])[+-]?(?:nan|inf|infinity)(?![A-Za-z0-9_])", re.I)
+_MALFORMED_NUM_RE = re.compile(
+    r"(?:(?<![A-Za-z0-9_])[+-]{2,}(?:\d|\.\d))"
+    r"|(?:\d+\.\d*\.)"
+    r"|(?:\.\d+\.)"
+    r"|(?:\.\d+,\d)"
+    r"|(?:\d+,(?=\d)(?!\d{3}(?:,\d{3})*(?:\.\d+)?(?![0-9,])))"
+    r"|(?:\d{4,},\d)"
+    r"|(?:\d[eE](?:[+-](?!\d)|(?=$|[\s,;)\]])))"
+    r"|(?:\d[eE][+-]?\d+\.\d)"
+)
+_NUM_RE = re.compile(
+    r"(?<![A-Za-z0-9_.,+-])[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?"
+)
+_MISSING_RUN_ID_TOKENS = {"", "-", "n/a", "na", "none", "null", "tbd"}
+_SENS_NAME_RE = re.compile(r"(?:sensitiv|robust|tornado|sobol|perturb|(?<![a-z])oat(?![a-z])|param(?:eter)?_sweep)", re.I)
+_SUB_CONTAINER_RE = re.compile(r"^(?:q|p|problem_?|subproblem_?)\d+$", re.I)
+_NON_RESULT_JSONS = {"experiment_summary", "figure_sources"}
+_SENS_LIST_KEYS = {
+    "ranked_parameters",
+    "indices",
+    "parameters",
+    "tested_parameters",
+    "swept_parameters",
+    "param_names",
+    "params",
+}
+_SENS_META_KEYS = _SENS_LIST_KEYS | {
+    "ok", "status", "base_output", "rel_delta", "n_base", "variance",
+    "n_samples", "mean", "std", "median", "ci_95", "var_upper", "cvar_upper",
+    "feasibility_rate", "method", "notes", "note", "run_id", "subproblem",
+    "summary", "schema_version", "updated_at", "total_runs", "subproblems",
+    "baseline_run_id", "primary_metric", "lower_is_better", "recommended_winner",
+    "comparisons", "metrics",
+}
 
 
-def _load_ledger_map(ws: Path) -> dict[str, dict[str, Any]]:
+def _is_finite_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
+
+
+def _load_ledger_state(ws: Path) -> tuple[bool, dict[str, dict[str, Any]], dict[str, int], list[dict[str, Any]]]:
     lp = ws / "EXPERIMENT_LEDGER.jsonl"
-    out: dict[str, dict[str, Any]] = {}
     if not lp.is_file():
-        return out
+        return False, {}, {}, []
+    out: dict[str, dict[str, Any]] = {}
+    counts: dict[str, int] = {}
+    entries: list[dict[str, Any]] = []
     for ln in lp.read_text(encoding="utf-8", errors="replace").splitlines():
         ln = ln.strip()
         if not ln:
             continue
         try:
             obj = json.loads(ln)
-            if isinstance(obj, dict) and obj.get("run_id"):
-                out[str(obj["run_id"])] = obj
+            if isinstance(obj, dict):
+                entries.append(obj)
+                raw_rid = obj.get("run_id")
+                if raw_rid is not None:
+                    rid = str(raw_rid).strip()
+                    if rid:
+                        counts[rid] = counts.get(rid, 0) + 1
+                        if rid not in out:
+                            out[rid] = obj
         except json.JSONDecodeError:
             continue
-    return out
+    dups = {rid: cnt for rid, cnt in counts.items() if cnt > 1}
+    return True, out, dups, entries
+
+
+def _load_ledger_map(ws: Path) -> dict[str, dict[str, Any]]:
+    return _load_ledger_state(ws)[1]
+
+
+def _extract_params_from_sens_obj(obj: Any, out: set[str], *, top_level_map: bool = False) -> None:
+    if isinstance(obj, list):
+        for el in obj:
+            if isinstance(el, str) and el.strip():
+                out.add(el.strip().lower())
+            elif isinstance(el, dict):
+                if el.get("tested") is False or el.get("sensitivity_tested") is False:
+                    continue
+                for fld in ("parameter", "param", "name", "symbol"):
+                    val = el.get(fld)
+                    if isinstance(val, str) and val.strip():
+                        out.add(val.strip().lower())
+                for lk in _SENS_LIST_KEYS:
+                    if lk in el:
+                        _extract_params_from_sens_obj(el[lk], out, top_level_map=False)
+        return
+
+    if not isinstance(obj, dict):
+        return
+
+    if obj.get("tested") is False or obj.get("sensitivity_tested") is False:
+        return
+    for fld in ("parameter", "param"):
+        val = obj.get(fld)
+        if isinstance(val, str) and val.strip():
+            out.add(val.strip().lower())
+
+    for lk in _SENS_LIST_KEYS:
+        if lk not in obj:
+            continue
+        val = obj[lk]
+        if isinstance(val, list):
+            _extract_params_from_sens_obj(val, out, top_level_map=False)
+        elif isinstance(val, dict):
+            for pk, pv in val.items():
+                pkl = str(pk).strip().lower()
+                if pkl and pkl not in _SENS_META_KEYS:
+                    if pv is not None and pv is not False and not (isinstance(pv, dict) and (pv.get("tested") is False or pv.get("sensitivity_tested") is False)):
+                        out.add(pkl)
+                if isinstance(pv, (dict, list)):
+                    _extract_params_from_sens_obj(pv, out, top_level_map=False)
+
+    for k, v in obj.items():
+        if k in _SENS_LIST_KEYS:
+            continue
+        kl = str(k).strip().lower()
+        if isinstance(v, dict):
+            if _SENS_NAME_RE.search(kl) or _SUB_CONTAINER_RE.fullmatch(kl):
+                _extract_params_from_sens_obj(v, out, top_level_map=True)
+            elif top_level_map and kl and kl not in _SENS_META_KEYS:
+                if v and v.get("tested") is not False and v.get("sensitivity_tested") is not False:
+                    out.add(kl)
+                _extract_params_from_sens_obj(v, out, top_level_map=False)
+        elif isinstance(v, list) and _SENS_NAME_RE.search(kl):
+            _extract_params_from_sens_obj(v, out, top_level_map=False)
+        elif top_level_map and kl not in _SENS_META_KEYS and _is_finite_number(v):
+            out.add(kl)
+
+
+def _collect_sensitivity_params(ws: Path, ledger_entries: list[dict[str, Any]]) -> set[str]:
+    tested: set[str] = set()
+    sens_artifact_paths: set[Path] = set()
+    for entry in ledger_entries:
+        if str(entry.get("model_role") or "").strip().lower() == "sensitivity":
+            _extract_params_from_sens_obj(entry.get("metrics"), tested)
+            for art in (entry.get("artifacts") or []):
+                if isinstance(art, str) and art.strip():
+                    ap = Path(art.strip())
+                    ap = ap if ap.is_absolute() else (ws / ap)
+                    if ap.suffix.lower() == ".json" and ap.resolve().is_relative_to(ws) and ap.is_file():
+                        sens_artifact_paths.add(ap.resolve())
+
+    def _walk_for_sens_sections(obj: Any) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if _SENS_NAME_RE.search(str(k)):
+                    _extract_params_from_sens_obj(v, tested, top_level_map=True)
+                elif isinstance(v, (dict, list)):
+                    _walk_for_sens_sections(v)
+        elif isinstance(obj, list):
+            for el in obj:
+                if isinstance(el, (dict, list)):
+                    _walk_for_sens_sections(el)
+
+    fig_dir = ws / "figures"
+    json_files: list[Path] = []
+    seen_files: set[Path] = set()
+    if fig_dir.is_dir():
+        for pf in sorted(fig_dir.glob("*.json")):
+            rp = pf.resolve()
+            if rp not in seen_files:
+                seen_files.add(rp)
+                json_files.append(pf)
+    for ap in sorted(sens_artifact_paths):
+        if ap not in seen_files:
+            seen_files.add(ap)
+            json_files.append(ap)
+
+    for pf in json_files:
+        stem_low = pf.stem.lower()
+        if stem_low in _NON_RESULT_JSONS or stem_low.endswith("_arena"):
+            continue
+        try:
+            data = json.loads(pf.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        is_sens_file = bool(_SENS_NAME_RE.search(stem_low)) or (pf.resolve() in sens_artifact_paths)
+        if is_sens_file:
+            _extract_params_from_sens_obj(data, tested, top_level_map=True)
+        else:
+            _walk_for_sens_sections(data)
+    return tested
 
 
 def _load_results_pool(ws: Path) -> dict[str, Any]:
@@ -135,20 +301,45 @@ def _parse_claim_table(md_text: str) -> list[dict[str, str]]:
     return claims
 
 
-def _extract_first_number(raw: str) -> tuple[float | None, str, int]:
-    m = _NUM_RE.search(raw or "")
+def _extract_claimed_number(raw: str) -> tuple[float | None, str, int, str]:
+    text = (raw or "").strip()
+    if not text:
+        return None, "", 0, "empty claimed value"
+    if _NONFINITE_RE.search(text):
+        return None, "", 0, "non-finite numeric value"
+    if _MALFORMED_NUM_RE.search(text):
+        return None, "", 0, "malformed numeric literal"
+    m = _NUM_RE.search(text)
     if not m:
-        return None, "", 0
+        return None, "", 0, "no numeric value found"
     tok = m.group(0)
     clean = tok.replace(",", "")
-    decimals = len(clean.split(".")[1]) if "." in clean else 0
-    return float(clean), tok, decimals
+    try:
+        val = float(clean)
+    except ValueError:
+        return None, "", 0, "unparseable numeric value"
+    if not math.isfinite(val):
+        return None, "", 0, "non-finite numeric value"
+    low_clean = clean.lower()
+    if "e" in low_clean:
+        mantissa, exp_s = low_clean.split("e", 1)
+        mant_dec = len(mantissa.split(".")[1]) if "." in mantissa else 0
+        decimals = mant_dec - int(exp_s)
+    else:
+        decimals = len(clean.split(".")[1]) if "." in clean else 0
+    return val, tok, decimals, ""
+
+
+def _extract_first_number(raw: str) -> tuple[float | None, str, int]:
+    val, tok, dec, _ = _extract_claimed_number(raw)
+    return val, tok, dec
 
 
 def _numbers_match(claimed: float, actual: float, decimals: int) -> bool:
-    round_tol = 0.55 * (10.0 ** (-decimals))
-    rel_tol = max(abs(actual) * 0.005, 1e-6)
-    return abs(claimed - actual) <= max(round_tol, rel_tol)
+    if not (math.isfinite(claimed) and math.isfinite(actual)):
+        return False
+    eff_dec = max(-300, min(300, decimals))
+    return abs(claimed - actual) <= 0.5 * (10.0 ** (-eff_dec)) + math.ulp(actual)
 
 
 def _read_manuscript(ws: Path) -> tuple[str, str]:
@@ -162,18 +353,18 @@ def _read_manuscript(ws: Path) -> tuple[str, str]:
 def _number_present_in_paper(paper_text: str, raw_num_tok: str, claimed_val: float, decimals: int) -> bool:
     if not paper_text:
         return True  # No manuscript yet -> skip paper substring check
-    if raw_num_tok and raw_num_tok in paper_text:
-        return True
-    no_comma = raw_num_tok.replace(",", "")
-    if no_comma and no_comma in paper_text:
-        return True
-    # Numeric fallback scan (handles e.g. 12.30 vs 12.3)
+    for tok in (raw_num_tok, raw_num_tok.replace(",", "")):
+        if tok and re.search(rf"(?<![0-9.-]){re.escape(tok)}(?![0-9]|\.\d)", paper_text):
+            return True
+    # Numeric fallback scan (handles e.g. 12.30 vs 12.3, or 1.25e-3 vs 0.00125)
+    eff_dec = max(-300, min(300, decimals))
+    tol = max(0.55 * (10.0 ** (-eff_dec)), 1e-6)
     for m in _NUM_RE.finditer(paper_text):
         try:
             v = float(m.group(0).replace(",", ""))
         except ValueError:
             continue
-        if math.isfinite(v) and abs(v - claimed_val) <= max(0.55 * (10.0 ** (-decimals)), 1e-6):
+        if math.isfinite(v) and abs(v - claimed_val) <= tol:
             return True
     return False
 
@@ -182,7 +373,7 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
     ws = ws.resolve()
     claim_p = ws / "CLAIM_TRACE.md"
     param_p = ws / "PARAMETER_SOURCES.json"
-    ledger = _load_ledger_map(ws)
+    ledger_present, ledger, duplicate_run_ids, ledger_entries = _load_ledger_state(ws)
     results_pool = _load_results_pool(ws)
 
     if not claim_p.is_file() and not param_p.is_file() and not ledger:
@@ -200,6 +391,13 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
     param_errors: list[dict[str, Any]] = []
     claims_checked = 0
     paper_rel, paper_text = _read_manuscript(ws)
+
+    for dup_rid, cnt in sorted(duplicate_run_ids.items()):
+        errors.append({
+            "claim_id": "EXPERIMENT_LEDGER",
+            "code": "duplicate_run_id",
+            "message": f"Duplicate run_id '{dup_rid}' appears {cnt} times in EXPERIMENT_LEDGER.jsonl.",
+        })
 
     if ledger and not claim_p.is_file() and paper_rel:
         errors.append({
@@ -222,46 +420,69 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
             })
         for cl in claims:
             cid = cl["claim_id"]
-            rid = cl["run_id"]
-            rkey = cl["result_key"]
-            c_val, c_tok, c_dec = _extract_first_number(cl["claimed_value"])
+            rid = (cl["run_id"] or "").strip()
+            rkey = (cl["result_key"] or "").strip()
+            c_val, c_tok, c_dec, c_err = _extract_claimed_number(cl["claimed_value"])
 
-            # 1. Verify run_id in ledger (if ledger exists & rid provided)
+            # 1. Verify run_id in ledger (strict when ledger is present)
             actual_val: float | None = None
-            if rid and rid != "-":
-                if ledger and rid not in ledger:
+            run_id_invalid = False
+            if ledger_present:
+                if rid.lower() in _MISSING_RUN_ID_TOKENS:
+                    run_id_invalid = True
+                    errors.append({
+                        "claim_id": cid,
+                        "code": "missing_run_id",
+                        "message": f"Claim '{cid}' is missing run_id while EXPERIMENT_LEDGER.jsonl is present.",
+                    })
+                elif rid in duplicate_run_ids:
+                    run_id_invalid = True
+                    errors.append({
+                        "claim_id": cid,
+                        "code": "duplicate_run_id",
+                        "message": f"run_id '{rid}' is duplicated in EXPERIMENT_LEDGER.jsonl; cannot verify claim unambiguously.",
+                    })
+                elif rid not in ledger:
+                    run_id_invalid = True
                     errors.append({
                         "claim_id": cid,
                         "code": "unknown_run_id",
                         "message": f"run_id '{rid}' not found in EXPERIMENT_LEDGER.jsonl.",
                     })
-                elif rid in ledger:
+                else:
                     entry = ledger[rid]
                     v = _resolve_key(entry.get("metrics") or {}, rkey)
                     if v is None:
                         v = _resolve_key(entry, rkey)
-                    if isinstance(v, (int, float)):
+                    if _is_finite_number(v):
                         actual_val = float(v)
 
-            # 2. Fallback lookup in figures/*.json
-            if actual_val is None and rkey and rkey != "-":
+            # Only legacy workspaces without a ledger can use the unscoped JSON pool.
+            if not ledger_present and rkey and rkey != "-":
                 v = _resolve_key(results_pool, rkey)
-                if isinstance(v, (int, float)):
+                if _is_finite_number(v):
                     actual_val = float(v)
 
-            if c_val is not None:
-                if actual_val is None:
-                    errors.append({
-                        "claim_id": cid,
-                        "code": "unresolvable_result_key",
-                        "message": f"Could not resolve numeric value for result_key '{rkey}' (run_id='{rid}').",
-                    })
-                elif not _numbers_match(c_val, actual_val, c_dec):
-                    errors.append({
-                        "claim_id": cid,
-                        "code": "value_mismatch",
-                        "message": f"Claimed value {c_val} != computed value {actual_val} (run_id='{rid}', key='{rkey}').",
-                    })
+            if c_val is None:
+                errors.append({
+                    "claim_id": cid,
+                    "code": "invalid_claimed_value",
+                    "message": f"Claimed value '{cl['claimed_value']}' is not a valid finite number ({c_err}).",
+                })
+            else:
+                if not run_id_invalid:
+                    if actual_val is None:
+                        errors.append({
+                            "claim_id": cid,
+                            "code": "unresolvable_result_key",
+                            "message": f"Could not resolve numeric value for result_key '{rkey}' (run_id='{rid}').",
+                        })
+                    elif not _numbers_match(c_val, actual_val, c_dec):
+                        errors.append({
+                            "claim_id": cid,
+                            "code": "value_mismatch",
+                            "message": f"Claimed value {c_val} != computed value {actual_val} (run_id='{rid}', key='{rkey}').",
+                        })
                 if paper_text and not _number_present_in_paper(paper_text, c_tok, c_val, c_dec):
                     errors.append({
                         "claim_id": cid,
@@ -274,11 +495,19 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
         try:
             pdata = json.loads(param_p.read_text(encoding="utf-8"))
         except Exception as exc:
-            param_errors.append({"parameter": "PARAMETER_SOURCES.json", "message": f"Invalid JSON: {exc}"})
+            param_errors.append({"parameter": "PARAMETER_SOURCES.json", "code": "invalid_json", "message": f"Invalid JSON: {exc}"})
             pdata = {}
-        sens_blob = json.dumps(results_pool, ensure_ascii=False).lower()
-        for item in (pdata.get("parameters") or []):
+        if not isinstance(pdata, dict):
+            param_errors.append({"parameter": "PARAMETER_SOURCES.json", "code": "invalid_schema", "message": "PARAMETER_SOURCES.json root must be a JSON object."})
+            pdata = {}
+        tested_sens_params = _collect_sensitivity_params(ws, ledger_entries)
+        parameters = pdata.get("parameters", [])
+        if not isinstance(parameters, list):
+            param_errors.append({"parameter": "parameters", "code": "invalid_schema", "message": "parameters must be a list."})
+            parameters = []
+        for item in parameters:
             if not isinstance(item, dict):
+                param_errors.append({"parameter": "parameters", "code": "invalid_schema", "message": "Every parameter must be an object."})
                 continue
             lvl = str(item.get("level") or "").upper()
             pname = str(item.get("name") or item.get("symbol") or "unknown")
@@ -289,7 +518,12 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
                     "message": f"L2 literature/yearbook parameter '{pname}' must record `source`/`doi`/`url`.",
                 })
             if lvl.startswith("L4"):
-                tested = bool(item.get("sensitivity_tested")) or (pname.lower() in sens_blob)
+                candidates = {
+                    str(item.get(f) or "").strip().lower()
+                    for f in ("name", "symbol")
+                    if isinstance(item.get(f), str) and str(item.get(f)).strip()
+                }
+                tested = (item.get("sensitivity_tested") is True) or bool(candidates & tested_sens_params)
                 if not tested:
                     param_errors.append({
                         "parameter": pname,

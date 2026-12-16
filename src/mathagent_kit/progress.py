@@ -21,6 +21,24 @@ STAGES: list[dict[str, str]] = [
 ]
 STAGE_IDS = [s["id"] for s in STAGES]
 
+_EXCLUDED_FIG_SUBDIRS = frozenset({"__pycache__", "candidates", "rejected"})
+_RENDERED_FIG_EXTS: tuple[str, ...] = (".png", ".pdf", ".svg", ".webp", ".jpg", ".jpeg")
+
+
+def _is_excluded_figure_rel(rel_parts: tuple[str, ...]) -> bool:
+    """Exclude non-formal figure files (variant candidates, rejected/internal _* dirs, dotfiles, helper grids)."""
+    if not rel_parts:
+        return True
+    for part in rel_parts[:-1]:
+        if part.startswith((".", "_")) or part.lower() in _EXCLUDED_FIG_SUBDIRS:
+            return True
+    fname = rel_parts[-1]
+    if fname.startswith((".", "_")):
+        return True
+    if Path(fname).stem.endswith(("_grid", "_raw")):
+        return True
+    return False
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
@@ -110,15 +128,6 @@ def read_recent_events(ws: Path, limit: int = 60) -> list[dict[str, Any]]:
     return out
 
 
-def _preview_port_alive(port: int) -> bool:
-    import socket
-    try:
-        with socket.create_connection(("127.0.0.1", int(port)), timeout=0.15):
-            return True
-    except OSError:
-        return False
-
-
 def has_substantive_artifact(ws: Path) -> bool:
     """Return True once the workspace has at least one real competition deliverable or figure."""
     ws = ws.resolve()
@@ -128,22 +137,14 @@ def has_substantive_artifact(ws: Path) -> bool:
             return True
     fig_dir = ws / "figures"
     if fig_dir.is_dir():
-        for ext in ("*.png", "*.pdf", "*.svg", "*.webp", "*.jpg", "*.drawio"):
-            if any(fig_dir.glob(ext)):
-                return True
+        for ext in ("*.png", "*.pdf", "*.svg", "*.webp", "*.jpg", "*.jpeg", "*.drawio"):
+            for p in fig_dir.glob(ext):
+                if p.is_file() and not _is_excluded_figure_rel((p.name,)):
+                    return True
     code_dir = ws / "code"
     if code_dir.is_dir() and any(code_dir.glob("*.py")):
         return True
     return False
-
-
-def maybe_auto_open_preview(ws: Path) -> dict[str, Any] | None:
-    """No-popup policy: never auto-open browser windows; only report existing silent preview server if running."""
-    ws = ws.resolve()
-    srv = _read_json(ws / ".mh" / "preview_server.json", default=None)
-    if isinstance(srv, dict) and srv.get("port") and _preview_port_alive(int(srv["port"])):
-        return srv
-    return None
 
 
 def update_progress(
@@ -200,7 +201,6 @@ def update_progress(
 
     _atomic_write_json(ws / ".mh" / "progress.json", doc)
     append_event(ws, "progress", f"[{st}] -> {status_norm}" + (f": {note}" if note else ""), stage=st)
-    maybe_auto_open_preview(ws)
     snap = scan_workspace_snapshot(ws)
     if write_markdown:
         write_progress_markdown(ws, snap)
@@ -242,7 +242,6 @@ def record_gate_result(ws: Path, gate_res: dict[str, Any]) -> None:
         except Exception:
             pass
     else:
-        maybe_auto_open_preview(ws)
         write_progress_markdown(ws)
 
 
@@ -276,17 +275,20 @@ def scan_workspace_snapshot(ws: Path) -> dict[str, Any]:
     gate_results = _read_json(ws / ".mh" / "gate_results.json", default={}) or {}
     vision_ledger = _read_json(ws / ".mh" / "vision_ledger.json", default={}) or {}
     fig_sources = _read_json(ws / "figures" / "FIGURE_SOURCES.json", default={}) or {}
-    preview_srv = _read_json(ws / ".mh" / "preview_server.json", default=None)
 
     # Scan files by category
-    def list_rel(folder: Path, exts: tuple[str, ...]) -> list[dict[str, Any]]:
+    def list_rel(folder: Path, exts: tuple[str, ...], *, formal_figures: bool = False) -> list[dict[str, Any]]:
         if not folder.is_dir():
             return []
         items = []
         for p in sorted(folder.rglob("*")):
             if not p.is_file():
                 continue
-            if any(part.startswith(".") or part == "__pycache__" for part in p.relative_to(folder).parts):
+            rel_parts = p.relative_to(folder).parts
+            if formal_figures:
+                if _is_excluded_figure_rel(rel_parts):
+                    continue
+            elif any(part.startswith(".") or part == "__pycache__" for part in rel_parts):
                 continue
             if exts and p.suffix.lower() not in exts:
                 continue
@@ -302,7 +304,11 @@ def scan_workspace_snapshot(ws: Path) -> dict[str, Any]:
 
     code_files = list_rel(ws / "code", (".py", ".m", ".r", ".jl", ".sh"))
     data_results = list_rel(ws / "code", (".json", ".csv", ".xlsx", ".tsv")) + list_rel(ws / "results", (".json", ".csv", ".xlsx", ".md"))
-    figure_files = list_rel(ws / "figures", (".png", ".pdf", ".svg", ".webp", ".jpg", ".jpeg", ".drawio", ".html", ".tex"))
+    figure_files = list_rel(
+        ws / "figures",
+        (".png", ".pdf", ".svg", ".webp", ".jpg", ".jpeg", ".drawio", ".html", ".tex"),
+        formal_figures=True,
+    )
 
     # Attach vision QC status and source provenance to figures
     ledger_records = vision_ledger.get("records", {}) if isinstance(vision_ledger, dict) else {}
@@ -341,8 +347,10 @@ def scan_workspace_snapshot(ws: Path) -> dict[str, Any]:
                 "mtime": round(st.st_mtime, 1),
             })
 
-    # Auto-inferred completion signals per stage (fills in whenever Agent didn't explicitly call `mma progress`)
-    rendered_figs = [f for f in figure_files if f["ext"] in (".png", ".pdf", ".svg", ".webp", ".jpg")]
+    # Auto-inferred completion signals per stage (count PDF+PNG of the same logical stem once)
+    rendered_figs = [f for f in figure_files if f["ext"] in _RENDERED_FIG_EXTS]
+    rendered_stems = sorted({Path(f["rel_path"]).with_suffix("").as_posix() for f in rendered_figs})
+    drawio_stems = sorted({Path(f["rel_path"]).with_suffix("").as_posix() for f in figure_files if f["ext"] == ".drawio"})
     main_tex = ws / "paper" / "main.tex"
     main_md = ws / "paper" / "main.md"
     main_pdf = ws / "paper" / "main.pdf"
@@ -353,7 +361,7 @@ def scan_workspace_snapshot(ws: Path) -> dict[str, Any]:
         "analysis": (ws / "PROBLEM_ANALYSIS.md").is_file() or (ws / "TOPIC_PLAN.md").is_file(),
         "modeling": (ws / "MODELING_REPORT.md").is_file(),
         "code": len(code_files) > 0,
-        "figures": len(rendered_figs) > 0,
+        "figures": len(rendered_stems) > 0,
         "writing": (main_md.is_file() and word_info["count"] > 30) or (main_tex.is_file() and main_tex.stat().st_size > 1500),
         "compile": main_pdf.is_file() or main_docx.is_file(),
     }
@@ -404,8 +412,9 @@ def scan_workspace_snapshot(ws: Path) -> dict[str, Any]:
             "word_count": word_info["count"],
             "word_unit": word_info["unit"],
             "word_source": word_info["source"],
-            "figure_count": len(rendered_figs),
-            "drawio_count": len([f for f in figure_files if f["ext"] == ".drawio"]),
+            "figure_count": len(rendered_stems),
+            "figure_file_count": len(rendered_figs),
+            "drawio_count": len(drawio_stems),
             "code_count": len(code_files),
             "result_count": len(data_results),
             "gates_passed": sum(1 for g in gate_results.values() if isinstance(g, dict) and g.get("passed")),
@@ -417,7 +426,6 @@ def scan_workspace_snapshot(ws: Path) -> dict[str, Any]:
         "result_files": data_results,
         "gate_results": gate_results,
         "events": events,
-        "preview_server": preview_srv,
     }
 
 
@@ -436,9 +444,6 @@ def write_progress_markdown(ws: Path, snap: dict[str, Any] | None = None) -> Pat
         f"- **总体进度**：**{snap['overall_percent']}%** | **更新时间**：`{snap['updated_at']}`",
         f"- **关键统计**：正文 `{m['word_count']} {m['word_unit']}` · 图表 `{m['figure_count']}` 张 · 代码 `{m['code_count']}` 个 · 数据结果 `{m['result_count']}` 份",
     ]
-    srv = snap.get("preview_server")
-    if isinstance(srv, dict) and srv.get("url"):
-        lines.append(f"- **实时可视化预览台**：{srv['url']}")
 
     lines += [
         "",
@@ -459,14 +464,23 @@ def write_progress_markdown(ws: Path, snap: dict[str, Any] | None = None) -> Pat
             kb = round(d["size"] / 1024, 1)
             lines.append(f"- [{d['rel_path']}](./{d['rel_path']}) （{kb} KB）")
 
-    rendered_figs = [f for f in snap["figures"] if f["ext"] in (".png", ".jpg", ".jpeg", ".webp", ".svg", ".pdf")]
+    rendered_figs = [f for f in snap["figures"] if f["ext"] in _RENDERED_FIG_EXTS]
     if rendered_figs:
-        lines += ["", "## 已产出图表预览", ""]
-        for fg in rendered_figs[:24]:
-            badge = f" · 质检:`{fg['vision_status']}`" if fg.get("vision_status") else ""
-            lines.append(f"- [{fg['rel_path']}](./{fg['rel_path']}){badge}")
-            if fg["ext"] in (".png", ".jpg", ".jpeg", ".webp", ".svg"):
-                lines.append(f"\n  ![{fg['name']}](./{fg['rel_path']})\n")
+        grouped_figs: dict[str, list[dict[str, Any]]] = {}
+        for fg in rendered_figs:
+            stem_key = Path(fg["rel_path"]).with_suffix("").as_posix()
+            grouped_figs.setdefault(stem_key, []).append(fg)
+        lines += ["", "## 已产出正式图表", ""]
+        raster_exts = (".png", ".jpg", ".jpeg", ".webp", ".svg")
+        for stem_key in sorted(grouped_figs.keys())[:24]:
+            entries = grouped_figs[stem_key]
+            primary = next((e for e in entries if e["ext"] in raster_exts), entries[0])
+            fmts = "/".join(sorted(e["ext"].lstrip(".") for e in entries))
+            vision_st = next((e["vision_status"] for e in entries if e.get("vision_status")), None)
+            badge = f" · 质检:`{vision_st}`" if vision_st else ""
+            lines.append(f"- [{primary['rel_path']}](./{primary['rel_path']}) ({fmts}){badge}")
+            if primary["ext"] in raster_exts:
+                lines.append(f"\n  ![{primary['name']}](./{primary['rel_path']})\n")
 
     if snap["events"]:
         lines += ["", "## 最近活动时间线", ""]
@@ -493,9 +507,6 @@ def render_terminal_status(ws: Path) -> str:
     badge = {"passed": "PASS", "running": "RUN ", "failed": "FAIL", "skipped": "SKIP", "pending": "WAIT"}
     for s in snap["stages"]:
         lines.append(f"  [{badge.get(s['status'], 'WAIT')}] {s['order']}. {s['name']:8s} ({s['percent']:3d}%)  {s['note']}")
-    srv = snap.get("preview_server")
-    if isinstance(srv, dict) and srv.get("url"):
-        lines.append(f"\nLive Web Preview: {srv['url']}")
     if snap["events"]:
         lines.append("\nRecent Events:")
         for ev in snap["events"][-5:]:

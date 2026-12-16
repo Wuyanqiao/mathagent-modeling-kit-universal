@@ -16,7 +16,7 @@ prefer_runtime_python_for_compute = true
 
 [image]
 # [可选 1/4] AI 精美插图 / 3D 无字剖面底图生成模型（仅用于概念示意图/3D 机制底图，严禁用于数据图）
-# 留空或 enabled = false 时：自动使用离线 274 套 Matplotlib + 188 套 HTML/DrawIO + TikZ，零报错
+# 留空或 enabled = false 时可用离线 274 套 Matplotlib 配方、188 套 HTML/DrawIO 模板和 TikZ
 # 协议 protocol 支持：
 #   "auto"          = 自动识别（推荐）
 #   "openai-images" = OpenAI 标准 /v1/images/generations & /v1/images/edits（gpt-image-1/1.5、中转站）
@@ -61,5 +61,4 @@ aminer_base_url = "https://datacenter.aminer.cn"
 [defaults]
 figure_lang = "zh"
 default_preset = "cumcm"
-preview_port = 18765
 subagent_mode = "auto"

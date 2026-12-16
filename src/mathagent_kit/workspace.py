@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import shutil
+import stat
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import config, paths, progress
+from . import intake as intake_mod
+from . import paths, progress, startup
+
+GUIDE_BEGIN_MARKER = "<!-- BEGIN MATHAGENT_GENERATED_GUIDE -->"
+GUIDE_END_MARKER = "<!-- END MATHAGENT_GENERATED_GUIDE -->"
 
 _OFFICIAL_RULES_CACHE: dict[str, dict[str, Any]] | None = None
 
@@ -52,7 +60,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/cumcm",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -65,7 +74,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": None,
         "latex_template": None,
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh-docx", "docx-format-check",
         ],
@@ -78,7 +88,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "pdflatex",
         "latex_template": "en/mcm",
         "docx_profile": "competition_mcm.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-en", "comp-compile-en",
         ],
@@ -91,7 +102,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": None,
         "latex_template": None,
         "docx_profile": "competition_mcm.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-en-docx", "docx-format-check",
         ],
@@ -104,7 +116,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/huawei",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-huawei-zh", "comp-compile-zh",
         ],
@@ -117,7 +130,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": None,
         "latex_template": None,
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-huawei-zh-docx", "docx-format-check",
         ],
@@ -130,7 +144,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/mathorcup",
         "docx_profile": "competition_mathorcup.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -143,7 +158,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": None,
         "latex_template": None,
         "docx_profile": "competition_mathorcup.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh-docx", "docx-format-check",
         ],
@@ -157,7 +173,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "latex_template": "zh/mathorcup_bigdata",
         "docx_profile": "competition_mathorcup.json",
         "bigdata": True,
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -170,7 +187,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "pdflatex",
         "latex_template": "en/apmcm",
         "docx_profile": "competition_en.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-en", "comp-compile-en",
         ],
@@ -183,7 +201,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": None,
         "latex_template": None,
         "docx_profile": "competition_en.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-en-docx", "docx-format-check",
         ],
@@ -196,7 +215,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/apmcm_zh",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -209,7 +229,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/stats",
         "docx_profile": "stats_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-stats-topic", "comp-stats-analysis",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -222,7 +243,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": None,
         "latex_template": None,
         "docx_profile": "stats_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-stats-topic", "comp-stats-analysis",
             "paper-figure", "paper-figure-html", "comp-paper-zh-docx", "docx-format-check",
         ],
@@ -235,7 +257,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/shuweibei",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -248,7 +271,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/diangongbei",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -261,7 +285,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/wuyi",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -274,7 +299,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/changsanjiao",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -287,7 +313,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/dongsansheng",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -300,7 +327,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/huashubei",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -313,7 +341,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/huazhong",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -326,7 +355,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "xelatex",
         "latex_template": "zh/default",
         "docx_profile": "competition_zh.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-zh", "comp-compile-zh",
         ],
@@ -339,7 +369,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "tex_engine": "pdflatex",
         "latex_template": "en/default",
         "docx_profile": "competition_en.json",
-        "recommended_skills": [
+        "recommended_skills": ["math-modeling-orchestrator"],
+        "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
             "paper-figure", "paper-figure-html", "comp-paper-en", "comp-compile-en",
         ],
@@ -347,16 +378,115 @@ PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
+# Exact known bytes of the universal 1.x series and the gallery update. Never treat a version string,
+# a filename, or locally supplied metadata as proof an old copy is unmodified.
+_LEGACY_GALLERY_SHA256 = {
+    "plot_utils.py": {
+        "f94d262781d2677750816654239853d8de57335632d034d6fa0759c022f83728",
+        "8b2d578ca8285bed564980591314636f39caf4f0c51b705585045d7ab1285ada",
+    },
+    "gpt_image.py": {
+        "05531713662cd9576a27a406d4923aba0204571b1b49ad1e759d2650720bf167",  # 1.0.2
+        "ff22eb29b98707b960957093876b0a52990a49976020bb92b141e16868556411",  # 1.0.3–4
+    },
+    "figure_recipes_empirical.md": {"bdef6881fe80c43a5fe5d78cfb42fbfc1d60e4c9cba95fbe137e48c2a5fe018f"},
+    "figure_recipes_advanced.md": {
+        "eed2b25609aa2dcde732bca7c6331a5fc7b0a0e4fcd8aef6f5b4d0857bbe77a3",
+        "2d304a93495943f2edbdf1fedc045744066a49510df60fb32c9dad1463cd7fd2",
+        "61241697092d261dc4c8e9950c5c61f225605c7397d3ee5148997ff00e7c4916",
+    },
+    "figure_recipes_competition.md": {"6a114471f72b30f395c1760d0c73821885e05cffa923381fa85bf9d362b58900"},
+    "figure_recipes_academic.md": {"56e1e5c0ec1759d8c99865c7188e52ea9c1898b602f6ef74fa29c5fd0adcbeb9"},
+    "figure_recipes_journal.md": {
+        "ea272466427ad8098cfd5d54e3b22e07633710cb4cb3651554a6c97e8111f26e",
+        "1476a024484812782c3e77ada4a7514dbfaec6c3e6214ebc9a0092c1d63b36d7",
+    },
+    "figure_style_guide.md": {"d099b3f6da7225a86372dc0c5438ce195e1498398c8086bcddece0e59226ac61"},
+    "mcm_ai_figures.md": {"5a6634a7265f7ab86956dcf62f28bb56f2612679ce860992f8287c95604a4df2"},
+}
+
+
+def _is_link(path: Path) -> bool:
+    """Include broken symlinks and Windows junctions on Python 3.11."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def _refresh_gallery_utils(ws: Path, *, authorized: bool) -> dict[str, Any]:
+    """Report stale helpers and migrate only byte-identical, confirmed originals."""
+    updated: list[str] = []
+    preserved: dict[str, str] = {}
+    guidance: list[str] = []
+    backup: Path | None = None
+    for name, hashes in _LEGACY_GALLERY_SHA256.items():
+        target = ws / "_utils" / name
+        source = (paths.VENDOR_TOOLS_DIR if name == "gpt_image.py" else paths.VENDOR_SCRIPTS_DIR) / name
+        try:
+            if _is_link(target) or not target.is_file() or target.stat().st_nlink != 1:
+                preserved[name] = "链接或非常规文件"
+                continue
+            if _is_link(source) or not source.is_file():
+                preserved[name] = "套件源文件缺失或为链接"
+                continue
+            old = target.read_bytes()
+            new = source.read_bytes()
+            if old == new:
+                continue
+            if hashlib.sha256(old).hexdigest() not in hashes:
+                preserved[name] = "本地修改或未知版本"
+                continue
+            if not authorized:
+                preserved[name] = "旧版原件，尚未授权升级"
+                continue
+            if backup is None:
+                backup = Path(tempfile.mkdtemp(prefix="gallery-backup-", dir=ws / ".mh"))
+            with (backup / name).open("xb") as out:
+                out.write(old)
+            # Stage beside the destination for an atomic replacement. A failed
+            # write leaves the old file intact, and never truncates a linked file.
+            staged = tempfile.NamedTemporaryFile(dir=target.parent, delete=False)
+            temp = Path(staged.name)
+            try:
+                with staged:
+                    staged.write(new)
+                shutil.copymode(source, temp)
+                if _is_link(target) or target.read_bytes() != old:
+                    preserved[name] = "升级期间文件发生变化"
+                    continue
+                temp.replace(target)
+                updated.append(name)
+            finally:
+                temp.unlink(missing_ok=True)
+        except OSError as exc:
+            preserved[name] = f"无法安全升级 ({exc})"
+
+    backup_dir = backup.relative_to(ws).as_posix() if backup else ""
+    if updated:
+        guidance.append(f"已刷新 _utils 下的 {', '.join(updated)}。原件备份在 {backup_dir}。")
+    if preserved:
+        detail = "、".join(f"{name}（{reason}）" for name, reason in preserved.items())
+        guidance.append(f"已保留 _utils 下的 {detail}。这些副本可能缺少新版图库功能。")
+        if not authorized:
+            guidance.append("经用户确认后可用 allow_reinit=true 重新初始化，仅升级已识别的未修改原件。")
+        guidance.append("自改或未知版本请与套件 vendor/shared-scripts（gpt_image.py 位于 vendor/tools）逐项对比并手动合并。")
+    return {"updated": updated, "backup_dir": backup_dir, "preserved": preserved, "guidance": guidance}
+
+
 def _copy_tree_no_overwrite(src: Path, dst: Path) -> list[str]:
     copied: list[str] = []
-    if not src.is_dir():
+    if not src.is_dir() or _is_link(dst):
         return copied
     for item in src.rglob("*"):
         if item.is_dir() or "__pycache__" in item.parts or item.suffix == ".pyc":
             continue
         rel = item.relative_to(src)
         target = dst / rel
-        if not target.exists():
+        if not target.exists() and not any(_is_link(dst / part) for part in (rel, *rel.parents)):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(item, target)
             copied.append(str(rel))
@@ -368,7 +498,7 @@ def _populate_utils(workspace: Path) -> tuple[list[str], list[str]]:
     utils_dir = workspace / "_utils"
     utils_dir.mkdir(parents=True, exist_ok=True)
     init_file = utils_dir / "__init__.py"
-    if not init_file.exists():
+    if not init_file.exists() and not _is_link(init_file):
         init_file.write_text("# Auto-generated by mathagent-modeling-kit\n", encoding="utf-8")
 
     copied = _copy_tree_no_overwrite(paths.VENDOR_SCRIPTS_DIR, utils_dir)
@@ -397,21 +527,21 @@ def _populate_utils(workspace: Path) -> tuple[list[str], list[str]]:
     ):
         src = paths.VENDOR_TOOLS_DIR / tool_name
         dst = utils_dir / tool_name
-        if src.is_file() and not dst.exists():
+        if src.is_file() and not dst.exists() and not _is_link(dst):
             shutil.copy2(src, dst)
             copied.append(tool_name)
 
     # Sync HTML figure templates & html_pdf_check.py into workspace/_templates/
-    html_tpl_src = paths.SKILLS_DIR / "pack-modeling-figures" / "paper-figure-html" / "templates"
+    html_tpl_src = paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "paper-figure-html" / "templates"
     tpl_copied = _copy_tree_no_overwrite(html_tpl_src, workspace / "_templates")
-    html_check_src = paths.SKILLS_DIR / "pack-modeling-figures" / "paper-figure-html" / "tools" / "html_pdf_check.py"
-    if html_check_src.is_file() and not (utils_dir / "html_pdf_check.py").exists():
+    html_check_src = paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "paper-figure-html" / "tools" / "html_pdf_check.py"
+    if html_check_src.is_file() and not (utils_dir / "html_pdf_check.py").exists() and not _is_link(utils_dir / "html_pdf_check.py"):
         shutil.copy2(html_check_src, utils_dir / "html_pdf_check.py")
         copied.append("html_pdf_check.py")
 
     # Sync offline audited CNS palettes into workspace/_utils/ so plot_utils works 100% offline
     cns_pal_src = paths.CNS_GALLERY_DIR / "cns_palettes.json"
-    if cns_pal_src.is_file() and not (utils_dir / "cns_palettes.json").exists():
+    if cns_pal_src.is_file() and not (utils_dir / "cns_palettes.json").exists() and not _is_link(utils_dir / "cns_palettes.json"):
         shutil.copy2(cns_pal_src, utils_dir / "cns_palettes.json")
         copied.append("cns_palettes.json")
 
@@ -422,22 +552,90 @@ def _populate_utils(workspace: Path) -> tuple[list[str], list[str]]:
     return copied, tpl_copied
 
 
-def _ingest_data_source(data_source: str, data_dir: Path) -> list[str]:
-    """Copy local problem statement / dataset files referenced by --data-source into workspace/data/."""
-    if not data_source or not data_source.strip():
-        return []
-    src = Path(data_source).expanduser()
-    if not src.exists():
-        return []
-    src_res = src.resolve()
-    dst_res = data_dir.resolve()
-    if src_res == dst_res:
-        return []
+def _is_same_or_descendant(child: Path, ancestor: Path) -> bool:
     try:
-        src_res.relative_to(dst_res)
-        return []  # Already inside workspace/data
+        child.relative_to(ancestor)
+        return True
     except ValueError:
-        pass
+        return False
+
+
+def _validate_data_ingest(
+    data_source: str,
+    ws: Path,
+    *,
+    copy_data: bool = True,
+) -> dict[str, Any]:
+    """Validate local data_source BEFORE any workspace writes.
+
+    Guards against:
+      - Missing filesystem paths
+      - Copying the workspace itself or any ancestor directory into workspace/data/ (recursive copy)
+    And treats paths already inside workspace/data/ (or special tokens pasted/none/workspace_data) as safe no-ops.
+    """
+    raw = (data_source or "").strip()
+    if not raw or raw.lower() in intake_mod.DATA_SOURCE_SPECIAL_TOKENS:
+        return {"ok": True, "action": "skip", "src": None}
+
+    src = Path(raw).expanduser()
+    if not src.exists():
+        return {
+            "ok": False,
+            "code": "missing_data_source",
+            "error": (
+                f"data_source path does not exist: '{data_source}'. "
+                "Provide an existing local file/directory path or explicitly specify 'pasted', 'none', or 'workspace_data'."
+            ),
+        }
+
+    src_res = src.resolve()
+    ws_res = ws.resolve()
+    data_res = (ws_res / "data").resolve()
+
+    if _is_same_or_descendant(src_res, data_res):
+        return {"ok": True, "action": "noop_in_data", "src": src_res}
+
+    if copy_data and src_res.is_dir():
+        if _is_same_or_descendant(ws_res, src_res) or _is_same_or_descendant(data_res, src_res):
+            return {
+                "ok": False,
+                "code": "ancestor_data_source",
+                "error": (
+                    f"Refusing to copy data_source '{data_source}' into '{data_res}': "
+                    "source is the workspace directory itself or an ancestor directory, "
+                    "which would recursively copy the workspace into data/."
+                ),
+            }
+
+    if not (src_res.is_file() or src_res.is_dir()):
+        return {
+            "ok": False,
+            "code": "unsupported_data_source",
+            "error": f"data_source '{data_source}' must be a regular file or directory.",
+        }
+
+    return {
+        "ok": True,
+        "action": "copy" if copy_data else "reference_only",
+        "src": src_res,
+    }
+
+
+def _ingest_data_source(
+    data_source: str,
+    data_dir: Path,
+    *,
+    workspace_dir: Path | None = None,
+) -> list[str]:
+    """Copy local problem statement / dataset files referenced by data_source into workspace/data/."""
+    ws = (workspace_dir or data_dir.parent).resolve()
+    guard = _validate_data_ingest(data_source, ws, copy_data=True)
+    if not guard["ok"]:
+        raise ValueError(guard["error"])
+    if guard["action"] != "copy" or guard["src"] is None:
+        return []
+    src_res: Path = guard["src"]
+    dst_res = data_dir.resolve()
     if src_res.is_file():
         target = dst_res / src_res.name
         if not target.exists():
@@ -450,25 +648,126 @@ def _ingest_data_source(data_source: str, data_dir: Path) -> list[str]:
     return []
 
 
+def _merge_generated_guide(existing_text: str | None, generated_body: str) -> str:
+    """Update only the generated guide block in AGENTS.md / CLAUDE.md without clobbering user content."""
+    managed_block = f"{GUIDE_BEGIN_MARKER}\n{generated_body.strip()}\n{GUIDE_END_MARKER}"
+    if existing_text is None or not existing_text.strip():
+        return managed_block + "\n"
+    existing_text = existing_text.replace("\r\n", "\n").replace("\r", "\n")
+
+    begin_idx = existing_text.find(GUIDE_BEGIN_MARKER)
+    end_idx = existing_text.find(GUIDE_END_MARKER)
+    if begin_idx != -1 and end_idx != -1 and begin_idx < end_idx:
+        end_after = end_idx + len(GUIDE_END_MARKER)
+        prefix = existing_text[:begin_idx]
+        suffix = existing_text[end_after:]
+        merged = prefix + managed_block + suffix
+        return merged if merged.endswith("\n") else merged + "\n"
+
+    # Detect an unmarked legacy MathAgent guide so re-init cleanly removes stale legacy commands
+    # while keeping any user-authored notes appended below it.
+    if (
+        existing_text.startswith("# 数学建模竞赛工作区指南（MathAgent Modeling Kit）")
+        and "\n## 常用统一命令" in existing_text
+        and "\n## 关键产物约定" in existing_text
+    ):
+        prefs_marker = "\n## 本项目用户表单配置\n"
+        p_idx = existing_text.find(prefs_marker)
+        if p_idx != -1:
+            after_prefs = existing_text[p_idx + len(prefs_marker):]
+            lines = after_prefs.splitlines(keepends=True)
+            consumed = 0
+            for ln in lines:
+                if ln.startswith("- ") or not ln.strip():
+                    consumed += len(ln)
+                else:
+                    break
+            tail = after_prefs[consumed:].lstrip("\r\n")
+            if tail:
+                merged = managed_block + "\n\n" + tail
+                return merged if merged.endswith("\n") else merged + "\n"
+            return managed_block + "\n"
+
+    # Pre-existing user-authored AGENTS.md / CLAUDE.md: preserve verbatim and append managed block.
+    return existing_text.rstrip() + "\n\n" + managed_block + "\n"
+
+
+def _detect_existing_project_changes(
+    existing_spec: dict[str, Any],
+    normalized_intake: dict[str, Any],
+) -> list[str]:
+    """Return list of project setting keys that differ between existing writing_spec.json and new intake."""
+    control_keys = set(intake_mod.CONTROL_FIELDS)
+    changed: list[str] = []
+    existing_intake = existing_spec.get("intake")
+    if isinstance(existing_intake, dict):
+        all_keys = sorted((set(existing_intake.keys()) | set(normalized_intake.keys())) - control_keys)
+        for k in all_keys:
+            if existing_intake.get(k) != normalized_intake.get(k):
+                changed.append(k)
+        return changed
+
+    # Existing legacy workspace without structured intake block
+    changed.append("intake(legacy_upgrade)")
+    legacy_map = {
+        "preset": existing_spec.get("preset"),
+        "title": existing_spec.get("title"),
+        "problem_scope": existing_spec.get("problem_scope"),
+        "data_source": existing_spec.get("data_source"),
+        "figure_style": existing_spec.get("figure_style"),
+        "diagram_engine": existing_spec.get("diagram_engine"),
+        "run_mode": existing_spec.get("run_mode"),
+        "subagent_mode": existing_spec.get("subagent_mode"),
+        "fast_mode": existing_spec.get("fast_mode"),
+        "bigdata": existing_spec.get("bigdata"),
+    }
+    for k, old_v in legacy_map.items():
+        if old_v != normalized_intake.get(k):
+            changed.append(k)
+    return changed
+
+
 def _build_agent_guide(
     preset_id: str,
     spec: dict[str, Any],
-    title: str,
-    *,
-    fast_mode: bool = False,
-    bigdata: bool = False,
-    stats_mode: bool = False,
-    problem_scope: str = "",
+    intake_answers: dict[str, Any],
 ) -> str:
     mode = spec["mode"]
     lang = spec["lang"]
     scene = spec["scene"]
     is_docx = mode == "docx"
 
+    title = str(intake_answers.get("title") or "")
+    problem_scope = str(intake_answers.get("problem_scope") or "all")
+    data_source = str(intake_answers.get("data_source") or "")
+    data_copy_policy = str(intake_answers.get("data_copy_policy") or "copy_to_data")
+    figure_style = str(intake_answers.get("figure_style") or "academic")
+    diagram_engine = str(intake_answers.get("diagram_engine") or "html")
+    figure_types = list(intake_answers.get("figure_types") or ["auto"])
+    figure_variants = int(intake_answers.get("figure_variants") or 1)
+    variant_targets = list(intake_answers.get("variant_targets") or [])
+    figure_palette = str(intake_answers.get("figure_palette") or "auto_cns")
+    figure_language = str(intake_answers.get("figure_language") or "follow_preset")
+    figure_layout = str(intake_answers.get("figure_layout") or "single_and_multipanel")
+    figure_reference = str(intake_answers.get("figure_reference") or "offline_gallery")
+    figure_format = str(intake_answers.get("figure_format") or "preset_auto")
+    figure_roles = str(intake_answers.get("figure_roles") or "triplet_required")
+    editable_pptx = bool(intake_answers.get("editable_pptx", False))
+    figure_3d_mode = str(intake_answers.get("figure_3d_mode") or "off")
+    run_mode = str(intake_answers.get("run_mode") or "auto")
+    subagent_mode = str(intake_answers.get("subagent_mode") or "auto")
+    fast_mode = bool(intake_answers.get("fast_mode", False))
+    bigdata = bool(intake_answers.get("bigdata", False))
+    is_stats = preset_id.startswith("stats")
+
+    eff_fig_lang = lang if figure_language == "follow_preset" else figure_language
+    diagram_style = intake_answers.get("diagram_style", "mono")
+    style_marker = {"warm_brown": "0", "indigo": "1", "mono": "2"}[diagram_style]
+
     mode_rules = (
         f"""### Word (DOCX) 写作铁律
 - 主稿写到 `paper/main.md`，**严禁**写 `\\documentclass` / `\\section{{}}` 等 LaTeX 壳。
-- 所有图表**只输出高分辨率 PNG（≥350 DPI）**，不嵌入 PDF；结果表格输出 Markdown 三线表（`.md`）。
+- 正文嵌图使用高分辨率 PNG（≥350 DPI），按已确认的 figure_format 另存所需格式；结果表格输出 Markdown 三线表（`.md`）。
 - 块公式独占一对 `$$ ... $$` 并编号 `\\tag{{1}}`；代码 ≥3 行必须用 fenced code block。
 - 关键词写成 `**关键词**：词1, 词2`（冒号在 `**` 外面）。
 - 导出前运行：`mma docx precheck paper/main.md`，导出运行：`mma docx export --source paper/main.md --output paper/main.docx --profile {spec['docx_profile']} --workspace .`
@@ -476,22 +775,60 @@ def _build_agent_guide(
         if is_docx
         else f"""### LaTeX 写作与编译铁律
 - 主稿位于 `paper/main.tex`（已预置 `{spec['latex_template']}` 官方模板与字体），编译引擎：`{spec['tex_engine']}`。
-- 数据图优先输出矢量 PDF（300+ DPI 兜底 PNG），脚本开头统一 `from _utils.plot_utils import setup_style, save_fig; setup_style()`。
+- 数据图按 figure_format 输出，preset_auto 优先矢量 PDF 并保留高清 PNG，脚本开头统一 `from _utils.plot_utils import setup_style, save_fig; setup_style()`。
 - 编译与排错运行：`mma compile . --engine {spec['tex_engine']}`。
 """
     )
 
+    if template_path := intake_answers.get("template_path"):
+        if is_docx:
+            mode_rules += (
+                f"\n### 用户上传的 Word 模板\n原件位于 `{template_path}`。先用 `mma docx analyze` "
+                "核对样式和字段，再用 `mma docx fill` 填充副本，保留原件。\n"
+            )
+        else:
+            mode_rules = (
+                f"### 用户上传的 LaTeX 模板\n主文件位于 `{template_path}`。先检查主文件和依赖，"
+                "将所需模板文件复制到独立目录，用 `mma python _utils/template_ingest.py inspect <模板副本目录> --main <主文件名>` "
+                "核对版式和引擎，再将主文件和依赖整理到 `paper/`，入口为 `paper/main.tex`。"
+                "保留原件和用户已有稿件，沿用模板导言区与类文件，编译时禁用 shell escape。\n"
+            )
+
     lang_rules = (
-        "- 本项目为**中文竞赛论文**：图表坐标轴、图例、标注、题注一律使用中文（仅变量符号与 SI 单位保留英文/LaTeX）。"
-        if lang == "zh"
-        else "- This is an **English competition paper**: all figure labels, legends, annotations, and captions must be in English."
+        "- 图内标注采用**中文**（仅变量符号与 SI 单位保留英文/LaTeX）。"
+        if eff_fig_lang == "zh"
+        else "- Figure labels, legends, annotations, and captions must be in **English**."
     )
 
-    skills_str = " → ".join(f"`{s}`" for s in spec["recommended_skills"])
+    skills_str = " → ".join(f"`{s}`" for s in spec["recommended_modules"])
     mma_cmd = str(paths.KIT_ROOT / "mma.cmd")
 
-    # Structured runtime flags (primary truth is .mh/writing_spec.json; mirrored here for legacy skill compatibility)
-    compat_lines = [f"- preset: `{preset_id}`"]
+    # Structured runtime & plot_utils compatibility markers (primary truth is .mh/writing_spec.json)
+    compat_lines = [
+        f"- preset: `{preset_id}`",
+        f"<!-- MH_DIAGRAM_STYLE={style_marker} -->",
+        "- 语言: English" if eff_fig_lang == "en" else "- 语言: 中文",
+        f"<!-- MH_DATA_FIG_ENGINE={'nature' if figure_style == 'nature' else 'default'} -->",
+    ]
+    if intake_answers.get("flow_per_problem"):
+        compat_lines.append("<!-- MH_FLOW_PER_PROBLEM=1 -->")
+    if intake_answers.get("vision_qc_mode") == "external_if_configured":
+        compat_lines.append("<!-- MH_DATA_FIG_VISION=1 -->")
+    else:
+        compat_lines.append("<!-- MH_SKIP_DIAGRAM_VISION=1 -->")
+    if figure_palette != "auto_cns" and re.fullmatch(r"[A-Za-z0-9_:-]+", figure_palette):
+        compat_lines.append(f"<!-- MH_DATA_FIG_PALETTE={figure_palette} -->")
+    if (family := intake_answers.get("figure_style_family", "auto")) != "auto":
+        compat_lines.append(f"<!-- MH_DATA_FIG_STYLE={family} -->")
+    if custom := intake_answers.get("figure_style_custom"):
+        settings = ";".join(f"{k}:{v}" for k, v in custom.items())
+        compat_lines.append(f"<!-- MH_DATA_FIG_STYLE_CUSTOM={settings} -->")
+    if colors := intake_answers.get("figure_colors"):
+        compat_lines.append(f"<!-- MH_DATA_FIG_COLORS={','.join(colors)} -->")
+    if figure_layout == "twocolumn_aware":
+        compat_lines.append("<!-- MH_TWOCOLUMN=1 -->")
+        compat_lines.append("- column_layout=double")
+
     if preset_id.startswith("mcm"):
         compat_lines.append("- template: comp_mcm")
     elif preset_id.startswith("mathorcup-bigdata"):
@@ -500,15 +837,23 @@ def _build_agent_guide(
         compat_lines.append("- template: comp_mathorcup")
     elif preset_id.startswith("cumcm"):
         compat_lines.append("- template: comp_cumcm")
+    elif preset_id.startswith("stats"):
+        compat_lines.append("- template: comp_stats")
+
     if fast_mode:
         compat_lines.append("- `MH_FAST_MODE=1`")
     if bigdata:
         compat_lines.append("- `MH_BIGDATA=1`")
-    if stats_mode:
+    if is_stats:
         compat_lines.append("- `MH_STATS_MODE=1`")
-    if problem_scope:
+        if intake_answers.get("stats_en_abstract"):
+            compat_lines.append("<!-- MH_STATS_EN_ABSTRACT=1 -->")
+        compat_lines.append(f"- 统计数据不足时遵循 `stats_data_fallback={intake_answers.get('stats_data_fallback', 'provided_only')}`。模拟仅供明确标注的方法验证和演示，不得作为真实观测。")
+    if problem_scope and problem_scope != "all":
         compat_lines.append(f"<!-- MH_PROBLEM_SCOPE={problem_scope} -->")
         compat_lines.append(f"- 只做其中几问：`{problem_scope}`")
+    else:
+        compat_lines.append("- 求解范围：`all`（全题所有子问题）")
     compat_block = "\n".join(compat_lines)
 
     official_rules = get_preset_official_rules(preset_id)
@@ -538,24 +883,76 @@ def _build_agent_guide(
             rules_lines.append("- **官方交付清单**：" + "；".join(official_rules["deliverables"]))
     official_block = ("\n## 官方赛项规则与硬红线（2025–2026 核定）\n" + "\n".join(rules_lines) + "\n") if rules_lines else ""
 
+    if intake_answers.get("figures"):
+        variant_policy_line = (
+            "- 每张图按 `.mh/figure_plan.json` 的 variants 总数和 types 执行。未点名的图只出一种。"
+            "需要比较的先按编号写入 figures/_variants/<stem>，在对话展示并等待用户决定。"
+            "选定后调用 mma figure pick-variant <stem> <index>。记录来源、用途和论文位置。"
+            + json.dumps(intake_answers["figures"],ensure_ascii=False)
+        )
+    elif figure_variants == 1:
+        variant_policy_line = (
+            "- **按计划直接出图**：当前 `figure_variants = 1`，每张规划图直接产出 1 份定稿落入 `figures/<figure_name>.*`，不额外生成对比变体或任意多余图。"
+        )
+    else:
+        targets_str = ", ".join(f"`{t}`" for t in variant_targets)
+        variant_policy_line = (
+            f"- **指定目标多图型对比（`figure_variants = {figure_variants}`）**：仅针对用户显式指定的目标图 {targets_str}，"
+            f"在 `figures/_variants/<figure_name>/` 下生成共计 **{figure_variants} 种不同图表类型**（含第 1 种，编号 `1.*`, `2.*`, ...，同编号允许多格式如 `1.png` + `1.pdf`），"
+            f"并在 `figures/_variants/<figure_name>/meta.json` 中标注每个编号对应的图型名称（例如 `{{\"1\": {{\"label\": \"折线图\"}}, \"2\": {{\"label\": \"热力图\"}}}}`）；"
+            "严禁对未列入 `variant_targets` 的图擅自产出多余变体。用户确认后运行 `mma figure pick-variant <figure_name> <index> --workspace .`（或 MCP `select_figure_variant`）将选定编号晋升至 `figures/<figure_name>.*`。"
+        )
+
+    deliverables_str = ", ".join(f"`{d}`" for d in (intake_answers.get("deliverables") or []))
+    fig_types_str = ", ".join(f"`{t}`" for t in figure_types)
+    variant_targets_str = ", ".join(f"`{t}`" for t in variant_targets) if variant_targets else "无（`[]`）"
+
+    visual_keys = ("figure_style_family", "figure_style_custom", "figure_colors", "journal_profile",
+                   "figure_purposes", "figure_groups", "figure_recipes", "diagram_templates",
+                   "diagram_palette", "illustration_style", "reference_domain", "reference_ids")
+    gallery_settings = " | ".join(
+        f"`{k}={json.dumps(intake_answers[k], ensure_ascii=False)}`"
+        for k in visual_keys if intake_answers.get(k)
+    )
+    prefs_block = f"""## 已确认启动配置（权威来源：`.mh/writing_spec.json` → `intake`）
+
+下游所有阶段与子代理**必须严格执行以下已确认偏好**。指定的图型组、配方、模板和参考图用于约束画法，不增加图数。遇到不兼容的用户选择先沟通。
+
+- **执行** 先读 `.mh/confirmed_plan.md`，用 `mma workflow status` 看可领取任务和预算。写入前 claim，完成后 complete。按要求等待用户批准。中断后先 resume。禁止跨任务写入他人负责的文件。
+- **交付** 按 `.mh/writing_plan.json` 分步撰写和独立核查。用 `mma evidence help` 查看实验对照、图表、结论登记格式。完成后运行 `mma evidence audit` 和 `mma workflow audit`，未完成事项逐项说明。
+- **写作** {intake_answers.get("writing_style")}，引用 {intake_answers.get("citation_style")}。请核对赛制的强制要求。
+- **图库选项** {gallery_settings}。逐图配置见 `.mh/figure_plan.json`，查询单图加 `--figure-name <stem>`。
+- 运行 `mma figure recommend "题意" --workspace . --json` 读取当前计划。图示模板和构图参考按用户指定的编号与顺序选用。离线模式下仅查看本地图库及图注索引，不下载图片。
+
+- **任务与交付**：`preset={preset_id}` | `title={title}` | `problem_scope={problem_scope}` | `deliverables=[{deliverables_str}]` | `template_mode={intake_answers.get('template_mode')}` | `submission_check={intake_answers.get('submission_check')}`
+- **数据与复制**：`data_source={data_source}` | `data_copy_policy={data_copy_policy}`
+- **建模与验证**：`model_preference={intake_answers.get('model_preference')}` | `baseline_strategy={intake_answers.get('baseline_strategy')}` | `risk_and_sanity={intake_answers.get('risk_and_sanity')}` | `validation_plan={intake_answers.get('validation_plan')}` | `sensitivity_mode={intake_answers.get('sensitivity_mode')}` | `decision_checkpoints={intake_answers.get('decision_checkpoints')}`
+- **执行与并行**：`run_mode={run_mode}` | `subagent_mode={subagent_mode}` | `fast_mode={'on' if fast_mode else 'off'}` | `bigdata={'on' if bigdata else 'off'}`
+- **精细化配图**：`figure_style={figure_style}` | `diagram_engine={diagram_engine}` | `diagram_style={diagram_style}` | `figure_roles={figure_roles}` | `figure_types=[{fig_types_str}]` | `figure_variants={figure_variants}` | `variant_targets={variant_targets_str}` | `figure_palette={figure_palette}` | `figure_language={figure_language}` (实际=`{eff_fig_lang}`) | `figure_layout={figure_layout}` | `figure_reference={figure_reference}` | `figure_format={figure_format}` | `editable_pptx={'on' if editable_pptx else 'off'}` | `figure_3d_mode={figure_3d_mode}`
+- **文献与可选 AI 服务**（绝不收集密钥；外部凭据仅从 `~/.mathagent/config.toml` 读取，未配置自动离线/宿主兜底）：`literature_mode={intake_answers.get('literature_mode')}` | `ai_diagram_opt_in={intake_answers.get('ai_diagram_opt_in')}` | `vision_qc_mode={intake_answers.get('vision_qc_mode')}` | `reviewer_mode={intake_answers.get('reviewer_mode')}`
+- **质量门禁与编译**：`qa_gate_mode={intake_answers.get('qa_gate_mode')}` | `impact_audit={intake_answers.get('impact_audit')}` | `claim_trace={intake_answers.get('claim_trace')}` | `compile_mode={intake_answers.get('compile_mode')}`
+"""
+
     return f"""# 数学建模竞赛工作区指南（MathAgent Modeling Kit）
 
 - **题目 / 项目**：{title or "（待填写）"}
 - **竞赛预设**：`{preset_id}` — {spec['name']}
 - **场景**：`{scene}` | **语言**：`{lang}` | **输出格式**：`{mode}`
-- **推荐技能链路**：{skills_str}
+- **总控入口**：`math-modeling-orchestrator`。按需读取其 `modules/<名称>/GUIDE.md`。推荐顺序为 {skills_str}
 
 > 若 `mma` 未加入 PATH，可直接调用 `{mma_cmd}`（或 `python -m mathagent_kit.cli`）。
-> 权威工作区规格存储于 `.mh/writing_spec.json`，下方同步镜像为兼容标记。
+> 权威工作区规格与已确认启动表单存储于 `.mh/writing_spec.json`，下方同步镜像为兼容标记。
 
 ## 工作区运行标记（同步自 `.mh/writing_spec.json`）
 {compat_block}
 
+{prefs_block}
 ## 常用统一命令（所有通用 Agent 均可通过 Shell 调用）
 
 ```bash
-# 0. 启动实时可视化成果与进度预览台（返回 http://127.0.0.1:<port>/ 供随时预览图表/文档/进度）
-mma preview . --background
+# 0. 查看启动表单契约或按已确认 JSON 初始化/核对
+mma intake --json
+mma init <workspace> --intake <confirmed_intake.json>
 
 # 1. 使用内置科学计算 Python 运行一切建模与绘图脚本（含 numpy/scipy/pandas/sympy/matplotlib/pulp/cvxpy/ortools/pymoo/statsmodels/torch）
 #    可直接复用 32 个已验证纯 Python 核心算法模块：from _utils.algorithms import topsis_score, entropy_weights, ahp_weights, sobol_saltelli_indices, did_twfe, ...
@@ -579,43 +976,47 @@ mma verify claims --workspace .
 mma eval run --workspace .
 mma eval retrieval
 
-# 2. 实时汇报阶段进度（自动刷新 PROGRESS.md 与 Web 预览台；每阶段开始与结束务必调用）
+# 2. 实时汇报阶段进度（自动刷新 PROGRESS.md 与 .mh/progress.json；每阶段开始与结束务必调用）
 mma progress set analysis running --note "开始拆解赛题与数据探索"
 mma progress set modeling running --note "建立主模型与约束推导"
 mma status .
 
-# 3. 查数据图配方（274 套，含 156 套顶刊 journal 与 #41–#44 三件套组合图配方）与提取完整绘图代码
+# 3. 查看图库全部选项与编号样图。配方展示仅供选型，按用户确认数量绘图。
+mma figure catalog
+mma figure catalog styles
+mma figure catalog palettes --limit 100
 mma recipe search "折线图 置信区间"
 mma recipe get advanced 41
 
-# 3.5 一站式配图路由（一次返回 [RESULT]+[COMPARE]+[VALIDATE] 三件套蓝图 + 配方 + CNS 多面板剧本 + 审计色卡）
+# 3.5 一站式配图路由（返回 [RESULT]+[COMPARE]+[VALIDATE] 三件套蓝图 + 配方 + CNS 多面板剧本 + 审计色卡）
 mma figure recommend "多目标路径优化 碳排放 灵敏度" --scene {scene}
 
-# 3.6 离线检索 13,048 条 CNS 顶刊多面板版式剧本与 WCAG/灰度审计色板
-mma cns search "能源 空间演化" --panels 3 --contact-sheet --workspace .
+# 3.6 按用户授权查看构图参考。仅当选择 cns_contact_sheet 并明确要求联网时，才附加 --contact-sheet。
+mma cns search "能源 空间演化" --panels 3 --workspace .
 mma cns palettes --colorblind-only
 
-# 4. 查流程/架构图模板（188 套，按竞赛场景筛选）+ 原生可编辑 PPTX 导出 + A/B 选优
+# 4. 查流程/架构图模板（188 套含离线缩略图）+ 原生可编辑 PPTX 导出 + 指定目标多图型变体挑选
 mma figure search "总览" --scene {scene}
-mma figure get overview-competition --palette ink
+mma figure get overview-competition --workspace .
 mma figure export-pptx figures/fig_roadmap.html
-mma figure list-ab --workspace .
-mma figure pick-ab fig_roadmap B --workspace .
+mma figure list-variants --workspace .
+mma figure pick-variant fig_q1_result 1 --workspace .
 
-# 4.5 可编辑分层 3D 科研机制图 & AI 示意图分级打分自动重绘
-mma figure gen-image --style paper-3d-clean-base --prompt "..." --output figures/base_mech.png
-mma figure gen-image --auto-refine --doc-type competition --max-retries 2 --prompt "..." --output figures/fig_ai_schematic.png
+# 4.5 可编辑分层 3D 科研机制图（仅在 ai_diagram_opt_in=external_if_configured 时按需调用外部生图底图）
 mma figure grid-overlay figures/base_mech.png
 mma figure build-3d-overlay figures/fig_mech_spec.json --export-pdf --export-pptx
 
-# 5. 抽取顶会构图参考图（2,535 AI + CC-BY CNS 跨学科分流，支持语义 --query 与拓扑 --layout）
+# 5. 抽取顶会构图参考图（2,535 离线 AI + CC-BY CNS 跨学科分流，支持语义 --query 与拓扑 --layout）
 mma ref candidates fig_arch_overview --workspace . --kind architecture --shape wide --query "架构 双流" --layout twin_streams
 
-# 6. 文献检索与真实 BibTeX 获取（严禁编造参考文献）
-mma scholar bibtex "your topic" --max 5
-mma arxiv search "your topic" --max 5
+# 6. 仅当本项目允许联网查文献时执行。offline_provided 只核对已提供的文献。
+mma scholar bibtex "your topic" --max 5 --workspace .
+mma arxiv search "your topic" --max 5 --workspace .
 
-# 7. 阶段质量门禁（每完成一个阶段必跑，自动记录验收结果并更新进度看板）
+# 7. 全链路修改牵连审计与阶段质量门禁（每完成一个阶段必跑，自动记录验收结果并更新 PROGRESS.md）
+mma impact snapshot --workspace .
+mma impact check --workspace .
+mma gate analysis --workspace .
 mma gate modeling --workspace .
 mma gate code --workspace .
 mma gate figures --workspace .
@@ -627,67 +1028,206 @@ mma gate compile --workspace .
 {lang_rules}
 
 {mode_rules}{official_block}
-## 变更牵连同步与弹性作图铁律
+## 变更牵连同步与配图变体铁律
 - **改一处必查牵连**：凡修改参数、模型、代码结果或论文章节后，必须运行 `mma impact check --workspace .`（MCP `check_change_impact`），核对摘要、符号表、表格、图表、结论是否同步更新。
-- **弹性作图与备选图挑选（n ≤ m ≤ n+5）**：核心主图（n 张）落入 `figures/`，AI 可额外生成 1–5 张高价值备选图放入 `figures/_optional/`；请引导用户在预览台对比并确认要将哪些备选图「采纳进论文」后再编入正文。
+{variant_policy_line}
 
 ## 关键产物约定
 - `data/`：赛题原文与原始附件数据（脚本同时兼容 `user_data/`）
 - `PROBLEM_ANALYSIS.md` + `SUBPROBLEM_DAG.json` + `PARAMETER_SOURCES.json`：赛题拆解、子问题依赖 DAG、变量定义与 L1–L4 参数溯源台账（统计建模为 `TOPIC_PLAN.md`）
-- `DECISION_LOG.md`：关键建模决策审批日志（Human Gate：候选方案对比与定稿依据，同步至 Web 预览台）
+- `DECISION_LOG.md`：关键建模决策审批日志（Human Gate：候选方案对比与定稿依据，落盘于 `.mh/decisions.json` 与 `DECISION_LOG.md`）
 - `MODELING_REPORT.md` + `MODEL_RISK_PROBE.json` + `MATH_SANITY_SPEC.json`：逐问数学模型、6 维风险探测报告与 SymPy 量纲/守恒校验规格
 - `code/` + `EXPERIMENT_LEDGER.jsonl`：可复现求解脚本、Baseline/Improved/Final 逐问实验台账与 JSON/CSV 数值结果（禁止在论文中编造数字）
-- `figures/`：所有图表与 `FIGURE_REPORT.md`、`figures/FIGURE_SOURCES.json`、`figures/problem_*_arena.json`
+- `figures/`：所有定稿图表与 `FIGURE_REPORT.md`、`figures/FIGURE_SOURCES.json`、`figures/problem_*_arena.json`（仅当逐图计划或兼容配置要求多种图型时在 `figures/_variants/<figure_name>/` 存放待选不同图型及 `meta.json`）
 - `CLAIM_TRACE.md`：论文核心结论数字 ↔ `run_id` ↔ JSON 键位双向溯源表
 - `paper/`：`{'main.md 与 main.docx' if is_docx else 'main.tex 与 main.pdf'}`
 """
 
 
 def init_workspace(
-    workspace_dir: Path,
-    preset: str = "cumcm",
+    workspace_dir: Path | str,
+    preset: str | None = None,
     *,
-    title: str = "",
+    intake: dict[str, Any] | None = None,
+    title: str | None = None,
     copy_utils: bool = True,
-    figure_style: str = "academic",
-    diagram_engine: str = "html",
-    run_mode: str = "auto",
-    preview_mode: str = "silent",
-    preview_port: int | None = None,
-    subagent_mode: str = "auto",
-    start_preview: bool = False,
-    data_source: str = "",
-    fast_mode: bool = False,
-    bigdata: bool = False,
-    problem_scope: str = "",
-    copy_data: bool = True,
+    figure_style: str | None = None,
+    diagram_engine: str | None = None,
+    run_mode: str | None = None,
+    subagent_mode: str | None = None,
+    data_source: str | None = None,
+    fast_mode: bool | None = None,
+    bigdata: bool | None = None,
+    problem_scope: str | None = None,
+    copy_data: bool | None = None,
+    figure_types: list[str] | None = None,
+    figure_variants: int | None = None,
+    variant_targets: list[str] | None = None,
+    allow_reinit: bool = False,
 ) -> dict[str, Any]:
-    """Initialize a competition workspace ready for any coding agent (Antigravity / DSH / Claude / Codex / Cursor)."""
-    if preset not in PRESETS:
-        raise ValueError(f"Unknown preset '{preset}'. Valid presets: {sorted(PRESETS)}")
+    """Initialize a competition workspace strictly from a confirmed JSON intake contract.
 
-    spec = PRESETS[preset]
-    official_rules = get_preset_official_rules(preset)
-    ws = workspace_dir.resolve()
+    Refuses to create or modify ANY directory or file when:
+      - intake is missing, incomplete, invalid, or not explicitly confirmed (`confirmed=True`)
+      - local data_source does not exist or would copy the workspace / an ancestor into workspace/data/
+      - workspace already has a different initialized project and `allow_reinit` is not explicitly confirmed
+    """
+    # 1. Evaluate JSON intake authoritatively (NEVER silently apply legacy defaults).
+    if intake is not None:
+        intake_res = intake_mod.describe_intake(intake)
+    else:
+        legacy_partial: dict[str, Any] = {}
+        for k, v in (
+            ("preset", preset),
+            ("title", title),
+            ("data_source", data_source),
+            ("problem_scope", problem_scope),
+            ("figure_style", figure_style),
+            ("diagram_engine", diagram_engine),
+            ("run_mode", run_mode),
+            ("subagent_mode", subagent_mode),
+            ("fast_mode", fast_mode),
+            ("bigdata", bigdata),
+            ("figure_types", figure_types),
+            ("figure_variants", figure_variants),
+            ("variant_targets", variant_targets),
+        ):
+            if v is not None:
+                legacy_partial[k] = v
+        if copy_data is not None:
+            legacy_partial["data_copy_policy"] = "copy_to_data" if copy_data else "reference_only"
+        intake_res = intake_mod.describe_intake(legacy_partial or None)
+
+    if not intake_res["ready"]:
+        if intake_res["errors"]:
+            err_parts = [f"{e['field']}: {e['message']}" for e in intake_res["errors"][:5]]
+            err_msg = "Invalid startup intake — " + "; ".join(err_parts)
+        elif intake_res["missing"] == ["confirmed"]:
+            err_msg = (
+                "Startup intake is not confirmed yet (`confirmed=true` is required only after explicit user confirmation). "
+                "No workspace files were created."
+            )
+        else:
+            miss_str = ", ".join(intake_res["missing"][:10])
+            more = f" (+{len(intake_res['missing']) - 10} more)" if len(intake_res["missing"]) > 10 else ""
+            err_msg = (
+                f"Startup intake is incomplete (missing: {miss_str}{more}). "
+                "Complete all choices or explicitly confirm shown defaults (use_defaults=true AND confirmed=true). "
+                "No workspace files were created."
+            )
+        return {
+            "ok": False,
+            "error": err_msg,
+            "intake": intake_res,
+        }
+
+    normalized = dict(intake_res["answers"])
+    eff_preset = str(normalized["preset"])
+    eff_title = str(normalized["title"])
+    eff_scope = str(normalized["problem_scope"])
+    eff_data_source = str(normalized["data_source"])
+    eff_copy_data = normalized["data_copy_policy"] == "copy_to_data"
+    eff_figure_style = str(normalized["figure_style"])
+    eff_diagram_engine = str(normalized["diagram_engine"])
+    eff_figure_types = list(normalized["figure_types"])
+    eff_figure_variants = int(normalized["figure_variants"])
+    eff_variant_targets = list(normalized["variant_targets"])
+    eff_run_mode = str(normalized["run_mode"])
+    eff_subagent = str(normalized["subagent_mode"])
+    eff_fast = bool(normalized["fast_mode"])
+    eff_bigdata = bool(normalized["bigdata"])
+    eff_allow_reinit = allow_reinit is True or normalized.get("allow_reinit") is True
+
+    ws_path = Path(workspace_dir).expanduser()
+    # Do not follow a redirected workspace, generated file or backup parent.
+    protected = [".mh/intake.json", ".mh/confirmed_plan.json", ".mh/confirmed_plan.md", ".mh/figure_plan.json",
+                 ".mh/writing_plan.json", ".mh/execution_plan.json", ".mh/state.json", ".mh/figure_variants.json",
+                 ".mh/artifacts.json", ".mh/checkpoints", ".mh/task_graph.json", ".mh/handoff.md",
+                 ".mh/evidence.json", ".mh/execution.lock", ".mh", ".mh/writing_spec.json", ".mh/events.jsonl", "AGENTS.md", "CLAUDE.md", "PROGRESS.md"]
+    if copy_utils:
+        protected.extend(("_utils", "_templates"))
+    for path in (ws_path, *(ws_path / part for part in protected)):
+        if _is_link(path):
+            return {
+                "ok": False,
+                "error": f"Refusing to write through a symlink or junction at '{path}'. 请使用实际工作区目录和常规文件。",
+                "intake": intake_res,
+            }
+    ws = ws_path.resolve()
+
+    # 2. Guard data ingest BEFORE creating any directories or files.
+    ingest_guard = _validate_data_ingest(eff_data_source, ws, copy_data=eff_copy_data)
+    if not ingest_guard["ok"]:
+        return {
+            "ok": False,
+            "error": ingest_guard["error"],
+            "intake": intake_res,
+        }
+
+    # References must still resolve after the agent changes into the workspace.
+    if not eff_copy_data and ingest_guard["src"] is not None:
+        eff_data_source = str(ingest_guard["src"])
+        normalized["data_source"] = eff_data_source
+        intake_res["answers"]["data_source"] = eff_data_source
+        for item in intake_res["confirmation"]["items"]:
+            if item["field"]=="data_source":
+                item["value"] = eff_data_source
+
+    # 3. Guard existing initialized workspaces against silent project changes BEFORE any writes.
+    spec_path = ws / ".mh" / "writing_spec.json"
+    existing_spec: dict[str, Any] | None = None
+    changed_fields: list[str] = []
+    is_reinit = False
+    if spec_path.is_file():
+        is_reinit = True
+        try:
+            loaded = json.loads(spec_path.read_text(encoding="utf-8"))
+            existing_spec = loaded if isinstance(loaded, dict) else None
+        except Exception:
+            existing_spec = None
+        if existing_spec is None:
+            if not eff_allow_reinit:
+                return {
+                    "ok": False,
+                    "error": (
+                        f"Workspace '{ws}' already contains an unreadable .mh/writing_spec.json. "
+                        "Pass allow_reinit=True (or intake['allow_reinit']=True) to explicitly re-initialize."
+                    ),
+                    "intake": intake_res,
+                }
+            changed_fields = ["writing_spec.json(corrupt)"]
+        else:
+            changed_fields = _detect_existing_project_changes(existing_spec, normalized)
+            if changed_fields and not eff_allow_reinit:
+                return {
+                    "ok": False,
+                    "error": (
+                        f"Workspace '{ws}' already contains an initialized project with different settings "
+                        f"({', '.join(changed_fields[:8])}). Refusing to silently change an existing project; "
+                        "explicitly confirm the update with allow_reinit=True (or intake['allow_reinit']=True)."
+                    ),
+                    "intake": intake_res,
+                    "existing_spec": existing_spec,
+                    "changed_fields": changed_fields,
+                }
+
+    spec = PRESETS[eff_preset]
+    official_rules = get_preset_official_rules(eff_preset)
+    is_stats = eff_preset.startswith("stats")
+
+    # All checks above must remain side-effect free.
     ws.mkdir(parents=True, exist_ok=True)
-    for sub in ("data", "code", "figures", "figures/_optional", "paper", ".mh"):
+    for sub in ("data", "code", "figures", "paper", ".mh"):
         (ws / sub).mkdir(parents=True, exist_ok=True)
 
-    is_bigdata = bool(bigdata or spec.get("bigdata", False))
-    is_stats = preset.startswith("stats")
-    scope_clean = ",".join(x.strip() for x in (problem_scope or "").split(",") if x.strip())
-    eff_port = int(preview_port) if (preview_port and 1024 <= int(preview_port) <= 65535) else config.default_preview_port()
-    eff_subagent = subagent_mode if subagent_mode in ("off", "auto", "parallel") else "auto"
-    preview_url = f"http://127.0.0.1:{eff_port}/"
-
     copied_template: list[str] = []
-    if spec["latex_template"]:
+    if spec["latex_template"] and normalized["template_mode"] == "preset":
         tpl_src = paths.LATEX_TEMPLATES_DIR / spec["latex_template"]
         copied_template = _copy_tree_no_overwrite(tpl_src, ws / "paper")
-    else:
+    elif spec["mode"] == "docx":
         main_md = ws / "paper" / "main.md"
         if not main_md.exists():
-            heading = title or "论文题目"
+            heading = eff_title or "论文题目"
             if spec["lang"] == "zh":
                 main_md.write_text(
                     f"# {heading}\n\n## 摘要\n\n（待撰写）\n\n**关键词**：关键词1, 关键词2, 关键词3\n\n## 一、问题重述\n\n",
@@ -702,16 +1242,22 @@ def init_workspace(
 
     copied_utils: list[str] = []
     copied_html_tpls: list[str] = []
+    gallery_migration: dict[str, Any] = {"updated": [], "backup_dir": "", "preserved": {}, "guidance": []}
     if copy_utils:
         copied_utils, copied_html_tpls = _populate_utils(ws)
+        if is_reinit:
+            gallery_migration = _refresh_gallery_utils(ws, authorized=eff_allow_reinit)
 
     copied_data: list[str] = []
-    if copy_data and data_source:
-        copied_data = _ingest_data_source(data_source, ws / "data")
+    if ingest_guard["action"] == "copy":
+        copied_data = _ingest_data_source(eff_data_source, ws / "data", workspace_dir=ws)
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    created_at = (existing_spec or {}).get("created_at") or now_iso
 
     writing_spec = {
-        "schema_version": 3,
-        "preset": preset,
+        "schema_version": 4,
+        "preset": eff_preset,
         "name": spec["name"],
         "scene": spec["scene"],
         "language": spec["lang"],
@@ -719,80 +1265,75 @@ def init_workspace(
         "tex_engine": spec["tex_engine"],
         "docx_profile": spec["docx_profile"],
         "official_rules": official_rules,
-        "title": title,
-        "figure_style": figure_style,
-        "diagram_engine": diagram_engine,
-        "ab_diagram_mode": "off" if fast_mode else "key_only",
-        "optional_figure_budget": 5,
-        "run_mode": run_mode,
+        "title": eff_title,
+        "figure_style": eff_figure_style,
+        "diagram_engine": eff_diagram_engine,
+        "figure_types": eff_figure_types,
+        "figure_variants": eff_figure_variants,
+        "variant_targets": eff_variant_targets,
+        "run_mode": eff_run_mode,
         "subagent_mode": eff_subagent,
-        "fast_mode": bool(fast_mode),
-        "bigdata": is_bigdata,
+        "fast_mode": eff_fast,
+        "bigdata": eff_bigdata,
         "stats_mode": is_stats,
-        "problem_scope": scope_clean,
-        "preview_port": eff_port,
-        "preview_url": preview_url,
-        "preview_mode": "silent_port",
-        "auto_open_preview_on_artifact": False,
-        "data_source": data_source,
+        "problem_scope": eff_scope,
+        "data_source": eff_data_source,
+        "data_copy_policy": normalized["data_copy_policy"],
         "data_dirs": ["data", "user_data"],
+        "intake": normalized,
         "kit_root": str(paths.KIT_ROOT),
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": created_at,
+        "updated_at": now_iso,
     }
-    (ws / ".mh" / "writing_spec.json").write_text(
-        json.dumps(writing_spec, ensure_ascii=False, indent=2),
+    spec_path.write_text(
+        json.dumps(writing_spec, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
-    guide_md = _build_agent_guide(
-        preset,
-        spec,
-        title,
-        fast_mode=fast_mode,
-        bigdata=is_bigdata,
-        stats_mode=is_stats,
-        problem_scope=scope_clean,
-    )
-    extra_prefs = (
-        f"\n## 本项目用户表单配置\n"
-        f"- **数据与赛题位置**：`{data_source or './data/'}`\n"
-        f"- **数据图风格**：`{figure_style}` | **架构/流程图引擎**：`{diagram_engine}` | **备选图额度**：`0–5 张`（`figures/_optional/`）\n"
-        f"- **执行模式**：`{run_mode}` | **子代理并行模式**：`{eff_subagent}` | **快速模式**：`{'on' if fast_mode else 'off'}`\n"
-        f"- **成果展示预览台地址**：`{preview_url}`（后台静默运行、不自动弹窗；可随时自行在浏览器打开预览与下载全部成果；若未启动可运行 `mma preview . --port {eff_port} --background`）\n"
-    )
-    guide_md = guide_md + extra_prefs
+    from . import execution
+    startup.save(ws, intake or normalized, intake_res)
+    task_status = execution.initialize(ws)
+    if not task_status.get("ok"):
+        return {"ok":False,"error":task_status.get("error","Failed to initialize execution plan"),"workspace":str(ws)}
+    guide_body = _build_agent_guide(eff_preset, spec, normalized)
+    guides_updated: list[str] = []
     for guide_name in ("AGENTS.md", "CLAUDE.md"):
         gp = ws / guide_name
-        if not gp.exists():
-            gp.write_text(guide_md, encoding="utf-8")
+        existing_txt = gp.read_text(encoding="utf-8", errors="replace") if gp.is_file() else None
+        merged = _merge_generated_guide(existing_txt, guide_body)
+        if existing_txt != merged:
+            gp.write_text(merged, encoding="utf-8")
+            guides_updated.append(guide_name)
 
+    event_kind = "reinit" if is_reinit else "init"
+    event_prefix = "更新竞赛工作区配置" if is_reinit else "初始化竞赛工作区"
     progress.append_event(
         ws,
-        "init",
-        f"初始化竞赛工作区 ({preset}: {spec['name']} | 绘图:{figure_style}/{diagram_engine} | 子代理:{eff_subagent} | 预览端口:{eff_port})",
+        event_kind,
+        (
+            f"{event_prefix} ({eff_preset}: {spec['name']} | 绘图:{eff_figure_style}/{eff_diagram_engine}/"
+            f"variants={eff_figure_variants} | 子代理:{eff_subagent})"
+        ),
         stage="analysis",
     )
     progress.write_progress_markdown(ws)
 
-    preview_info = None
-    if start_preview:
-        try:
-            from . import dashboard
-            preview_info = dashboard.launch_dashboard_background(ws, port=eff_port, open_browser=False)
-        except Exception:
-            preview_info = None
-
     return {
         "ok": True,
         "workspace": str(ws),
-        "preset": preset,
+        "preset": eff_preset,
         "spec": writing_spec,
+        "execution": task_status,
+        "confirmation_path": str(ws / ".mh" / "confirmed_plan.md"),
+        "intake": normalized,
         "official_rules": official_rules,
-        "preview_url": (preview_info or {}).get("url") or preview_url,
         "template_files_copied": len(copied_template),
         "utils_files_copied": len(copied_utils),
+        "gallery_migration": gallery_migration,
         "html_templates_copied": len(copied_html_tpls),
         "data_files_copied": len(copied_data),
         "guides_created": ["AGENTS.md", "CLAUDE.md", "PROGRESS.md"],
-        "preview": preview_info,
+        "guides_updated": guides_updated,
+        "reinitialized": is_reinit,
+        "changed_fields": changed_fields,
     }

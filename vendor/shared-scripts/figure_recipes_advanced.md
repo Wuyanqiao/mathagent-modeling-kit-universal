@@ -154,7 +154,7 @@ setup_style()
 import matplotlib.pyplot as plt
 import numpy as np
 
-metrics = ['Accuracy', 'Precision', 'Recall', 'F1', 'AUC']
+metrics = ['Accuracy', 'Prec.', 'Recall', 'F1', 'AUC']
 before = [0.82, 0.79, 0.85, 0.81, 0.88]
 after = [0.91, 0.88, 0.90, 0.89, 0.94]
 
@@ -1739,21 +1739,20 @@ for (u, v), w in zip(edges, edge_weights):
             linewidth=0.5 + 1.5 * norm_w, alpha=0.3 + 0.4 * norm_w, zorder=1)
 
 # Draw nodes
-nx.draw_networkx_nodes(G, pos, ax=ax, node_color=node_colors, node_size=node_sizes,
-                        edgecolors='white', linewidths=1.2, alpha=0.9, zorder=3)
+nodes = nx.draw_networkx_nodes(G, pos, ax=ax, node_color=node_colors, node_size=node_sizes,
+                              edgecolors='white', linewidths=1.2, alpha=0.9)
+nodes.set_zorder(3)
 
-# Labels for high-degree nodes only
-high_deg_nodes = {n: str(n) for n in G.nodes() if degrees[n] >= 4}
-nx.draw_networkx_labels(G, pos, labels=high_deg_nodes, ax=ax,
-                         font_size=7, font_color=COLORS['text'], font_weight='bold')
+# Identify the most connected node of each group in the key, clear of edges.
+hubs = [max(sorted(group), key=degrees.get) for group in communities]
 
 # Legend for communities
 from matplotlib.lines import Line2D
 legend_elements = [Line2D([0], [0], marker='o', color='w',
                            markerfacecolor=PALETTE[i % len(PALETTE)],
-                           markersize=10, label=f'Community {i+1}')
+                           markersize=10, label=f'C{i+1}  hub {hubs[i]} (degree {degrees[hubs[i]]})')
                    for i in range(len(communities))]
-ax.legend(handles=legend_elements, loc='upper left', frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=8, fancybox=True)
+ax.legend(handles=legend_elements, loc='upper center', bbox_to_anchor=(.5, 1.06), ncol=2, frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=8, fancybox=True)
 
 ax.set_axis_off()
 fig.tight_layout()
@@ -2152,8 +2151,8 @@ import matplotlib.pyplot as plt
 from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, _lighten, smart_labels
 setup_style()
 
-methods = ['Ours (full)', 'w/o Attention', 'w/o Pretrain', 'w/o Augment',
-           'Baseline-A', 'Baseline-B', 'Baseline-C']
+methods = ['Full', 'No attn.', 'No pre.', 'No aug.',
+           'Base A', 'Base B', 'Base C']
 deltas = [+5.2, +3.1, +1.8, +0.5, 0.0, -1.3, -2.7]
 
 # ── 自适应高度
@@ -2222,7 +2221,7 @@ from matplotlib.ticker import FuncFormatter
 from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, _lighten
 setup_style()
 
-categories = ['Accuracy', 'Precision', 'Recall', 'F1', 'AUC', 'MCC']
+categories = ['Accuracy', 'Prec.', 'Recall', 'F1', 'AUC', 'MCC']
 group_a = [92.3, 89.1, 94.5, 91.7, 96.2, 88.4]  # e.g., "Ours"
 group_b = [87.5, 84.2, 90.1, 87.0, 93.1, 82.6]  # e.g., "Baseline"
 
@@ -2599,7 +2598,7 @@ ax.legend(loc='lower right', frameon=False, labelspacing=0.35, handlelength=1.6,
 ax.grid(which='both', alpha=0.12, linestyle='--', color=COLORS['grid'])
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
-fig.tight_layout()
+# save_fig 先处理中文公式混排，再按画布类型布局。
 save_fig(fig, 'figures/fig_perf_profile.pdf')
 ```
 
@@ -3884,10 +3883,10 @@ low_delta = np.array([-8.4, -6.2, -4.5, -2.9, -1.6])
 high_delta = np.array([9.6, 7.1, 5.2, 3.1, 1.9])
 order = np.argsort(high_delta - low_delta)
 
-fig = plt.figure(figsize=(8.4, 6.4))
+fig = plt.figure(figsize=(9.6, 8.2))
 set_paper_placement(fig, width_fraction=0.98)
-gs = GridSpec(3, 2, height_ratios=[1.05, 1.02, 0.24], hspace=0.64, wspace=0.32,
-              top=0.93, bottom=0.04, left=0.18, right=0.96, figure=fig)
+gs = GridSpec(3, 2, height_ratios=[1.05, 1.02, 0.54], hspace=0.64, wspace=0.32,
+              top=0.93, bottom=0.07, left=0.18, right=0.96, figure=fig)
 
 ax_a = fig.add_subplot(gs[0, 0])
 ax_a.scatter(f1_dom, f2_dom, s=16, color='#CBD5E1', alpha=0.65, edgecolors='none', label='支配可行解')
@@ -3933,7 +3932,7 @@ ax_c.set_xlabel('综合目标函数相对变化率 (%)')
 ax_c.set_title('(c) 关键参数 ±15% 龙卷风灵敏度', loc='left', fontsize=9.8, fontweight='bold', pad=6)
 declutter_axes(ax_c)
 
-dedicated_legend_axis(fig, gs[2, :], [ax_a, ax_b, ax_c], ncol=5)
+dedicated_legend_axis(fig, gs[2, :], [ax_a, ax_b, ax_c], ncol=3)
 save_fig(fig, 'figures/fig_triplet_optimize.pdf')
 ```
 

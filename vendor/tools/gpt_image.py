@@ -2056,7 +2056,8 @@ def own_image_path(value) -> bool:
 # AI 从参考图库挑的构图参考（11-16，用户：“参考图打散”“自己去画廊里面挑合适的”）：spec.layout_ref = {"id": 参考图库图号,
 # "borrow": 英文一句借它哪种排法}；图由 _utils/ref_pick.py use 拷进 _mcm_ai/refs/<图号>.png，旁边有出处登记 <图号>.json。
 # 只借构图骨架（和软件登记的顶刊参考图同一段 _V4_REFERENCE_FRAME），颜色、画风、内容照本篇
-_LAYOUT_REF_ID = re.compile(r"[a-z0-9](?:[a-z0-9-]|[.](?![.])){1,46}[a-z0-9]")
+# Both the AI gallery and the longer journal/DOI slugs from the CNS index are valid.
+_LAYOUT_REF_ID = re.compile(r"[a-z0-9](?:[a-z0-9-]|[.](?![.])){1,78}[a-z0-9]")
 _LAYOUT_REFS_DIR = Path("_mcm_ai") / "refs"
 # 出图后本机量色核对的门槛（比 v4b 目标宽一倍左右，只拦明显的回潮；design 6.3）
 AUDIT_LIMITS = {
@@ -3903,7 +3904,7 @@ def _mono_colour_problems(sections, colours) -> list:
 
 
 def build_spec_prompts(spec: dict, *, house: dict | None = None, colours: dict | None = None, reference=None,
-                       wireframe: bool = False) -> dict:
+                       wireframe: bool = False, project_style: bool = False) -> dict:
     """图规格 → {"prompt": 发出去的那份, "text_only": 只用文字的那份}。reference 为 None 时两份相同；
     wireframe=True 是原来的线框重绘（--reference 程序画的线框）；第 3 版本篇、没有 house 时照原样拼（逐字不变）。"""
     if not _is_v4(house):
@@ -3927,6 +3928,7 @@ def build_spec_prompts(spec: dict, *, house: dict | None = None, colours: dict |
     if spec["kind"] == "schematic":
         sections.append(("TEXT", text_rules))
         sections.append(("STYLE", _v4_schematic_style(spec, house, colours).rstrip("\n")
+                         + ("\n- " + _LOOK_DIRECTIONS[house["look"]] if project_style else "")
                          + ("\n" + _V4_ZH_FONT if zh else "")))
         avoid = PAPER_AVOID.rstrip("\n") + " Also avoid " + _V4_TINT_AVOID + "."
     elif spec.get("reference_image"):
@@ -4171,10 +4173,11 @@ def layout_reference(spec) -> dict | None:
     if not isinstance(meta, dict) or meta.get("id") != ref_id or meta.get("file") != f"{ref_id}.png":
         return None
     borrow = " ".join(str(chosen.get("borrow") or "").split()).rstrip(".")
-    note = ("REFERENCE: the attached image is a published conference figure (CC BY 4.0), given only as a layout "
+    domain = "cns" if meta.get("source") == "builtin-cns-gallery" else "ai"
+    note = ("REFERENCE: the attached image is a published figure, given only as a layout "
             f"reference; borrow {borrow}. Copy none of its text, data, icons, colours or subject matter.")
     return {"id": ref_id, "grammar": spec.get("grammar"), "path": str(folder / meta["file"]), "folder": str(folder),
-            "mode": "layout", "sha256": meta.get("sha256"), "size": list(meta.get("size") or []), "note_en": note,
+            "mode": "layout", "domain": domain, "sha256": meta.get("sha256"), "size": list(meta.get("size") or []), "note_en": note,
             "credit": meta.get("credit"), "license": meta.get("license")}
 
 
@@ -4305,7 +4308,10 @@ def runtime_reference(spec: dict, request_size: str, *, model=None, ledger_rows=
     发之前就退回（不发请求、不花钱）：这种构图没配；素材没拷进来；运行环境没开（Key 模式、回滚通路、开关关着）；
     账本 24 小时内被拒过；文件核对没过。登记有、只是这次不带时第一项照样返回，账本里记得清是哪张没带。"""
     # 11-16：规格写了 layout_ref（AI 从参考图库挑的）先用它；没写或图不在才按构图挑软件登记的那张
-    ref = layout_reference(spec) or pick_reference(spec.get("grammar") if isinstance(spec, dict) else None)
+    if isinstance(spec, dict) and spec.get("layout_ref"):
+        ref = layout_reference(spec)
+    else:
+        ref = pick_reference(spec.get("grammar") if isinstance(spec, dict) else None)
     if ref is None:
         return None, None, ("none" if (_REFS_DIR / "refs.json").is_file() else "missing")
     policy = runtime_ref_policy()
@@ -5396,6 +5402,75 @@ def _also_ledger_rows(path) -> list:
     return rows
 
 
+_PROJECT_FAMILIES = {"warm_brown": "A", "indigo": "B", "mono": "C"}
+_LOOK_DIRECTIONS = {
+    "rich": "Detailed scientific illustration with well-defined objects and informative interior details.",
+    "clean": "Minimal line art with sparse contours and generous whitespace.",
+    "journal": "Flat journal illustration with precise geometric forms and consistent line weights.",
+    "inkline": "Fine ink contours and sparse, localized accents on the key details.",
+    "flatshape": "Bold flat silhouettes with crisp edges and minimal outlines.",
+    "technical": "Engineering line drawing with precise orthographic geometry and fine leader lines.",
+}
+
+
+def _project_illustration():
+    """This tool is also copied into standalone workspaces without mathagent_kit."""
+    import zlib
+
+    start = Path.cwd().resolve()
+    for root in (start, *start.parents):
+        path = root / ".mh" / "writing_spec.json"
+        if not path.is_file():
+            continue
+        try:
+            spec = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return {}, None
+        if isinstance(spec, dict) and "intake" not in spec:
+            break  # Legacy workspace.
+        answers = spec.get("intake") if isinstance(spec, dict) else None
+        if not isinstance(answers, dict) or answers.get("confirmed") is not True:
+            return {}, None
+        return answers, zlib.crc32(root.name.encode("utf-8", "replace"))
+    return None, None
+
+
+def _check_project_house(house, look, family):
+    """Reject stale files rather than silently drawing in another project's style."""
+    if not look:
+        return
+    plan = house.get("colour_plan", {})
+    if not _is_v4(house) or (look != "auto" and house["look"] != look):
+        raise ValueError("--house-style 与已确认的 illustration_style 不符，请重新运行 --house-style-init")
+    if family == "C":
+        matches = house["palette"]["mode"] == "mono"
+    elif family in _V4_FAMILY_COLOURS:
+        accent = _V4_FAMILY_COLOURS[family][0]
+        matches = (house["palette"].get("accent") == accent and plan.get("lock") == family
+                   and plan.get("anchor") == accent)
+    else:
+        matches = True
+    if not matches:
+        raise ValueError("--house-style 与已确认的 diagram_style 不符，请重新运行 --house-style-init")
+
+
+def _project_prompt(prompt, lang, style, house, wireframe):
+    """Apply the selected look and colour to both free-form and paper prompts."""
+    parts = [WIREFRAME_INSTRUCTION] if wireframe else []
+    direction = _LOOK_DIRECTIONS[house["look"]]
+    accent = house["palette"].get("accent")
+    if style == "legacy":
+        prefix = ZH_LANG_PREFIX if lang == "zh" else EN_LANG_PREFIX
+        colours = f"Use {accent} as the single accent on white." if accent else "Black and white only."
+        parts.extend([prefix + prompt, direction + " " + colours +
+                      " No title, watermark, signature or decorative border." + SAFETY_SUFFIX])
+    else:
+        palette = [accent, "#F3F3F3"] if accent else "mono"
+        contract = _paper_style(style.removeprefix("paper-"), palette, v4=True)
+        parts.extend(["FIGURE: " + prompt.strip(), contract + "- " + direction + "\n" + PAPER_AVOID])
+    return "\n\n".join(parts)
+
+
 def main():
     parser = argparse.ArgumentParser(description="GPT Image 2 生成工具")
     parser.add_argument("--check", action="store_true", help="仅检查 API Key 是否配置")
@@ -5431,7 +5506,7 @@ def main():
     parser.add_argument("--ledger-report", type=str, default=None,
                         help="把这个账本整理成英文 AI 使用记录写到 --output（不调用接口）")
     parser.add_argument("--house-style-init", type=str, default=None, metavar="OUT.json",
-                        help="生成本篇版式风格写到这个文件（不调用接口）；配合 --seed/--palette/--accent/--family")
+                        help="本地保存插画风格，不调用接口。自动读取已确认的画法和配色，旧项目需传 --seed")
     parser.add_argument("--seed", type=int, default=None, help="本篇种子：工作区名的 cksum（同 paper-figure-html）")
     parser.add_argument("--palette", type=str, default=None,
                         help='本篇 PALETTE token：JSON 列表 ["#强调色", "#浅底"] 或 "mono"')
@@ -5441,11 +5516,25 @@ def main():
                         help="--house-style-init 用：用户新建任务手选的流程图风格族（0/A 暖棕、1/B 靛蓝锁主色族，2/C 黑白，R 随机）")
     parser.add_argument("--house-style", type=str, default=None, metavar="HOUSE.json",
                         help="按本篇版式风格出图（--spec 的 method/architecture 图用；--prompt 时用本篇配色）")
-    parser.add_argument("--look", type=str, default="rich", choices=HOUSE_LOOKS + ("auto",),
+    parser.add_argument("--look", type=str, default=None, choices=HOUSE_LOOKS + ("auto",),
                         help="--house-style-init 用：用户选的画法 rich（丰满，默认）/ clean（简洁线稿）/ "
                              "journal（期刊扁平）/ inkline（线描点彩）/ flatshape（块面剪影）/ technical（工程线图）；"
                              "auto = 用户没亲手选，按本篇种子从 AUTO_LOOKS 里定一种（11-16 每篇一种画风）")
     args = parser.parse_args()
+    answers, project_seed = _project_illustration()
+    look = (answers or {}).get("illustration_style")
+    diagram = (answers or {}).get("diagram_style")
+    family = _PROJECT_FAMILIES.get(diagram) if look and isinstance(diagram, str) else None
+    project_style = bool(look and (args.house_style_init or args.spec or args.style != "paper-3d-clean-base"))
+    if project_style:
+        if diagram is not None and family is None:
+            parser.error("项目的 diagram_style 无效，请重新确认启动问卷")
+        if look not in HOUSE_LOOKS + ("auto",) or (args.look and args.look != look):
+            parser.error("--look 与项目已确认的 illustration_style 不符")
+        if args.family and family and _V4_FAMILY_ALIASES[args.family] != family:
+            parser.error("--family 与项目已确认的 diagram_style 不符")
+        if args.seed is None:
+            args.seed = project_seed
 
     if args.house_style_init:
         try:
@@ -5455,13 +5544,20 @@ def main():
             if args.seed is None:
                 raise ValueError("--house-style-init 需要 --seed")
             house = house_style(args.seed, palette, data_colors if isinstance(data_colors, list) else None,
-                                look=args.look, family=args.family)
+                                look=look or args.look or "rich", family=family or args.family)
+            _check_project_house(house, look, family)
             out = Path(args.house_style_init)
             kept = house_in_use(out, house, args.also_ledger)
             if kept is not None:
-                print(house_summary(validate_house_style(kept[0])))
-                print(f"HOUSE_STYLE_KEPT: 本篇已有 {kept[1]} 张图用这份版式风格出过，保留它（同一篇前后一套画法）")
-                sys.exit(0)
+                previous = validate_house_style(kept[0])
+                try:
+                    _check_project_house(previous, look, family)
+                except ValueError:
+                    print("HOUSE_STYLE_UPDATED: 按本次已确认的画法和配色更新旧版式")
+                else:
+                    print(house_summary(previous))
+                    print(f"HOUSE_STYLE_KEPT: 本篇已有 {kept[1]} 张图用这份版式风格出过，保留它（同一篇前后一套画法）")
+                    sys.exit(0)
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(house, ensure_ascii=False, indent=1), encoding="utf-8")
         except (ValueError, TypeError, json.JSONDecodeError, OSError) as exc:
@@ -5501,6 +5597,9 @@ def main():
             sys.exit(1)
 
     # 生成模式：参数校验
+    if answers is not None and answers.get("ai_diagram_opt_in") != "external_if_configured":
+        print("ERROR: 当前项目未确认启用外部生图。请使用本地矢量绘图。")
+        sys.exit(1)
     if not args.prompt and not args.spec:
         print("ERROR: --prompt is required")
         sys.exit(1)
@@ -5521,6 +5620,16 @@ def main():
             spec = validate_spec(json.loads(Path(args.spec).read_text(encoding="utf-8")))
         if args.house_style:
             house = validate_house_style(json.loads(Path(args.house_style).read_text(encoding="utf-8")))
+        if project_style:
+            if house is None:
+                house = house_style(args.seed, look=look, family=family or args.family)
+            _check_project_house(house, look, family)
+            if spec is not None and family:
+                if family == "C":
+                    spec["palette"] = "mono"
+                elif spec.get("palette"):
+                    # The confirmed house supplies the palette used by figure_colours.
+                    spec.pop("palette")
         if args.size:
             validate_size(args.size)
         v4 = spec is not None and _is_v4(house)
@@ -5550,8 +5659,17 @@ def main():
     # 不发请求、不记账本、不算尝试次数，退出码 4：规格作者按提示改了再跑
     if spec is not None:
         problem = composition_problem(spec, [*ledger_rows, *also_rows], house)
+        if not problem and spec.get("layout_ref") and answers:
+            selected = answers.get("reference_ids", [])
+            domain = answers.get("reference_domain", "auto")
+            if answers.get("figure_reference") == "none":
+                problem = "本项目已关闭构图参考，请移除 layout_ref。"
+            elif selected and spec["layout_ref"]["id"] not in selected:
+                problem = "layout_ref 未在已确认的 reference_ids 中。"
+            elif domain != "auto" and (registered := layout_reference(spec)) and registered["domain"] != domain:
+                problem = "layout_ref 与项目已确认的参考图库来源不符。"
         if not problem and v4 and reference_png is None:
-            problem = layout_ref_problem(spec)      # 写了 layout_ref、_mcm_ai/refs/ 里却没有那张（11-16 复查）
+            problem = layout_ref_problem(spec)
         if problem:
             print(f"COMPOSITION: {problem}")
             sys.exit(4)
@@ -5572,6 +5690,13 @@ def main():
             ref_why = "old_style"
         elif reference_png is not None:
             ref_why = "wireframe"
+        elif (answers or {}).get("figure_reference") == "none":
+            ref_why = "disabled"
+        elif (answers and not spec.get("layout_ref") and
+              (answers.get("reference_ids") or answers.get("reference_domain", "auto") != "auto")):
+            # The user may be borrowing only a caption. Never attach a different sample.
+            ref_why = "disabled"
+            print("[GPT Image] 本图未指定 layout_ref，保留已确认的参考范围，仅使用文字说明。")
         else:
             try:
                 request_size = validate_size(args.size) if args.size else _aspect_to_size(aspect)
@@ -5586,13 +5711,14 @@ def main():
         try:
             prompts = build_spec_prompts(spec, house=house, colours=colours,
                                          reference=ref_info if ref_png is not None else None,
-                                         wireframe=reference_png is not None)
+                                         wireframe=reference_png is not None, project_style=project_style)
         except ValueError:
             if ref_png is None:
                 raise
             # 参考图登记不对（note_en 没写明附图只当构图参考）：当没有参考图，构图、配色照样
             ref_png, ref_why = None, "bad_file"
-            prompts = build_spec_prompts(spec, house=house, colours=colours, wireframe=reference_png is not None)
+            prompts = build_spec_prompts(spec, house=house, colours=colours,
+                                         wireframe=reference_png is not None, project_style=project_style)
         full_prompt, text_prompt = prompts["prompt"], prompts["text_only"]
         style_name = SPEC_KINDS[spec["kind"]]
         if v4:
@@ -5606,6 +5732,9 @@ def main():
             print(f"[GPT Image] house style v4: mood={colours['mood']} main={colours['main_mid']} "
                   f"highlight={colours['highlight']} ({colours['highlight_key']}) request {aspect}")
             print(_reference_line(ref_info, ref_png is not None, ref_why))
+    elif project_style:
+        full_prompt = _project_prompt(args.prompt, args.lang, args.style, house, reference_png is not None)
+        style_name = args.style
     elif args.style != "legacy":
         full_prompt = build_paper_prompt(args.prompt, args.style, reference=reference_png is not None)
         style_name = args.style
@@ -5643,7 +5772,7 @@ def main():
         "grammar": (spec or {}).get("grammar"),
         "family": GRAMMAR_FAMILY.get((spec or {}).get("grammar")),
         "candidates": (spec or {}).get("candidates"),
-        "house_style": house["id"] if house and spec is not None else None,
+        "house_style": house["id"] if house and (spec is not None or project_style) else None,
         "prompt": full_prompt,
     }
     if spec is not None:

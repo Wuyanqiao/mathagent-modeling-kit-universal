@@ -410,7 +410,7 @@ ax.set_xlim(0, 6.2)
 ax.set_ylim(0, 5.5)
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
-fig.tight_layout()
+# save_fig 先处理中文公式混排，再按画布类型布局。
 save_fig(fig, 'figures/fig_pareto.pdf')
 ```
 
@@ -583,7 +583,7 @@ ax.set_ylabel('参数 $x_2$', fontsize=10, labelpad=6)
 ax.set_zlabel('目标函数值', fontsize=10, labelpad=6)
 ax.view_init(elev=30, azim=135); ax.tick_params(labelsize=8)
 fig.colorbar(surf, shrink=0.45, aspect=15, pad=0.12)
-fig.tight_layout()
+# save_fig 先处理中文公式混排，再按画布类型布局。
 # 3D 轴的整个投影框都算数据区，轴内放图例必然压数据：挂到画布右上角（色条上方的空白）
 fig.legend(fontsize=9, loc='upper right', bbox_to_anchor=(0.995, 0.995), frameon=False)
 save_fig(fig, 'figures/fig_3d_surface.pdf')
@@ -1060,7 +1060,7 @@ ax.annotate('全局最优\n(1.0, 1.0)', xy=(1, 1), xytext=(2.1, 0.1), ha='center
 fig.colorbar(cf, ax=ax, shrink=0.8, label='$\\log_{10}(f+1)$')
 ax.set_xlabel('参数 $x_1$', fontsize=11); ax.set_ylabel('参数 $x_2$', fontsize=11)
 ax.spines['top'].set_visible(False); ax.spines['right'].set_visible(False)
-fig.tight_layout()
+# save_fig 先处理中文公式混排，再按画布类型布局。
 save_fig(fig, 'figures/fig_contour.pdf')
 ```
 
@@ -1984,7 +1984,7 @@ ax.set_yticks([0, 3, 7, 11, 15]);  ax.set_yticklabels(['1', '4', '8', '12', '16'
 ax.tick_params(labelsize=9)
 ax.set_title('(a) 仿真逐帧状态栅格', fontsize=11, fontweight='bold', loc='left', pad=6)
 
-fig.tight_layout()
+# save_fig 先处理中文公式混排，再按画布类型布局。
 save_fig(fig, 'figures/fig_state_grid.pdf')
 ```
 

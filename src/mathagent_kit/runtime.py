@@ -202,6 +202,24 @@ def check_host_packages() -> dict[str, bool]:
     return check_packages(sys.executable)
 
 
+def _is_house_style_init(args: list[str]) -> bool:
+    """Only the offline style writer and its own options may bypass the image gate."""
+    fields = {"--house-style-init", "--seed", "--palette", "--accent",
+              "--family", "--look", "--also-ledger"}
+    values = {}
+    tokens = iter(args)
+    for arg in tokens:
+        key, equals, value = arg.partition("=")
+        if key not in fields or key in values:
+            return False
+        if not equals:
+            value = next(tokens, "")
+        if not value or value.startswith("--"):
+            return False
+        values[key] = value
+    return "--house-style-init" in values
+
+
 def run_python_script(
     script_path: Path,
     args: list[str],
@@ -213,8 +231,36 @@ def run_python_script(
     capture: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     py = select_python(prefer_runtime=prefer_runtime)
-    env = config.build_tool_env(extra=extra_env, workspace=cwd)
+    ws = cwd or Path.cwd()
+    env = config.build_tool_env(extra=extra_env, workspace=ws)
     cmd = [py, "-X", "utf8", str(script_path), *args]
+    service = {
+        "gpt_image.py": "image",
+        "data_fig_vision_check.py": "vision",
+        "drawio_vision_check.py": "vision",
+        "tikz_vision_check.py": "vision",
+        "reviewer_client.py": "reviewer",
+        "scholar_fetch.py": "literature",
+        "arxiv_fetch.py": "literature",
+    }.get(script_path.name)
+    if service and (script_path.resolve().parent == paths.VENDOR_TOOLS_DIR.resolve()
+                    or script_path.resolve().parent.name == "_utils"):
+        if service == "vision" and config.project_choices(ws) is not None:
+            # A review credential is not permission to upload an image to that service.
+            env.pop("OPENAI_API_KEY", None)
+        restricted = config.service_restriction(service, ws)
+        if service == "image" and _is_house_style_init(args):
+            # Generating a local style file never needs credentials, even on
+            # projects that also allow external illustration requests.
+            for key in ("GPT_IMAGE_API_KEY", "EDITOR_AI_API_KEY", "OPENAI_API_KEY", "AMINER_API_KEY"):
+                env.pop(key, None)
+            restricted = None
+        if restricted and args not in (["--help"], ["-h"]):
+            if not capture:
+                print(restricted, file=sys.stderr)
+            # Scored refinement treats unavailable vision (exit 2) as unreviewed.
+            # Reporting a quality issue instead would trigger needless paid redraws.
+            return subprocess.CompletedProcess(cmd, 2 if service == "vision" else 1, stdout="", stderr=restricted)
     return subprocess.run(
         cmd,
         cwd=str(cwd) if cwd else None,
@@ -235,8 +281,13 @@ def run_python_args(
     prefer_runtime: bool = True,
 ) -> int:
     """Run arbitrary Python command/script using the full scientific modeling Python runtime."""
+    if args and not args[0].startswith("-"):
+        script = ((cwd or Path.cwd()) / args[0]).resolve()
+        if script.parent.name == "_utils" or script.parent == paths.VENDOR_TOOLS_DIR.resolve():
+            return run_python_script(script, args[1:], cwd=cwd, extra_env=extra_env,
+                                     prefer_runtime=prefer_runtime).returncode
     py = select_python(prefer_runtime=prefer_runtime)
-    env = config.build_tool_env(extra=extra_env, workspace=cwd)
+    env = config.build_tool_env(extra=extra_env, workspace=cwd or Path.cwd())
     proc = subprocess.run([py, "-X", "utf8", *args], cwd=str(cwd) if cwd else None, env=env)
     return int(proc.returncode)
 
@@ -416,6 +467,11 @@ def extract_runtime_from_zip(
     return {"runtime_dir": str(dest_root), "extracted_files": extracted}
 
 
+def _is_miktex(binary: str) -> bool:
+    path = Path(binary)
+    return "miktex" in str(path).lower() or (path.parent / ("miktex" + path.suffix)).is_file()
+
+
 def compile_latex_paper(
     workspace: Path,
     *,
@@ -441,6 +497,8 @@ def compile_latex_paper(
         else:
             eff_engine = "xelatex"
 
+    if eff_engine not in ("xelatex", "pdflatex", "lualatex"):
+        return {"ok": False, "error": f"Unsupported LaTeX engine: {eff_engine}"}
     tex_bin = find_binary(eff_engine)
     if not tex_bin:
         return {
@@ -466,17 +524,29 @@ def compile_latex_paper(
             timeout=180,
         )
 
-    tex_cmd = [tex_bin, "-interaction=nonstopmode", "-file-line-error", main_tex.name]
-    run_step(tex_cmd)
-    if bib_bin and (tex_dir / f"{stem}.aux").is_file():
+    from .tex_packages import run_with_repair
+    repairs = []
+
+    def compile_step(cmd):
+        return run_with_repair(cmd, run_step, env, repairs)
+
+    # Try local packages before querying the distribution's own installer.
+    flags = ["--disable-installer", "--disable-write18"] if _is_miktex(tex_bin) else ["-no-shell-escape"]
+    tex_cmd = [tex_bin, *flags, "-halt-on-error", "-interaction=nonstopmode", "-file-line-error", "./" + main_tex.name]
+    pdf_out = tex_dir / f"{stem}.pdf"
+    previous = pdf_out.stat().st_mtime_ns if pdf_out.is_file() else None
+    step = compile_step(tex_cmd)
+    if step.returncode == 0 and bib_bin and (tex_dir / f"{stem}.aux").is_file():
         aux_txt = (tex_dir / f"{stem}.aux").read_text(encoding="utf-8", errors="replace")
         if "\\bibdata" in aux_txt:
-            run_step([bib_bin, stem])
-    run_step(tex_cmd)
-    p3 = run_step(tex_cmd)
+            bib_flags = ["--disable-installer"] if _is_miktex(bib_bin) else []
+            step = compile_step([bib_bin, *bib_flags, stem])
+    for _ in range(2):
+        if step.returncode != 0:
+            break
+        step = compile_step(tex_cmd)
 
-    pdf_out = tex_dir / f"{stem}.pdf"
-    ok = p3.returncode == 0 and pdf_out.is_file()
+    ok = step.returncode == 0 and pdf_out.is_file() and pdf_out.stat().st_mtime_ns != previous
     progress.append_event(
         ws,
         "compile",
@@ -488,9 +558,10 @@ def compile_latex_paper(
         "ok": ok,
         "engine": eff_engine,
         "main_tex": str(main_tex),
-        "pdf": str(pdf_out) if pdf_out.is_file() else None,
-        "returncode": p3.returncode,
-        "tail_log": (p3.stdout or "")[-1500:],
+        "package_repairs": repairs,
+        "pdf": str(pdf_out) if ok else None,
+        "returncode": step.returncode,
+        "tail_log": ((step.stdout or "") + (step.stderr or ""))[-1500:],
     }
 
 

@@ -14,27 +14,18 @@
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, polygons, radar, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2027)
-labels = ['指标A', '指标B', '指标C', '指标D', '指标E', '指标F']
-angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
-angles += angles[:1]
-series = {
-    '方案一': rng.uniform(0.55, 0.95, len(labels)).tolist(),
-    '方案二': rng.uniform(0.45, 0.88, len(labels)).tolist(),
-    '基线法': rng.uniform(0.35, 0.78, len(labels)).tolist(),
-}
-fig, ax = plt.subplots(figsize=(6.2, 5.4), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.72)
-for i, (k, vals) in enumerate(series.items()):
-    v = vals + vals[:1]
-    ax.plot(angles, v, lw=1.8, color=PALETTE[i], label=k)
-    ax.fill(angles, v, color=PALETTE[i], alpha=0.14)
-ax.set_xticks(angles[:-1])
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.05)
-ax.legend(loc='upper right', bbox_to_anchor=(1.22, 1.08), frameon=False)
+fig,axes=panels(2,4,10,5.5,polar=True)
+for i,ax in enumerate(axes.flat):
+    t=ring(ax,list("ABCDEF"))
+    polygons(ax,t)
+    radar(ax,t,rng.uniform(.2,1,6),i)
+    ax.set_title(f"Sample {i+1}",pad=12)
 save_fig(fig, 'figures/fig_journal_1.pdf')
 ```
 
@@ -49,27 +40,18 @@ save_fig(fig, 'figures/fig_journal_1.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels, radar, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2028)
-labels = ['指标A', '指标B', '指标C', '指标D', '指标E', '指标F']
-angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
-angles += angles[:1]
-series = {
-    '方案一': rng.uniform(0.55, 0.95, len(labels)).tolist(),
-    '方案二': rng.uniform(0.45, 0.88, len(labels)).tolist(),
-    '基线法': rng.uniform(0.35, 0.78, len(labels)).tolist(),
-}
-fig, ax = plt.subplots(figsize=(6.2, 5.4), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.72)
-for i, (k, vals) in enumerate(series.items()):
-    v = vals + vals[:1]
-    ax.plot(angles, v, lw=1.8, color=PALETTE[i], label=k)
-    ax.fill(angles, v, color=PALETTE[i], alpha=0.14)
-ax.set_xticks(angles[:-1])
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.05)
-ax.legend(loc='upper right', bbox_to_anchor=(1.22, 1.08), frameon=False)
+fig,axes=panels(2,3,9,6,polar=True)
+for i,ax in enumerate(axes.flat):
+    t=ring(ax,names(5,"V"))
+    ax.set_yticks([.25,.5,.75,1])
+    radar(ax,t,rng.uniform(.15,.95,5),i)
+    ax.set_title(f"Group {i+1}",pad=10)
 save_fig(fig, 'figures/fig_journal_2.pdf')
 ```
 
@@ -84,27 +66,18 @@ save_fig(fig, 'figures/fig_journal_2.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels, radar, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2029)
-labels = ['指标A', '指标B', '指标C', '指标D', '指标E', '指标F']
-angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
-angles += angles[:1]
-series = {
-    '方案一': rng.uniform(0.55, 0.95, len(labels)).tolist(),
-    '方案二': rng.uniform(0.45, 0.88, len(labels)).tolist(),
-    '基线法': rng.uniform(0.35, 0.78, len(labels)).tolist(),
-}
-fig, ax = plt.subplots(figsize=(6.2, 5.4), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.72)
-for i, (k, vals) in enumerate(series.items()):
-    v = vals + vals[:1]
-    ax.plot(angles, v, lw=1.8, color=PALETTE[i], label=k)
-    ax.fill(angles, v, color=PALETTE[i], alpha=0.14)
-ax.set_xticks(angles[:-1])
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.05)
-ax.legend(loc='upper right', bbox_to_anchor=(1.22, 1.08), frameon=False)
+fig,ax=panels(polar=True,height=5.5)
+t=ring(ax,names(12,"X"))
+for j in range(3):
+    ax.bar(t[j*4:j*4+4],.11,bottom=1,width=np.pi/6,color=color(j),alpha=.7,label=f"Block {j+1}")
+ax.legend(ncol=3,loc="upper center",bbox_to_anchor=(.5,-.06))
+radar(ax,t,rng.uniform(.2,.83,12),3)
 save_fig(fig, 'figures/fig_journal_3.pdf')
 ```
 
@@ -119,27 +92,21 @@ save_fig(fig, 'figures/fig_journal_3.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels, radar, ring, stars
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2030)
-labels = ['指标A', '指标B', '指标C', '指标D', '指标E', '指标F']
-angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
-angles += angles[:1]
-series = {
-    '方案一': rng.uniform(0.55, 0.95, len(labels)).tolist(),
-    '方案二': rng.uniform(0.45, 0.88, len(labels)).tolist(),
-    '基线法': rng.uniform(0.35, 0.78, len(labels)).tolist(),
-}
-fig, ax = plt.subplots(figsize=(6.2, 5.4), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.72)
-for i, (k, vals) in enumerate(series.items()):
-    v = vals + vals[:1]
-    ax.plot(angles, v, lw=1.8, color=PALETTE[i], label=k)
-    ax.fill(angles, v, color=PALETTE[i], alpha=0.14)
-ax.set_xticks(angles[:-1])
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.05)
-ax.legend(loc='upper right', bbox_to_anchor=(1.22, 1.08), frameon=False)
+fig,ax=panels(polar=True,height=5.3)
+a=rng.normal(.54,.13,(24,9))
+b=rng.normal(np.tile([.59,.76,.46],3),.12,(24,9))
+t=ring(ax,[f"X{i+1} "+stars(p) for i,p in enumerate(np.minimum(stats.ttest_ind(a,b).pvalue*9,1))])
+for j,v in enumerate([a,b]):
+    radar(ax,t,v.mean(0),j,f"G{j+1}")
+for j in range(3):
+    ax.bar(t[3*j+1],.93,width=2*np.pi/3,alpha=.07,color=color(j))
+ax.legend(loc="upper left",bbox_to_anchor=(1.08,1))
 save_fig(fig, 'figures/fig_journal_4.pdf')
 ```
 
@@ -154,31 +121,20 @@ save_fig(fig, 'figures/fig_journal_4.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, color, half, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2031)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'raincloud' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'raincloud' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+for i in range(4):
+    v=rng.gamma(2+i,.8,90)
+    half(ax,v,i,c=i,horizontal=True)
+    box(ax,[v],[i-.08],w=.13,horizontal=True)
+    ax.plot(v,np.full(len(v),i-.24),"|",color=color(i),alpha=.55)
+ax.set_yticks(range(4),names(4))
+ax.set_xlabel("Response")
 save_fig(fig, 'figures/fig_journal_5.pdf')
 ```
 
@@ -193,31 +149,20 @@ save_fig(fig, 'figures/fig_journal_5.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import half, paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2032)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,axes=panels(2,1,7,5.3)
+a,b=paired(rng,130)
+for i,v in enumerate((a,b)):
+    half(axes[0],v,0,(-1)**i,i,1,True)
+q=np.arange(.1,1,.1)
+axes[1].plot(q,np.quantile(b,q)-np.quantile(a,q),"o-")
+axes[1].axhline(0,color=".5",ls="--")
+axes[1].set(xlabel="Decile",ylabel="Quantile shift B − A")
 save_fig(fig, 'figures/fig_journal_6.pdf')
 ```
 
@@ -232,31 +177,20 @@ save_fig(fig, 'figures/fig_journal_6.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, half, names, paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2033)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+for i in range(4):
+    ab=paired(rng,55)
+    for j,v in enumerate(ab):
+        half(ax,v,i,2*j-1,j)
+    box(ax,ab,[i-.08,i+.08],.095)
+ax.set_xticks(range(4),names(4))
+ax.set_ylabel("Paired measurements")
 save_fig(fig, 'figures/fig_journal_7.pdf')
 ```
 
@@ -271,31 +205,19 @@ save_fig(fig, 'figures/fig_journal_7.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, cloud, color, half, names, panels, swarm
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2034)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'raincloud' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'raincloud' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+for i in range(4):
+    v=cloud(rng,48,i*.52)
+    half(ax,v,i,c=i)
+    box(ax,[v],[i],.10)
+    ax.scatter(i-.12-np.abs(swarm(v,.12)),v,color=color(i),s=9)
+ax.set_xticks(range(4),names(4))
 save_fig(fig, 'figures/fig_journal_8.pdf')
 ```
 
@@ -310,31 +232,17 @@ save_fig(fig, 'figures/fig_journal_8.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, gradient, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2035)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,axes=panels(1,3)
+for i,ax in enumerate(axes):
+    gradient(ax,i,i+1)
+    ax.violinplot([cloud(rng,70,j-i) for j in range(3)],showmedians=True)
+    ax.set(xticks=[1,2,3],title=f"Site {i+1}")
 save_fig(fig, 'figures/fig_journal_9.pdf')
 ```
 
@@ -349,31 +257,18 @@ save_fig(fig, 'figures/fig_journal_9.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, gradient, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2036)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'box' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'box' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,axes=panels(1,2)
+for i,ax in enumerate(axes):
+    gradient(ax,2-i,i)
+    box(ax,[rng.lognormal(.18*k,.36,45) for k in range(5)],w=.52)
+    ax.set_xticks(range(5),names(5))
+    ax.set_title(f"Condition {i+1}")
 save_fig(fig, 'figures/fig_journal_10.pdf')
 ```
 
@@ -388,31 +283,21 @@ save_fig(fig, 'figures/fig_journal_10.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import compare_groups, mark, panels, ptext
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2037)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,axes=panels(1,3,9,4)
+for i,ax in enumerate(axes):
+    rows=compare_groups(rng,i)[:3]
+    ax.violinplot(rows,showextrema=False)
+    ax.errorbar([1,2,3],np.mean(rows,1),yerr=np.std(rows,1,ddof=1),fmt="o",capsize=4)
+    for k in [1,2]:
+        mark(ax,k,k+1,max(map(max,rows))+k*.6,ptext(stats.ttest_ind(*rows[k-1:k+1]).pvalue))
+    ax.set_xticks([1,2,3],list("ABC"))
+    ax.set_title(f"Panel {i+1}")
 save_fig(fig, 'figures/fig_journal_11.pdf')
 ```
 
@@ -427,31 +312,20 @@ save_fig(fig, 'figures/fig_journal_11.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2038)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,axes=panels(1,4,9,4,sharey=True)
+for i,ax in enumerate(axes):
+    rows=[cloud(rng,40,0),cloud(rng,35,i*.55)]
+    parts=ax.violinplot(rows,showmedians=True)
+    for k,body in enumerate(parts["bodies"]):
+        body.set_facecolor(color(k))
+    ax.set_xticks([1,2],["Ref","Test"])
+    ax.set_title(f"Day {i+1}")
 save_fig(fig, 'figures/fig_journal_12.pdf')
 ```
 
@@ -466,31 +340,20 @@ save_fig(fig, 'figures/fig_journal_12.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, color, compare_groups, mark, names, panels, stars
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2039)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'box' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'box' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+rows=compare_groups(rng)
+box(ax,rows,w=.5)
+for i,v in enumerate(rows):
+    ax.scatter(rng.uniform(i-.15,i+.15,len(v)),v,s=13,color=color(i),alpha=.72)
+for i,j in [(0,1),(2,3),(0,3)]:
+    mark(ax,i,j,max(map(max,rows))+.4+.36*(j-i),stars(3*stats.ttest_ind(rows[i],rows[j]).pvalue))
+ax.set_xticks(range(4),names(4))
 save_fig(fig, 'figures/fig_journal_13.pdf')
 ```
 
@@ -505,31 +368,22 @@ save_fig(fig, 'figures/fig_journal_13.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2040)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'box' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'box' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels(polar=True)
+ax.set_thetamin(0)
+ax.set_thetamax(180)
+t=np.linspace(.23,np.pi-.23,8)
+for j,a in enumerate(t):
+    low,q1,mid,q3,hi=np.percentile(rng.gamma(3+j*.3,1,65),[5,25,50,75,95])
+    ax.plot([a,a],[low,hi],color=color(j))
+    ax.bar(a,q3-q1,bottom=q1,width=.21,color=color(j),alpha=.82)
+    ax.plot([a-.105,a+.105],[mid]*2,color="white",lw=2)
+ax.set_xticks(t,names(8))
 save_fig(fig, 'figures/fig_journal_14.pdf')
 ```
 
@@ -544,32 +398,43 @@ save_fig(fig, 'figures/fig_journal_14.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS
 setup_style()
 rng = np.random.default_rng(2041)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
-save_fig(fig, 'figures/fig_journal_15.pdf')
+groups = list("ABCDEF")
+data = [rng.normal(mu, sigma, 95) for mu, sigma in
+        [(46, 8), (60, 10), (71, 7), (55, 9), (62, 6), (43, 7)]]
+fig, ax = plt.subplots(figsize=(7.5, 4.5))
+ax.set_aspect("equal")
+ax.set_axis_off()
+angles = np.linspace(0, np.pi, 181)
+for radius in (20, 40, 60, 80, 100):
+    ax.plot(radius * np.cos(angles), radius * np.sin(angles),
+            color="#CAD4DB", lw=0.8, ls="--", zorder=0)
+    for sign in (-1, 1):
+        ax.text(sign*radius, -4, str(radius), ha="center", va="top", fontsize=10)
+ax.text(0, -14, "观测值", ha="center", va="top")
+
+# Place each violin on its own radial axis. The half-width encodes density.
+for i, (name, values) in enumerate(zip(groups, data)):
+    angle = np.pi * (1 - (i + 0.5) / len(groups))
+    c, s = np.cos(angle), np.sin(angle)
+    color = PALETTE[i % len(PALETTE)]
+    bandwidth = 1.06 * values.std(ddof=1) * len(values)**(-0.2)
+    radius = np.linspace(values.min(), values.max(), 120)
+    kernel = np.exp(-0.5*((radius[:, None] - values)/bandwidth)**2)
+    density = kernel.mean(axis=1) / (bandwidth * np.sqrt(2*np.pi))
+    half = 9 * density / density.max()
+    r = np.r_[radius, radius[::-1]]
+    w = np.r_[half, -half[::-1]]
+    ax.fill(r*c-w*s, r*s+w*c, color=color, alpha=0.68, edgecolor=COLORS["text"], lw=0.85)
+    q1, median, q3 = np.percentile(values, [25, 50, 75])
+    ax.plot([q1*c, q3*c], [q1*s, q3*s], lw=3, color=COLORS["text"])
+    ax.scatter(median*c, median*s, s=29, c="white", edgecolors=COLORS["text"], zorder=4)
+    ax.text(108*c, 108*s, name, weight="bold", ha="center", va="center")
+ax.set_xlim(-115, 115)
+ax.set_ylim(-25, 117)
+save_fig(fig, "figures/fig_journal_15.pdf")
 ```
 
 ---
@@ -583,28 +448,19 @@ save_fig(fig, 'figures/fig_journal_15.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, color, paired, panels, ptext
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2042)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'paired' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+a,b=paired(rng,24)
+for x,y in zip(a,b):
+    ax.plot([0,1],[x,y],"o-",ms=3,color=color(int(y<x)),alpha=.55)
+box(ax,[a,b],w=.32)
+ax.set_xticks([0,1],["Before","After"])
+ax.set_title("Paired t · "+ptext(stats.ttest_rel(a,b).pvalue))
 save_fig(fig, 'figures/fig_journal_16.pdf')
 ```
 
@@ -619,28 +475,20 @@ save_fig(fig, 'figures/fig_journal_16.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, cloud, color, paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2043)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'paired' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(1,3,9,4,sharey=True)
+for j,ax in enumerate(axes):
+    a,b=paired(rng,20)
+    y=np.vstack([a,b,b+cloud(rng,20,.25*j,.45)])
+    ax.plot(range(3),y,alpha=.29,color=color(j))
+    box(ax,y,w=.35)
+    ax.set_xticks(range(3),["T0","T1","T2"])
+    ax.set_title(f"Cohort {j+1}")
 save_fig(fig, 'figures/fig_journal_17.pdf')
 ```
 
@@ -655,31 +503,22 @@ save_fig(fig, 'figures/fig_journal_17.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, color, density, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2044)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+for j in range(5):
+    left=cloud(rng,60,j*.4-1)
+    right=cloud(rng,60,1-j*.3,.7)
+    for v,sign in [(left,-1),(right,1)]:
+        x,d=density(v)
+        ax.fill_betweenx(x,j,j+sign*d*.44,color=color(int(sign>0)),alpha=.69)
+        ax.scatter(j+.19*sign,np.median(v),c="white",s=13)
+ax.set_xticks(range(5),names(5))
+ax.axhline(0,lw=.7,color=".5")
 save_fig(fig, 'figures/fig_journal_18.pdf')
 ```
 
@@ -694,27 +533,21 @@ save_fig(fig, 'figures/fig_journal_18.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2045)
-labels = ['指标A', '指标B', '指标C', '指标D', '指标E', '指标F']
-angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
-angles += angles[:1]
-series = {
-    '方案一': rng.uniform(0.55, 0.95, len(labels)).tolist(),
-    '方案二': rng.uniform(0.45, 0.88, len(labels)).tolist(),
-    '基线法': rng.uniform(0.35, 0.78, len(labels)).tolist(),
-}
-fig, ax = plt.subplots(figsize=(6.2, 5.4), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.72)
-for i, (k, vals) in enumerate(series.items()):
-    v = vals + vals[:1]
-    ax.plot(angles, v, lw=1.8, color=PALETTE[i], label=k)
-    ax.fill(angles, v, color=PALETTE[i], alpha=0.14)
-ax.set_xticks(angles[:-1])
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.05)
-ax.legend(loc='upper right', bbox_to_anchor=(1.22, 1.08), frameon=False)
+fig,ax=panels(polar=True,height=6)
+t=ring(ax,names(24,"V"))
+values=rng.uniform(.14,.88,(3,len(t)))
+for j,v in enumerate(values):
+    ax.scatter(t,v,color=color(j),s=20,marker=["o","s","^"][j])
+for a,r in zip(t,values[1]/values[0]):
+    ax.text(a,1.07,f"{r:.1f}",ha="center",va="center",fontsize=7)
+ax.set_ylim(0,1.2)
+ax.set_title("Outer ring · G2 / G1",pad=22)
 save_fig(fig, 'figures/fig_journal_19.pdf')
 ```
 
@@ -729,31 +562,22 @@ save_fig(fig, 'figures/fig_journal_19.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, mark, paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2046)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels(width=9)
+for k in range(3):
+    for j in range(2):
+        pos=3*k+j
+        artists=ax.violinplot(list(paired(rng,38)),[pos-.19,pos+.19],widths=.34,showmedians=True)
+        for h,body in enumerate(artists["bodies"]):
+            body.set_facecolor(color(h))
+    mark(ax,3*k-.42,3*k+1.42,9.7,f"Section {k+1}")
+ax.set_xticks([0,1,3,4,6,7],["A","B"]*3)
+ax.set_ylim(top=11)
 save_fig(fig, 'figures/fig_journal_20.pdf')
 ```
 
@@ -768,31 +592,18 @@ save_fig(fig, 'figures/fig_journal_20.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, density, names, paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2047)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+for i in range(5):
+    for j,v in enumerate(paired(rng,80)):
+        x,d=density(v)
+        ax.plot(np.r_[i+d*.36,i-d[::-1]*.36],np.r_[x,x[::-1]],ls=["-","--"][j],color=color(j),lw=1.5)
+ax.set_xticks(range(5),names(5))
 save_fig(fig, 'figures/fig_journal_21.pdf')
 ```
 
@@ -807,37 +618,23 @@ save_fig(fig, 'figures/fig_journal_21.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2048)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'back_to_back' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'back_to_back' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'back_to_back' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'back_to_back' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+for j,sign in enumerate([-1,1]):
+    counts=rng.integers(8,55,(3,7))
+    left=np.zeros(7)
+    for k,v in enumerate(counts):
+        ax.barh(range(7),sign*v,left=left,color=color(k),alpha=.65+.32*j)
+        left+=sign*v
+ax.axvline(0,color=".15")
+ax.xaxis.set_major_formatter(lambda v,_:f"{abs(v):.0f}")
+ax.set_yticks(range(7),names(7))
+ax.set_xlabel("Before      |      After  ·  counts")
 save_fig(fig, 'figures/fig_journal_22.pdf')
 ```
 
@@ -852,37 +649,20 @@ save_fig(fig, 'figures/fig_journal_22.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2049)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'back_to_back' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'back_to_back' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'back_to_back' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'back_to_back' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+for j,sign in enumerate([-1,1]):
+    counts=rng.dirichlet([2,3,4,1],6)*100
+    for k in range(4):
+        ax.barh(np.arange(6),sign*counts[:,k],left=sign*counts[:,:k].sum(1),color=color(k),ec="white")
+ax.set_xticks([-100,-50,0,50,100],["100%","50%","0","50%","100%"])
+ax.set_yticks(range(6),names(6))
+ax.set_xlabel("Control composition      |      Test composition")
 save_fig(fig, 'figures/fig_journal_23.pdf')
 ```
 
@@ -897,31 +677,20 @@ save_fig(fig, 'figures/fig_journal_23.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, color, names, panels, swarm
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2050)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'beeswarm' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'beeswarm' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,axes=panels(1,3,width=9,sharey=True)
+for j,ax in enumerate(axes):
+    for i in range(5):
+        v=cloud(rng,35,.35*i-.75,.45+.1*j)
+        ax.scatter(v,i+swarm(v,.13),c=np.where(v>0,color(0),color(1)),s=15)
+    ax.set_yticks(range(5),names(5))
+    ax.axvline(0,color=".4",ls=":")
+    ax.set(xlabel="log2 ratio",title=f"Panel {j+1}")
 save_fig(fig, 'figures/fig_journal_24.pdf')
 ```
 
@@ -936,31 +705,19 @@ save_fig(fig, 'figures/fig_journal_24.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, names, panels, swarm
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2051)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'beeswarm' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'beeswarm' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+for k in range(10):
+    v=cloud(rng,45,k*.15-.75,.44)
+    points=ax.scatter(k+swarm(v,.12),v,c=v,cmap="RdBu_r",s=20,vmin=-1.6,vmax=1.6)
+ax.axhline(0,color=".4",ls="--")
+ax.set_xticks(range(10),names(10))
+fig.colorbar(points,ax=ax,label="Abundance change")
 save_fig(fig, 'figures/fig_journal_25.pdf')
 ```
 
@@ -975,24 +732,20 @@ save_fig(fig, 'figures/fig_journal_25.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import half, names, paired, panels, ptext
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2052)
-from scipy.stats import gaussian_kde
-labels = [f'分组{i+1}' for i in range(6)]
-xs = np.linspace(-3, 9, 240)
-fig, ax = plt.subplots(figsize=(7.2, 5.0))
-set_paper_placement(fig, width_fraction=0.85)
-for i, lb in enumerate(labels):
-    sample = rng.normal(loc=i * 0.9, scale=1.0 + 0.1 * (i % 3), size=200)
-    ys = gaussian_kde(sample)(xs)
-    base = i * 0.55
-    ax.fill_between(xs, base, base + ys, color=PALETTE[i % len(PALETTE)], alpha=0.55)
-    ax.plot(xs, base + ys, color=PALETTE[i % len(PALETTE)], lw=1.4)
-ax.set_yticks([i * 0.55 + 0.12 for i in range(len(labels))])
-ax.set_yticklabels(labels)
-ax.set_xlabel('连续变量取值')
-declutter_axes(ax)
+fig,ax=panels()
+for i in range(5):
+    a,b=paired(rng,80)
+    for j,v in enumerate((a,b)):
+        half(ax,v,i,c=j,width=.86,horizontal=True)
+    ax.plot([9,9.25,9.25,9],[i+.2,i+.2,i+.7,i+.7],color=".3")
+    ax.text(9.4,i+.43,ptext(stats.ttest_rel(a,b).pvalue),fontsize=8)
+ax.set(xlim=(1,11.6),yticks=range(5),yticklabels=names(5))
 save_fig(fig, 'figures/fig_journal_26.pdf')
 ```
 
@@ -1007,24 +760,19 @@ save_fig(fig, 'figures/fig_journal_26.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import half, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2053)
-from scipy.stats import gaussian_kde
-labels = [f'分组{i+1}' for i in range(6)]
-xs = np.linspace(-3, 9, 240)
-fig, ax = plt.subplots(figsize=(7.2, 5.0))
-set_paper_placement(fig, width_fraction=0.85)
-for i, lb in enumerate(labels):
-    sample = rng.normal(loc=i * 0.9, scale=1.0 + 0.1 * (i % 3), size=200)
-    ys = gaussian_kde(sample)(xs)
-    base = i * 0.55
-    ax.fill_between(xs, base, base + ys, color=PALETTE[i % len(PALETTE)], alpha=0.55)
-    ax.plot(xs, base + ys, color=PALETTE[i % len(PALETTE)], lw=1.4)
-ax.set_yticks([i * 0.55 + 0.12 for i in range(len(labels))])
-ax.set_yticklabels(labels)
-ax.set_xlabel('连续变量取值')
-declutter_axes(ax)
+fig,axes=panels(1,3,width=9,sharex=True,sharey=True)
+for i,ax in enumerate(axes):
+    for j in range(5):
+        v=rng.gamma(2+.4*j,.6+.1*i,80)
+        half(ax,v,j,c=j,width=1.05,horizontal=True)
+        ax.vlines(np.median(v),j,j+.87,color=".18")
+    ax.set(yticks=range(5),title=f"Site {i+1}")
 save_fig(fig, 'figures/fig_journal_27.pdf')
 ```
 
@@ -1039,24 +787,20 @@ save_fig(fig, 'figures/fig_journal_27.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, density, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2054)
-from scipy.stats import gaussian_kde
-labels = [f'分组{i+1}' for i in range(6)]
-xs = np.linspace(-3, 9, 240)
-fig, ax = plt.subplots(figsize=(7.2, 5.0))
-set_paper_placement(fig, width_fraction=0.85)
-for i, lb in enumerate(labels):
-    sample = rng.normal(loc=i * 0.9, scale=1.0 + 0.1 * (i % 3), size=200)
-    ys = gaussian_kde(sample)(xs)
-    base = i * 0.55
-    ax.fill_between(xs, base, base + ys, color=PALETTE[i % len(PALETTE)], alpha=0.55)
-    ax.plot(xs, base + ys, color=PALETTE[i % len(PALETTE)], lw=1.4)
-ax.set_yticks([i * 0.55 + 0.12 for i in range(len(labels))])
-ax.set_yticklabels(labels)
-ax.set_xlabel('连续变量取值')
-declutter_axes(ax)
+fig,axes=panels(1,3,9,4,sharey=True)
+for k,ax in enumerate(axes):
+    for i in range(4):
+        for j in (0,1):
+            x,d=density(rng.lognormal(i*.26+.35*j,.22+.05*k,200))
+            pos=x>0
+            ax.plot(x[pos],i+.97*d[pos],c=color(j))
+    ax.set(xscale="log",xlabel="Intensity",title=f"Channel {k+1}",yticks=range(4))
 save_fig(fig, 'figures/fig_journal_28.pdf')
 ```
 
@@ -1071,24 +815,21 @@ save_fig(fig, 'figures/fig_journal_28.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, color, density, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2055)
-from scipy.stats import gaussian_kde
-labels = [f'分组{i+1}' for i in range(6)]
-xs = np.linspace(-3, 9, 240)
-fig, ax = plt.subplots(figsize=(7.2, 5.0))
-set_paper_placement(fig, width_fraction=0.85)
-for i, lb in enumerate(labels):
-    sample = rng.normal(loc=i * 0.9, scale=1.0 + 0.1 * (i % 3), size=200)
-    ys = gaussian_kde(sample)(xs)
-    base = i * 0.55
-    ax.fill_between(xs, base, base + ys, color=PALETTE[i % len(PALETTE)], alpha=0.55)
-    ax.plot(xs, base + ys, color=PALETTE[i % len(PALETTE)], lw=1.4)
-ax.set_yticks([i * 0.55 + 0.12 for i in range(len(labels))])
-ax.set_yticklabels(labels)
-ax.set_xlabel('连续变量取值')
-declutter_axes(ax)
+fig,axes=panels(1,2,9,5,sharey=True,width_ratios=[3,1])
+for j in range(7):
+    v=cloud(rng,75+j*5,.3*j-.9)
+    x,d=density(v)
+    axes[0].fill_between(x,j,j+d*1.1,color=plt.cm.viridis(j/7),alpha=.8)
+    axes[1].barh(j,-sum(v<0),color=color(0))
+    axes[1].barh(j,sum(v>=0),color=color(1))
+axes[0].set_yticks(range(7),names(7))
+axes[1].set_xlabel("Negative / positive")
 save_fig(fig, 'figures/fig_journal_29.pdf')
 ```
 
@@ -1103,24 +844,19 @@ save_fig(fig, 'figures/fig_journal_29.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, half, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2056)
-from scipy.stats import gaussian_kde
-labels = [f'分组{i+1}' for i in range(6)]
-xs = np.linspace(-3, 9, 240)
-fig, ax = plt.subplots(figsize=(7.2, 5.0))
-set_paper_placement(fig, width_fraction=0.85)
-for i, lb in enumerate(labels):
-    sample = rng.normal(loc=i * 0.9, scale=1.0 + 0.1 * (i % 3), size=200)
-    ys = gaussian_kde(sample)(xs)
-    base = i * 0.55
-    ax.fill_between(xs, base, base + ys, color=PALETTE[i % len(PALETTE)], alpha=0.55)
-    ax.plot(xs, base + ys, color=PALETTE[i % len(PALETTE)], lw=1.4)
-ax.set_yticks([i * 0.55 + 0.12 for i in range(len(labels))])
-ax.set_yticklabels(labels)
-ax.set_xlabel('连续变量取值')
-declutter_axes(ax)
+fig,axes=panels(2,1,8,6,sharex=True)
+for i,ax in enumerate(axes):
+    for j in range(3):
+        v=cloud(rng,60,j*.5,.6+i*.2)
+        half(ax,v,j,c=i,width=.78,horizontal=True)
+        ax.plot(v,np.full(len(v),j),"|",ms=6,color=".2",alpha=.6)
+    ax.set_yticks(range(3),names(3))
 save_fig(fig, 'figures/fig_journal_30.pdf')
 ```
 
@@ -1135,20 +871,17 @@ save_fig(fig, 'figures/fig_journal_30.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import bivariate, panels, surface
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2057)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+x,y=bivariate(rng)
+a=ax.contour(*surface(x,y),levels=10,cmap="plasma",linewidths=2)
+fig.colorbar(a,ax=ax,label="Density")
+ax.scatter(x,y,s=5,c=".5",alpha=.32)
 save_fig(fig, 'figures/fig_journal_31.pdf')
 ```
 
@@ -1163,20 +896,17 @@ save_fig(fig, 'figures/fig_journal_31.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import bivariate, panels, surface
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2058)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(2,2,7,6,sharex=True,sharey=True)
+for k,ax in enumerate(axes.flat):
+    x,y=bivariate(rng,slope=k*.64-1)
+    ax.contourf(*surface(x,y),levels=9,cmap="Blues")
+    ax.set_title(f"r = {np.corrcoef(x,y)[0,1]:.2f}")
 save_fig(fig, 'figures/fig_journal_32.pdf')
 ```
 
@@ -1191,20 +921,18 @@ save_fig(fig, 'figures/fig_journal_32.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import bivariate, color, grid, section, surface
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2059)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,g=grid(2,2,height_ratios=[1,4],width_ratios=[4,1])
+x,y=bivariate(rng,250)
+ax=section(fig,g[1,0])
+ax.contourf(*surface(x,y),levels=14,cmap="viridis")
+section(fig,g[0,0],sharex=ax).hist(x,18,color=color(0))
+section(fig,g[1,1],sharey=ax).hist(y,18,orientation="horizontal",color=color(1))
 save_fig(fig, 'figures/fig_journal_33.pdf')
 ```
 
@@ -1219,20 +947,23 @@ save_fig(fig, 'figures/fig_journal_33.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2060)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(height=6)
+x,y=paired(rng,120)
+ax.scatter(x,y,s=14,color=color(1),alpha=.62)
+ax.plot([1,10],[1,10],"--",c=".4")
+ax.set(xlim=(1,10),ylim=(1,10),aspect="equal",xlabel="Before",ylabel="After")
+cnt,edges=np.histogram((y-x)/np.sqrt(2),bins=14)
+for c,l,r in zip(cnt,edges,edges[1:]):
+    u=np.array([l,r,r,l])/np.sqrt(2)
+    t=np.array([0,0,c,c])*.065+2.8
+    ax.fill(t-u,t+u,color=color(0),ec="white",lw=.5)
+ax.text(1.4,4.9,"Paired difference",rotation=-45,fontsize=8)
 save_fig(fig, 'figures/fig_journal_34.pdf')
 ```
 
@@ -1247,20 +978,17 @@ save_fig(fig, 'figures/fig_journal_34.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import bivariate, color, grid, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2061)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,g=grid(2,1,height_ratios=[1,4])
+x,y=bivariate(rng,26)
+ax=section(fig,g[1])
+ax.errorbar(x,y,xerr=rng.uniform(.08,.26,26),yerr=rng.uniform(.06,.31,26),fmt="o",capsize=2)
+section(fig,g[0],sharex=ax).hist(x,10,color=color(2),alpha=.72)
 save_fig(fig, 'figures/fig_journal_35.pdf')
 ```
 
@@ -1275,20 +1003,20 @@ save_fig(fig, 'figures/fig_journal_35.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2062)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+for j in range(3):
+    x=rng.uniform(0,5,50)
+    y=(j+1)*np.sqrt(x)+cloud(rng,50,scale=.4)
+    ax.scatter(x,y,color=color(j),s=12,alpha=.42)
+    u=np.linspace(0,5)
+    ax.plot(u,np.polyval(np.polyfit(x,y,2),u),color=color(j))
+    ax.errorbar(x.mean(),y.mean(),xerr=x.std(ddof=1),yerr=y.std(ddof=1),fmt="D",color=color(j),capsize=4)
 save_fig(fig, 'figures/fig_journal_36.pdf')
 ```
 
@@ -1303,20 +1031,21 @@ save_fig(fig, 'figures/fig_journal_36.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2063)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(2,3,10,6)
+for i,ax in enumerate(axes.flat):
+    x=np.linspace(.5,10)
+    y=(i+1)*np.log(x)+cloud(rng,50)
+    ax.scatter(x,y,s=9,color=".5")
+    for k,v in enumerate([x,np.log(x)]):
+        ax.plot(x,np.polyval(np.polyfit(v,y,1),v),color=color(k),label=["linear","log"][k])
+    ax.set_title(f"Group {i+1}")
+axes[0,0].legend(fontsize=8)
 save_fig(fig, 'figures/fig_journal_37.pdf')
 ```
 
@@ -1331,28 +1060,19 @@ save_fig(fig, 'figures/fig_journal_37.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import dots, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2064)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'dotplot' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+v=rng.uniform(-1,1,(9,9))
+dots(ax,v,rng.uniform(.1,1,v.shape))
+for k in [2.5,5.5]:
+    ax.axvline(k,color=".65",ls="--")
+for k in range(3):
+    ax.text(3*k+1,-1.1,f"Group {k+1}",ha="center")
 save_fig(fig, 'figures/fig_journal_38.pdf')
 ```
 
@@ -1367,31 +1087,20 @@ save_fig(fig, 'figures/fig_journal_38.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2065)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'column_scatter' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'column_scatter' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels(width=6)
+for j,n in enumerate([5,8,6,7]):
+    y=rng.normal(4+j*.7,.65,n)
+    offsets=np.linspace(-.17,.17,n)
+    ax.scatter(j+offsets,y,marker=["o","s","D","^"][j],s=44,edgecolors=color(j),facecolors="none",lw=1.5)
+    ax.errorbar(j,y.mean(),y.std(ddof=1),fmt="_",ms=22,capsize=6,c=".2")
+ax.set_xticks(range(4),["Control","Low","Mid","High"])
+ax.set(ylabel="Response",title="Individual observations and mean ± SD",xlim=(-.5,3.5))
 save_fig(fig, 'figures/fig_journal_39.pdf')
 ```
 
@@ -1406,20 +1115,21 @@ save_fig(fig, 'figures/fig_journal_39.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import cloud, color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2066)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+ax.plot([0,6],[0,6],"--",color=".4",label="1:1")
+for k in range(3):
+    x=rng.uniform(.1,5,28)
+    y=(.7+.23*k)*x+cloud(rng,28,scale=.5)
+    ax.scatter(x,y,s=rng.integers(12,160,28),color=color(k),alpha=.47)
+    slope=x@y/(x@x)
+    ax.plot([0,5],[0,5*slope],c=color(k),label=f"y={slope:.2f}x")
+ax.legend()
 save_fig(fig, 'figures/fig_journal_40.pdf')
 ```
 
@@ -1434,20 +1144,25 @@ save_fig(fig, 'figures/fig_journal_40.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import bivariate, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2067)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+x,y=bivariate(rng,44)
+u=np.linspace(x.min(),x.max())
+slope,intercept=np.polyfit(x,y,1)
+res=y-intercept-slope*x
+band=stats.t.ppf(.975,len(x)-2)*np.sqrt(res@res/(len(x)-2)*(1/len(x)+(u-x.mean())**2/sum((x-x.mean())**2)))
+line=intercept+slope*u
+ax.fill_between(u,line-band,line+band,alpha=.24)
+ax.scatter(x,y,s=22)
+ax.plot(u,line)
+for i in np.argsort(abs(res))[-3:]:
+    ax.annotate(f"S{i}",(x[i],y[i]),xytext=(12,11),textcoords="offset points",arrowprops=dict(arrowstyle="->"))
+ax.margins(.18)
 save_fig(fig, 'figures/fig_journal_41.pdf')
 ```
 
@@ -1462,22 +1177,31 @@ save_fig(fig, 'figures/fig_journal_41.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from scipy.stats import linregress, t
+
 setup_style()
 rng = np.random.default_rng(2068)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'param_recovery' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'param_recovery' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
-fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+# 模拟 36 次独立实验，设计值不同，逐次重新拟合截距与斜率。
+truth = np.linspace(-1.5, 1.5, 36)
+x = np.linspace(-1, 1, 48)
+fits = [linregress(x, 0.5 + b*x + rng.normal(0, 0.42, x.size)) for b in truth]
+estimate = np.array([fit.slope for fit in fits])
+margin = t.ppf(0.975, x.size - 2) * np.array([fit.stderr for fit in fits])
+covered = np.abs(estimate - truth) <= margin
+rmse = np.sqrt(np.mean((estimate - truth)**2))
+
+fig, ax = plt.subplots(figsize=(5.5, 5.1))
+set_paper_placement(fig, width_fraction=0.78)
+limits = (-1.95, 1.95)
+ax.plot(limits, limits, '--', color='0.4', lw=1, label='理想恢复')
+ax.errorbar(truth, estimate, yerr=margin, fmt='o', ms=4, capsize=2,
+            color=PALETTE[0], lw=1, label='估计值与 95% CI')
+ax.set(xlim=limits, ylim=limits, xlabel='模拟斜率真值', ylabel='重新拟合的斜率')
+ax.set_aspect('equal')
+ax.text(0.96, 0.06, f'RMSE = {rmse:.3f}\n区间覆盖 {covered.sum()}/{truth.size}',
+        transform=ax.transAxes, ha='right', va='bottom')
+ax.legend(frameon=False, loc='upper left')
 save_fig(fig, 'figures/fig_journal_42.pdf')
 ```
 
@@ -1492,27 +1216,18 @@ save_fig(fig, 'figures/fig_journal_42.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, polygons, radar, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2069)
-labels = ['指标A', '指标B', '指标C', '指标D', '指标E', '指标F']
-angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
-angles += angles[:1]
-series = {
-    '方案一': rng.uniform(0.55, 0.95, len(labels)).tolist(),
-    '方案二': rng.uniform(0.45, 0.88, len(labels)).tolist(),
-    '基线法': rng.uniform(0.35, 0.78, len(labels)).tolist(),
-}
-fig, ax = plt.subplots(figsize=(6.2, 5.4), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.72)
-for i, (k, vals) in enumerate(series.items()):
-    v = vals + vals[:1]
-    ax.plot(angles, v, lw=1.8, color=PALETTE[i], label=k)
-    ax.fill(angles, v, color=PALETTE[i], alpha=0.14)
-ax.set_xticks(angles[:-1])
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.05)
-ax.legend(loc='upper right', bbox_to_anchor=(1.22, 1.08), frameon=False)
+fig,ax=panels(polar=True)
+t=ring(ax,list("ABCDEF"))
+polygons(ax,t)
+for i in range(2):
+    radar(ax,t,rng.beta(4,2,6),i,f"Plan {i+1}")
+ax.legend(loc="upper left",bbox_to_anchor=(1.1,1))
 save_fig(fig, 'figures/fig_journal_43.pdf')
 ```
 
@@ -1527,31 +1242,18 @@ save_fig(fig, 'figures/fig_journal_43.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, color, compare_groups, half, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2070)
-groups = ['组A', '组B', '组C', '组D']
-data = [rng.normal(loc=50 + i * 7, scale=6.5 + i * 0.6, size=60) for i in range(len(groups))]
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-pos = np.arange(len(groups))
-if 'violin' in ('violin', 'raincloud'):
-    vp = ax.violinplot(data, positions=pos, widths=0.58, showmeans=False, showmedians=False, showextrema=False)
-    for i, b in enumerate(vp['bodies']):
-        b.set_facecolor(PALETTE[i % len(PALETTE)])
-        b.set_alpha(0.32)
-        b.set_edgecolor(PALETTE[i % len(PALETTE)])
-ax.boxplot(data, positions=pos, widths=0.18, patch_artist=True,
-           boxprops=dict(facecolor='white', edgecolor=COLORS['text'], lw=1.0),
-           medianprops=dict(color=COLORS['highlight'], lw=1.6), showfliers=False)
-for i, d in enumerate(data):
-    jitter = rng.uniform(-0.14, 0.14, size=len(d))
-    ax.scatter(pos[i] + jitter + (0.18 if 'violin' == 'raincloud' else 0.0), d,
-               s=16, alpha=0.55, color=PALETTE[i % len(PALETTE)], edgecolors='none')
-ax.set_xticks(pos)
-ax.set_xticklabels(groups)
-ax.set_ylabel('观测指标值')
-declutter_axes(ax)
+fig,ax=panels()
+for i,v in enumerate(compare_groups(rng)):
+    half(ax,v,i,-1,i)
+    box(ax,[v],[i],w=.17)
+    ax.scatter(i+rng.uniform(.14,.32,len(v)),v,s=14,color=color(i))
+ax.set_xticks(range(4),names(4))
 save_fig(fig, 'figures/fig_journal_44.pdf')
 ```
 
@@ -1566,37 +1268,22 @@ save_fig(fig, 'figures/fig_journal_44.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import compare_groups, group_bars, mark, panels, ptext, stars
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2071)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+rows=compare_groups(rng)
+group_bars(ax,rows)
+for j,v in enumerate(rows):
+    ax.scatter(j+rng.uniform(-.19,.19,len(v)),v,s=9,c=".17",alpha=.65)
+f=stats.f_oneway(*rows)
+test=stats.tukey_hsd(*rows)
+for j in [1,2,3]:
+    mark(ax,0,j,max(map(max,rows))+j*.72,stars(test.pvalue[0,j]))
+ax.set_title("ANOVA · "+ptext(f.pvalue))
 save_fig(fig, 'figures/fig_journal_45.pdf')
 ```
 
@@ -1611,37 +1298,22 @@ save_fig(fig, 'figures/fig_journal_45.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import compare_groups, group_bars, panels, ptext, stars
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2072)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(width=9)
+for k in range(3):
+    rows=compare_groups(rng,k*.35)
+    group_bars(ax,rows,5*k)
+    tukey=stats.tukey_hsd(*rows)
+    for j in range(1,4):
+        ax.text(5*k+j,np.mean(rows[j])+.5,stars(tukey.pvalue[0,j]),ha="center")
+    ax.text(5*k+1.5,7.1,"F-test "+ptext(stats.f_oneway(*rows).pvalue),ha="center",fontsize=8)
+ax.set(ylim=(0,8))
+ax.set_xticks(range(1,15,5),["Visit 1","Visit 2","Visit 3"])
 save_fig(fig, 'figures/fig_journal_46.pdf')
 ```
 
@@ -1656,37 +1328,25 @@ save_fig(fig, 'figures/fig_journal_46.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import compare_groups, group_bars, letters, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2073)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+for k in range(2):
+    rows=compare_groups(rng,k)
+    group_bars(ax,rows,k*5)
+    if stats.f_oneway(*rows).pvalue<.05:
+        tags=letters(stats.tukey_hsd(*rows).pvalue)
+    else:
+        tags=["a"]*len(rows)
+    for j,tag in enumerate(tags):
+        ax.text(k*5+j,np.mean(rows[j])+.55,tag,ha="center")
+ax.set_xticks([0,1,2,3,5,6,7,8],list("ABCD")*2)
+ax.set_ylim(0,7.6)
+ax.set_title("Tukey HSD · shared letters indicate no significant difference")
 save_fig(fig, 'figures/fig_journal_47.pdf')
 ```
 
@@ -1701,37 +1361,31 @@ save_fig(fig, 'figures/fig_journal_47.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import compare_groups, group_bars, mark, panels, ptext
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2074)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(2,1,height_ratios=[3,1],sharex=True)
+rows=compare_groups(rng,20)
+df=sum(len(v)-1 for v in rows)
+mse=sum(((v-v.mean())**2).sum() for v in rows)/df
+for ax in axes:
+    group_bars(ax,rows)
+    ax.set_ylabel("")
+axes[0].set_ylim(21,28)
+axes[1].set_ylim(0,2)
+axes[0].spines["bottom"].set_visible(False)
+axes[1].spines["top"].set_visible(False)
+for ax,y in zip(axes,[0,1]):
+    ax.plot([0,1],[y,y],marker=[(-1,-.55),(1,.55)],markersize=11,ls="none",c=".15",transform=ax.transAxes,clip_on=False)
+if stats.f_oneway(*rows).pvalue<.05:
+    for k in [1,3]:
+        a,b=rows[k-1:k+1]
+        t=abs(a.mean()-b.mean())/np.sqrt(mse*(1/len(a)+1/len(b)))
+        mark(axes[0],k-1,k,26.5,ptext(2*stats.t.sf(t,df)))
+fig.supylabel("Mean ± SEM · Fisher LSD")
 save_fig(fig, 'figures/fig_journal_48.pdf')
 ```
 
@@ -1746,37 +1400,20 @@ save_fig(fig, 'figures/fig_journal_48.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import compare_groups, group_bars, mark, panels, ptext
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2075)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(width=8)
+rows=compare_groups(rng)
+test=stats.dunnett(*rows[1:],control=rows[0],random_state=7)
+group_bars(ax,rows)
+for j,p in enumerate(test.pvalue,1):
+    mark(ax,0,j,5.6+j*.7,ptext(p))
+ax.set_xticks(range(4),["Control","Low","Mid","High"])
+ax.set_title("Dunnett comparisons against control")
 save_fig(fig, 'figures/fig_journal_49.pdf')
 ```
 
@@ -1791,37 +1428,19 @@ save_fig(fig, 'figures/fig_journal_49.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2076)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'stacked_bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'stacked_bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'stacked_bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'stacked_bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+for j in range(3):
+    counts=rng.integers(5,30,(4,5))
+    for k,row in enumerate(counts):
+        ax.bar(np.arange(5)+(j-1)*.25,row,width=.235,bottom=counts[:k].sum(0),color=color(k),hatch=["","/",".."][j])
+ax.set_xticks(range(5),names(5,"Visit "))
+ax.set_ylabel("Total count")
 save_fig(fig, 'figures/fig_journal_50.pdf')
 ```
 
@@ -1836,37 +1455,20 @@ save_fig(fig, 'figures/fig_journal_50.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, mark, panels, ptext
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2077)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'stacked_bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'stacked_bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'stacked_bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'stacked_bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(1,3,9,4,sharey=True)
+for j,ax in enumerate(axes):
+    counts=rng.integers(8,90,(3,2))
+    for k,row in enumerate(counts):
+        ax.bar([0,1],row,bottom=counts[:k].sum(0),color=color(k))
+    mark(ax,0,1,max(counts.sum(0))+15,ptext(stats.chi2_contingency(counts)[1]))
+    ax.set_xticks([0,1],["A","B"])
+    ax.set_title(f"Site {j+1}")
 save_fig(fig, 'figures/fig_journal_51.pdf')
 ```
 
@@ -1881,37 +1483,22 @@ save_fig(fig, 'figures/fig_journal_51.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, grid, names, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2078)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'stacked_bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'stacked_bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'stacked_bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'stacked_bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,g=grid(2,1,height_ratios=[3,1])
+ax=section(fig,g[0])
+low=section(fig,g[1],sharex=ax)
+values=rng.dirichlet([2,4,1],16)
+for j,row in enumerate(values.T):
+    ax.bar(range(16),row,bottom=values[:,:j].sum(1),color=color(j))
+low.scatter(range(16),[1]*16,c=values[:,1],s=values[:,0]*430+14,cmap="viridis")
+low.set_xticks(range(16),names(16,"S"),fontsize=7)
+low.set_yticks([])
+ax.set_ylabel("Fraction")
 save_fig(fig, 'figures/fig_journal_52.pdf')
 ```
 
@@ -1926,28 +1513,23 @@ save_fig(fig, 'figures/fig_journal_52.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2079)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'dot_stack' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(width=8,height=5.5)
+counts=rng.integers(2,10,(6,3))
+for j,row in enumerate(counts):
+    top=0
+    for k,num in enumerate(row):
+        ax.scatter(np.full(num,j),top+np.arange(num),c=color(k),s=42,label=f"Class {k+1}" if not j else None)
+        top+=num
+    pie=ax.inset_axes([j-.32,top+.15,.64,4.4],transform=ax.transData)
+    pie.pie(row,colors=[color(i) for i in range(3)],wedgeprops={"edgecolor":"white"})
+ax.set(xticks=np.arange(6),xticklabels=names(6),ylabel="Individuals",xlim=(-.6,5.6),ylim=(-1,counts.sum(1).max()+7))
+ax.legend(ncol=3,loc="lower center",bbox_to_anchor=(.5,1))
 save_fig(fig, 'figures/fig_journal_53.pdf')
 ```
 
@@ -1962,21 +1544,18 @@ save_fig(fig, 'figures/fig_journal_53.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2080)
-items = [f'对象{i+1}' for i in range(12)]
-vals = np.sort(rng.uniform(35, 95, len(items)))
-theta = np.linspace(0, 2 * np.pi, len(items), endpoint=False)
-width = 2 * np.pi / len(items) * 0.78
-fig, ax = plt.subplots(figsize=(6.2, 5.6), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.75)
-colors = [PALETTE[i % 4] for i in range(len(items))]
-ax.bar(theta, vals, width=width, bottom=18, color=colors, alpha=0.82, edgecolor='white', lw=0.8)
-ax.set_xticks(theta)
-ax.set_xticklabels(items)
-ax.set_yticklabels([])
-ax.spines['polar'].set_visible(False)
+fig,ax=panels(polar=True,height=5.6)
+t=ring(ax,[f"{g}{i+1}" for g in "ABC" for i in range(5)])
+for k in range(3):
+    a=t[k*5:k*5+5]
+    ax.bar(a,rng.uniform(.4,1,5),width=.32,bottom=.32,color=color(k))
+    ax.bar(a[2],.13,bottom=.14,width=1.96,color=color(k))
 save_fig(fig, 'figures/fig_journal_54.pdf')
 ```
 
@@ -1991,21 +1570,17 @@ save_fig(fig, 'figures/fig_journal_54.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2081)
-items = [f'对象{i+1}' for i in range(12)]
-vals = np.sort(rng.uniform(35, 95, len(items)))
-theta = np.linspace(0, 2 * np.pi, len(items), endpoint=False)
-width = 2 * np.pi / len(items) * 0.78
-fig, ax = plt.subplots(figsize=(6.2, 5.6), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.75)
-colors = [PALETTE[i % 4] for i in range(len(items))]
-ax.bar(theta, vals, width=width, bottom=18, color=colors, alpha=0.82, edgecolor='white', lw=0.8)
-ax.set_xticks(theta)
-ax.set_xticklabels(items)
-ax.set_yticklabels([])
-ax.spines['polar'].set_visible(False)
+fig,ax=panels(polar=True,height=5)
+v=rng.gamma(2,.5,(12,25))
+t=ring(ax,names(12))
+ax.bar(t,v.mean(1),bottom=.52,width=.41,color=[color(i//4) for i in range(12)])
+ax.errorbar(t,v.mean(1)+.52,yerr=stats.sem(v,axis=1),fmt="none",capsize=2,ecolor=".12")
 save_fig(fig, 'figures/fig_journal_55.pdf')
 ```
 
@@ -2020,20 +1595,25 @@ save_fig(fig, 'figures/fig_journal_55.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2082)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'radial_network' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2082)
-pos = nx.circular_layout(G) if 'radial_network' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2082)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,ax=panels(polar=True,height=6)
+size=np.array([6,8,5,7])
+val=rng.uniform(.1,1,size.sum())
+theta=np.arange(len(val))*2*np.pi/len(val)
+for j,indices in enumerate(np.split(np.arange(len(val)),size.cumsum()[:-1])):
+    root=theta[indices].mean()
+    ax.plot([root,root],[0,.44],c=color(j),lw=2)
+    for i in indices:
+        ax.plot([root,theta[i]],[.44,1],c=color(j),alpha=.65)
+    ax.scatter([root],[.44],s=130,c=color(j))
+    ax.bar(theta[indices],val[indices]*.6,width=.19,bottom=1.03,color=color(j),label=f"Group {j+1}")
+ax.set_axis_off()
+ax.legend(ncol=4,loc="upper center",bbox_to_anchor=(.5,.02))
 save_fig(fig, 'figures/fig_journal_56.pdf')
 ```
 
@@ -2048,20 +1628,23 @@ save_fig(fig, 'figures/fig_journal_56.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2083)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'radial_network' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2083)
-pos = nx.circular_layout(G) if 'radial_network' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2083)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,ax=panels(polar=True,height=6)
+theta=np.linspace(0,2*np.pi,28,endpoint=False)
+value=rng.lognormal(1,.85,len(theta))
+for k,ix in enumerate(np.array_split(np.arange(len(theta)),4)):
+    branch=theta[ix].mean()
+    ax.plot([branch,branch],[0,.52],lw=3,c=color(k))
+    for t in theta[ix]:
+        ax.plot([branch,t,t],[.52,.85,1.12],c=color(k),alpha=.65)
+    ax.scatter(theta[ix],np.full(len(ix),1.15),s=36+700*value[ix]/value.max(),c=color(k),ec="white",alpha=.86)
+ax.set(ylim=(0,1.35),title="Bubble area encodes member abundance")
+ax.set_axis_off()
 save_fig(fig, 'figures/fig_journal_57.pdf')
 ```
 
@@ -2076,21 +1659,17 @@ save_fig(fig, 'figures/fig_journal_57.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2084)
-items = [f'对象{i+1}' for i in range(12)]
-vals = np.sort(rng.uniform(35, 95, len(items)))
-theta = np.linspace(0, 2 * np.pi, len(items), endpoint=False)
-width = 2 * np.pi / len(items) * 0.78
-fig, ax = plt.subplots(figsize=(6.2, 5.6), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.75)
-colors = [PALETTE[i % 4] for i in range(len(items))]
-ax.bar(theta, vals, width=width, bottom=18, color=colors, alpha=0.82, edgecolor='white', lw=0.8)
-ax.set_xticks(theta)
-ax.set_xticklabels(items)
-ax.set_yticklabels([])
-ax.spines['polar'].set_visible(False)
+fig,ax=panels(polar=True)
+t=ring(ax,names(8))
+for j in range(3):
+    ax.bar(t+.2*(j-1),rng.random(8)+.27,width=.17,bottom=.42,color=color(j),label=f"Series {j+1}")
+ax.legend(loc="upper left",bbox_to_anchor=(1,1))
 save_fig(fig, 'figures/fig_journal_58.pdf')
 ```
 
@@ -2105,21 +1684,18 @@ save_fig(fig, 'figures/fig_journal_58.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2085)
-items = [f'对象{i+1}' for i in range(12)]
-vals = np.sort(rng.uniform(35, 95, len(items)))
-theta = np.linspace(0, 2 * np.pi, len(items), endpoint=False)
-width = 2 * np.pi / len(items) * 0.78
-fig, ax = plt.subplots(figsize=(6.2, 5.6), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.75)
-colors = [PALETTE[i % 4] for i in range(len(items))]
-ax.bar(theta, vals, width=width, bottom=18, color=colors, alpha=0.82, edgecolor='white', lw=0.8)
-ax.set_xticks(theta)
-ax.set_xticklabels(items)
-ax.set_yticklabels([])
-ax.spines['polar'].set_visible(False)
+fig,ax=panels(polar=True)
+v=np.sort(rng.uniform(.3,1.5,22))
+t=ring(ax,names(len(v)))
+for j,h in enumerate(v):
+    for i in range(18):
+        ax.bar(t[j],h/18+.004,width=.24,bottom=.45+i*h/18,color=plt.cm.viridis(i/18),lw=0)
 save_fig(fig, 'figures/fig_journal_59.pdf')
 ```
 
@@ -2134,21 +1710,18 @@ save_fig(fig, 'figures/fig_journal_59.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2086)
-items = [f'对象{i+1}' for i in range(12)]
-vals = np.sort(rng.uniform(35, 95, len(items)))
-theta = np.linspace(0, 2 * np.pi, len(items), endpoint=False)
-width = 2 * np.pi / len(items) * 0.78
-fig, ax = plt.subplots(figsize=(6.2, 5.6), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.75)
-colors = [PALETTE[i % 4] for i in range(len(items))]
-ax.bar(theta, vals, width=width, bottom=18, color=colors, alpha=0.82, edgecolor='white', lw=0.8)
-ax.set_xticks(theta)
-ax.set_xticklabels(items)
-ax.set_yticklabels([])
-ax.spines['polar'].set_visible(False)
+fig,ax=panels(polar=True,height=5)
+t=ring(ax,names(9))
+for k,cmap in enumerate([plt.cm.Blues,plt.cm.Oranges]):
+    v=rng.uniform(.2,1,9)
+    for j in range(14):
+        ax.bar(t+(.13 if k else -.13),v/14+.003,width=.24,bottom=.3+j*v/14,color=cmap(.28+j*.05),lw=0)
 save_fig(fig, 'figures/fig_journal_60.pdf')
 ```
 
@@ -2163,21 +1736,19 @@ save_fig(fig, 'figures/fig_journal_60.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2087)
-items = [f'对象{i+1}' for i in range(12)]
-vals = np.sort(rng.uniform(35, 95, len(items)))
-theta = np.linspace(0, 2 * np.pi, len(items), endpoint=False)
-width = 2 * np.pi / len(items) * 0.78
-fig, ax = plt.subplots(figsize=(6.2, 5.6), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.75)
-colors = [PALETTE[i % 4] for i in range(len(items))]
-ax.bar(theta, vals, width=width, bottom=18, color=colors, alpha=0.82, edgecolor='white', lw=0.8)
-ax.set_xticks(theta)
-ax.set_xticklabels(items)
-ax.set_yticklabels([])
-ax.spines['polar'].set_visible(False)
+fig,ax=panels(polar=True)
+t=ring(ax,names(12))
+a=rng.uniform(.3,1,12)
+ax.bar(t,a,bottom=1.1,width=.42,color=[color(i//4) for i in range(12)])
+inner=ax.inset_axes([.29,.29,.42,.42],projection="rectilinear")
+inner.pie(a.reshape(3,4).sum(1),colors=[color(i) for i in range(3)],autopct="%.0f%%",textprops={"fontsize":7})
+ax.set_yticks([])
 save_fig(fig, 'figures/fig_journal_61.pdf')
 ```
 
@@ -2192,21 +1763,18 @@ save_fig(fig, 'figures/fig_journal_61.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2088)
-items = [f'对象{i+1}' for i in range(12)]
-vals = np.sort(rng.uniform(35, 95, len(items)))
-theta = np.linspace(0, 2 * np.pi, len(items), endpoint=False)
-width = 2 * np.pi / len(items) * 0.78
-fig, ax = plt.subplots(figsize=(6.2, 5.6), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.75)
-colors = [PALETTE[i % 4] for i in range(len(items))]
-ax.bar(theta, vals, width=width, bottom=18, color=colors, alpha=0.82, edgecolor='white', lw=0.8)
-ax.set_xticks(theta)
-ax.set_xticklabels(items)
-ax.set_yticklabels([])
-ax.spines['polar'].set_visible(False)
+fig,ax=panels(polar=True)
+t=ring(ax,names(16))
+h=rng.uniform(.16,.8,16)
+ax.bar(t,-h,width=.32,bottom=1,color=plt.cm.magma(.25+.6*h))
+ax.set_ylim(0,1)
+ax.set_yticks([.25,.5,.75,1],[".75",".50",".25","0"])
 save_fig(fig, 'figures/fig_journal_62.pdf')
 ```
 
@@ -2221,37 +1789,19 @@ save_fig(fig, 'figures/fig_journal_62.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2089)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'dual_axis_bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'dual_axis_bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'dual_axis_bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'dual_axis_bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+v=rng.integers(200,500,10)
+ax.bar(range(10),v,color=color(0),alpha=.65)
+right=ax.twinx()
+right.plot(rng.binomial(v,.4)/v,"D-",color=color(1))
+right.set_ylabel("Completion fraction",color=color(1))
+ax.set(xlabel="Period",ylabel="Volume")
 save_fig(fig, 'figures/fig_journal_63.pdf')
 ```
 
@@ -2266,37 +1816,20 @@ save_fig(fig, 'figures/fig_journal_63.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2090)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'dual_axis_bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'dual_axis_bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'dual_axis_bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'dual_axis_bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+v=rng.integers(120,340,8)
+ax.bar(range(8),v,color=color(0),alpha=.48,width=.8)
+right=ax.twinx()
+right.bar(range(8),rng.uniform(4,12,8),color=color(1),width=.36)
+ax.set(ylim=(0,360),ylabel="Count")
+right.set(ylim=(0,24),ylabel="Cost per unit")
+ax.set_xticks(range(8),names(8))
 save_fig(fig, 'figures/fig_journal_64.pdf')
 ```
 
@@ -2311,22 +1844,28 @@ save_fig(fig, 'figures/fig_journal_64.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from _utils.plot_utils import uncertainty_band
+
 setup_style()
 rng = np.random.default_rng(2091)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'line' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'line' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
+# 每行是一名受试者的模拟曲线，误差带按受试者数计算，非时间点数。
+time = np.linspace(-2, 10, 121)
+elapsed = np.clip(time, 0, None)
+pulse = (1 - np.exp(-elapsed / 0.6)) * np.exp(-elapsed / 4)
 fig, ax = plt.subplots(figsize=(7.2, 4.5))
 set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
+ax.axvline(0, color='0.45', ls=':', label='刺激开始')
+for i, (label, amplitude) in enumerate([('处理组', 1.6), ('对照组', 0.75)]):
+    curves = rng.normal(0, 0.16, (24, 1)) + rng.normal(amplitude, 0.25, (24, 1)) * pulse
+    curves += rng.normal(0, 0.08, curves.shape)
+    mean = curves.mean(axis=0)
+    sem = curves.std(axis=0, ddof=1) / np.sqrt(len(curves))
+    color = PALETTE[i % len(PALETTE)]
+    uncertainty_band(ax, time, mean - sem, mean + sem, color=color, alpha=0.23)
+    ax.plot(time, mean, ['-', '--'][i], color=color, label=label)
+ax.set(xlabel='相对刺激时间 (s)', ylabel='模拟响应（均值 ± SEM）')
 ax.legend(frameon=False)
-declutter_axes(ax)
 save_fig(fig, 'figures/fig_journal_65.pdf')
 ```
 
@@ -2341,22 +1880,28 @@ save_fig(fig, 'figures/fig_journal_65.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from _utils.plot_utils import uncertainty_band
+
 setup_style()
 rng = np.random.default_rng(2092)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'line' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'line' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
-fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+time = np.linspace(0, 24, 73)
+fig, axes = plt.subplots(1, 3, figsize=(9.0, 3.6), sharex=True, sharey=True,
+                         layout='constrained')
+set_paper_placement(fig, width_fraction=1.0)
+# 同一批个体在三个部位的模拟响应。共享纵轴，保留组间幅度差异。
+amplitude = rng.normal(1.0, 0.20, (16, 1))
+for i, (ax, peak) in enumerate(zip(axes, [4, 8, 12])):
+    u = time / peak
+    curves = amplitude * (1 - 0.16*i) * u * np.exp(1 - u)
+    curves += rng.normal(0, 0.07, curves.shape)
+    mean = curves.mean(axis=0)
+    sem = curves.std(axis=0, ddof=1) / np.sqrt(len(curves))
+    color = PALETTE[i % len(PALETTE)]
+    uncertainty_band(ax, time, mean - sem, mean + sem, color=color, alpha=0.25)
+    ax.plot(time, mean, color=color)
+    ax.set(title=f"部位 {'ABC'[i]}", xlabel='时间 (h)', xticks=[0, 6, 12, 18, 24])
+axes[0].set_ylabel('模拟响应（均值 ± SEM）')
 save_fig(fig, 'figures/fig_journal_66.pdf')
 ```
 
@@ -2371,22 +1916,28 @@ save_fig(fig, 'figures/fig_journal_66.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+
 setup_style()
 rng = np.random.default_rng(2093)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'line' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'line' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
-fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+time = np.arange(0, 13, 2)
+fig, axes = plt.subplots(2, 2, figsize=(8, 6), sharex=True, sharey=True,
+                         layout='constrained')
+set_paper_placement(fig, width_fraction=0.98)
+for i, ax in enumerate(axes.flat):
+    for j, label in enumerate(['处理 A', '处理 B']):
+        signal = (1 + 0.15*i + 0.5*j) * (1 - np.exp(-time / (2 + i)))
+        # 每个个体、每种处理、每个时间点均有 6 次技术重复，误差棒为重复间 SD。
+        repeats = signal + rng.normal(0, 0.12, (6, time.size))
+        ax.errorbar(time, repeats.mean(axis=0), yerr=repeats.std(axis=0, ddof=1),
+                    fmt=['o-', 's--'][j], ms=4, capsize=3, elinewidth=1,
+                    color=PALETTE[j % len(PALETTE)], label=label)
+    ax.set(title=f'模拟个体 {i+1}', xticks=time)
+    if i >= 2:
+        ax.set_xlabel('时间 (h)')
+    if i % 2 == 0:
+        ax.set_ylabel('响应（均值 ± SD）')
+axes[0, 0].legend(frameon=False, loc='upper left')
 save_fig(fig, 'figures/fig_journal_67.pdf')
 ```
 
@@ -2401,22 +1952,45 @@ save_fig(fig, 'figures/fig_journal_67.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from scipy.stats import f, ttest_ind
+from statsmodels.stats.multitest import multipletests
+
 setup_style()
 rng = np.random.default_rng(2094)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'line' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'line' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
-fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+# 平衡混合设计，组间独立，个体内为随机截距与独立等方差噪声，满足球形性。
+groups, n, k = 2, 24, 6
+time = np.arange(k)
+y = rng.normal(0, 0.45, (groups, n, 1)) + rng.normal(0, 0.35, (groups, n, k))
+y += 0.08*time
+y[1] += 0.25 * np.clip(time - 1, 0, None)
+# 去除个体均值，分别计算组别×时间交互项和个体×时间残差平方和。
+centered = y - y.mean(axis=2, keepdims=True)
+profile = centered.mean(axis=1, keepdims=True)
+ss_interaction = n * np.sum((profile - profile.mean(axis=0))**2)
+ss_error = np.sum((centered - profile)**2)
+df1, df2 = (groups - 1)*(k - 1), groups*(n - 1)*(k - 1)
+F = (ss_interaction / df1) / (ss_error / df2)
+p = f.sf(F, df1, df2)
+# 事后对每个时间点比较两组，Holm 校正全部 k 次 Welch 检验。
+p_raw = ttest_ind(y[0], y[1], axis=0, equal_var=False).pvalue
+p_adj = multipletests(p_raw, method='holm')[1]
+mean, sem = y.mean(axis=1), y.std(axis=1, ddof=1) / np.sqrt(n)
+fig, ax = plt.subplots(figsize=(7.4, 4.7))
+set_paper_placement(fig, width_fraction=0.95)
+for i, label in enumerate(['对照组', '处理组']):
+    ax.errorbar(time, mean[i], yerr=sem[i], fmt=['o-', 's--'][i],
+                capsize=3, color=PALETTE[i % len(PALETTE)], label=label)
+if p < 0.05:
+    for j, q in enumerate(p_adj):
+        if q < 0.05:
+            ax.text(j, (mean + sem)[:, j].max() + 0.06, '*' * (1 + int(q < .01) + int(q < .001)),
+                    ha='center', va='bottom')
+ax.margins(y=0.2)
+ax.set(xticks=time, xlabel='测量轮次（Holm 校正后 * < .05，** < .01，*** < .001）',
+       ylabel='模拟响应（均值 ± SEM）',
+       title=f'组别与时间交互效应  F({df1}, {df2}) = {F:.2f}, p = {p:.2g}')
+ax.legend(frameon=False, loc='upper left')
 save_fig(fig, 'figures/fig_journal_68.pdf')
 ```
 
@@ -2431,22 +2005,38 @@ save_fig(fig, 'figures/fig_journal_68.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from scipy.optimize import curve_fit
+from scipy.stats import t
+from _utils.plot_utils import uncertainty_band
+
 setup_style()
 rng = np.random.default_rng(2095)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'dose_response' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'dose_response' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
+def four_pl(x, low, high, ec50, hill):
+    return low + (high - low) / (1 + (ec50 / x)**hill)
+
+# 正浓度，独立重复；示例使用同方差误差。置信带针对拟合均值。
+dose = np.repeat(np.geomspace(0.01, 100, 12), 5)
+response = four_pl(dose, 5, 94, 1.6, 1.3) + rng.normal(0, 4, dose.size)
+params, cov = curve_fit(four_pl, dose, response, p0=[0, 100, 1, 1],
+                        bounds=([-np.inf, 0, 1e-6, 0.01], [100, np.inf, np.inf, 8]))
+grid = np.geomspace(dose.min(), dose.max(), 256)
+fit = four_pl(grid, *params)
+low, high, ec50, hill = params
+s = 1 / (1 + (ec50 / grid)**hill)
+d = (high - low) * s * (1 - s)
+jac = np.column_stack([1 - s, s, -hill*d / ec50, d*np.log(grid / ec50)])
+se = np.sqrt(np.einsum('ij,jk,ik->i', jac, cov, jac).clip(min=0))
+margin = t.ppf(0.975, dose.size - len(params)) * se
 fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+set_paper_placement(fig, width_fraction=0.87)
+ax.set_xscale('log')
+ax.scatter(dose, response, color=PALETTE[0], alpha=0.48, s=17, label='模拟重复测量')
+uncertainty_band(ax, grid, fit - margin, fit + margin, color=PALETTE[0], alpha=0.24)
+ax.plot(grid, fit, color=PALETTE[0], label='4PL 拟合与逐点 95% CI')
+ax.axvline(ec50, color='0.4', ls='--', lw=1, label=f'EC50 = {ec50:.2f}')
+ax.set(xlabel='浓度 (μmol/L)', ylabel='响应 (%)')
+ax.legend(frameon=False, loc='upper left')
 save_fig(fig, 'figures/fig_journal_69.pdf')
 ```
 
@@ -2461,22 +2051,30 @@ save_fig(fig, 'figures/fig_journal_69.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from scipy.interpolate import PchipInterpolator
+
 setup_style()
 rng = np.random.default_rng(2096)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'smooth_curve' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'smooth_curve' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
-fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+# 保形分段三次插值，不在两个相邻采样点间另造极值。
+x = np.arange(10)
+grid = np.linspace(x.min(), x.max(), 361)
+fig, ax = plt.subplots(figsize=(7.1, 4.4))
+set_paper_placement(fig, width_fraction=0.86)
+for i, (peak, height) in enumerate([(3.2, 1.0), (6.1, 0.78)]):
+    y = height * np.exp(-0.5*((x - peak) / 1.65)**2) + rng.normal(0, 0.013, len(x))
+    smooth = PchipInterpolator(x, y)(grid)
+    color = PALETTE[i % len(PALETTE)]
+    ax.plot(grid, smooth, ['-', '--'][i], color=color, label=f'模拟序列 {i+1}')
+    ax.scatter(x, y, s=24, color=color, zorder=3)
+    j = np.argmax(y)
+    for size, alpha in [(650, 0.09), (300, 0.16), (135, 0.25)]:
+        ax.scatter(x[j], y[j], s=size, alpha=alpha, color=color, edgecolors='none')
+    ax.annotate(f'{y[j]:.2f}', (x[j], y[j]), xytext=(0, 14),
+                textcoords='offset points', ha='center')
+ax.margins(y=0.18)
+ax.set(xticks=x, xlabel='采样时刻 (s)', ylabel='响应幅度')
+ax.legend(frameon=False, loc='upper right')
 save_fig(fig, 'figures/fig_journal_70.pdf')
 ```
 
@@ -2491,22 +2089,29 @@ save_fig(fig, 'figures/fig_journal_70.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from scipy.signal import find_peaks, savgol_filter
+
 setup_style()
 rng = np.random.default_rng(2097)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'smooth_curve' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'smooth_curve' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
+# 等间距采样。按峰宽调节奇数窗口和多项式阶数，不能把平滑点当作新增观测。
+x = np.linspace(0, 50, 501)
+raw = 1.1*np.exp(-((x - 14) / 3.6)**2) + 0.83*np.exp(-((x - 35) / 5.4)**2)
+raw += rng.normal(0, 0.12, x.size)
+window, order = 55, 3
+smooth = savgol_filter(raw, window_length=window, polyorder=order)
+peaks, _ = find_peaks(smooth, prominence=0.4, distance=window)
 fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+set_paper_placement(fig, width_fraction=0.88)
+ax.scatter(x, raw, s=9, alpha=0.36, color='0.45', edgecolors='none', label='模拟采样点')
+ax.plot(x, smooth, color=PALETTE[0], lw=2, label=f'SG 平滑（窗口 {window}，{order} 阶）')
+for j in peaks:
+    ax.vlines(x[j], 0, smooth[j], ls=':', color='0.35', lw=1)
+    ax.plot(x[j], smooth[j], 'o', color=PALETTE[0])
+ax.set_title("峰值 (时间, 幅度)   " + "   ".join(f"({x[j]:.1f}, {smooth[j]:.2f})" for j in peaks))
+ax.margins(y=0.17)
+ax.set(xlabel='时间 (s)', ylabel='信号幅度')
+ax.legend(frameon=False, loc='upper right')
 save_fig(fig, 'figures/fig_journal_71.pdf')
 ```
 
@@ -2521,28 +2126,20 @@ save_fig(fig, 'figures/fig_journal_71.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, half, paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2098)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'paired' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+a,b=paired(rng,40)
+for v in zip(a,b):
+    ax.plot([0,1],v,"o-",color=color(int(v[1]<v[0])),ms=3,alpha=.45)
+half(ax,a,0,-1,0)
+half(ax,b,1,1,1)
+ax.plot([0,1],[a.mean(),b.mean()],"kD-",lw=2)
+ax.set_xticks([0,1],["Initial","Follow-up"])
 save_fig(fig, 'figures/fig_journal_72.pdf')
 ```
 
@@ -2557,22 +2154,21 @@ save_fig(fig, 'figures/fig_journal_72.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+
 setup_style()
 rng = np.random.default_rng(2099)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'line' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'line' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
-fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+# 正值频率横跨五个数量级，折点对应实际模拟采样位置。
+freq = np.geomspace(0.1, 1e4, 21)
+fig, ax = plt.subplots(figsize=(7.2, 4.4))
+set_paper_placement(fig, width_fraction=0.86)
+for i, fc in enumerate([2, 20, 200, 2000]):
+    gain = 1 / np.sqrt(1 + (freq / fc)**2)
+    response = 20 * np.log10(gain) + rng.normal(0, 0.5, len(freq))
+    ax.semilogx(freq, response, marker='os^D'[i], ms=4, ls=['-', '--', '-.', ':'][i],
+                color=PALETTE[i % len(PALETTE)], label=f'{fc} Hz')
+ax.set(xlabel='频率 (Hz)', ylabel='模拟增益 (dB)', xlim=(freq.min(), freq.max()))
+ax.legend(title='截止频率', frameon=False, loc='lower left', ncol=2)
 save_fig(fig, 'figures/fig_journal_73.pdf')
 ```
 
@@ -2587,37 +2183,22 @@ save_fig(fig, 'figures/fig_journal_73.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2100)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'line_bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'line_bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'line_bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'line_bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(width=9)
+a=rng.poisson(9,(12,3))
+ax.plot(a.sum(1),"o-")
+ax.set_ylim(0,75)
+for j,pos in enumerate([1,5,9]):
+    small=ax.inset_axes([.07+.31*j,.64,.23,.28])
+    small.set_xticks(range(3),list("ABC"))
+    small.bar(range(3),a[pos],color=[color(i) for i in range(3)])
+    small.set_title(f"t = {pos}",fontsize=8)
+ax.set(xlabel="Period",ylabel="Total")
 save_fig(fig, 'figures/fig_journal_74.pdf')
 ```
 
@@ -2632,37 +2213,20 @@ save_fig(fig, 'figures/fig_journal_74.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2101)
-cats = ['类别1', '类别2', '类别3', '类别4', '类别5']
-x = np.arange(len(cats))
-v1 = rng.uniform(40, 85, len(cats))
-v2 = rng.uniform(30, 75, len(cats))
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.85)
-if 'line_bar' == 'stacked_bar':
-    ax.bar(x, v1, width=0.55, color=PALETTE[0], label='分项A')
-    ax.bar(x, v2, width=0.55, bottom=v1, color=PALETTE[1], label='分项B')
-elif 'line_bar' == 'back_to_back':
-    ax.barh(x, -v1, height=0.55, color=PALETTE[0], label='对照期')
-    ax.barh(x, v2, height=0.55, color=PALETTE[1], label='实验期')
-    ax.axvline(0, color=COLORS['text'], lw=0.9)
-    ax.set_yticks(x); ax.set_yticklabels(cats)
-elif 'line_bar' in ('dual_axis_bar', 'line_bar'):
-    ax.bar(x, v1, width=0.52, color=PALETTE[0], alpha=0.82, label='柱状指标')
-    ax2 = ax.twinx()
-    ax2.plot(x, v2 / 100.0, marker='o', lw=2.0, color=PALETTE[1], label='折线比率')
-    ax2.set_ylabel('比率')
-else:
-    w = 0.36
-    ax.bar(x - w/2, v1, width=w, color=PALETTE[0], label='模型A')
-    ax.bar(x + w/2, v2, width=w, color=PALETTE[1], label='模型B')
-if 'line_bar' != 'back_to_back':
-    ax.set_xticks(x); ax.set_xticklabels(cats)
-    ax.set_ylabel('指标值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(2,2,8,6,height_ratios=[2,1])
+for k in range(2):
+    y=rng.poisson(9+k*4,(3,12))
+    for j,v in enumerate(y):
+        axes[0,k].plot(v,"o-",ms=3,color=color(j))
+    axes[1,k].bar(list("ABC"),y.sum(1),color=[color(j) for j in range(3)])
+    axes[0,k].set_title(f"Monthly series · Site {k+1}")
+    axes[1,k].set_ylabel("Year total")
 save_fig(fig, 'figures/fig_journal_75.pdf')
 ```
 
@@ -2677,27 +2241,23 @@ save_fig(fig, 'figures/fig_journal_75.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels, radar, ring, stars
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2102)
-labels = ['指标A', '指标B', '指标C', '指标D', '指标E', '指标F']
-angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
-angles += angles[:1]
-series = {
-    '方案一': rng.uniform(0.55, 0.95, len(labels)).tolist(),
-    '方案二': rng.uniform(0.45, 0.88, len(labels)).tolist(),
-    '基线法': rng.uniform(0.35, 0.78, len(labels)).tolist(),
-}
-fig, ax = plt.subplots(figsize=(6.2, 5.4), subplot_kw=dict(polar=True))
-set_paper_placement(fig, width_fraction=0.72)
-for i, (k, vals) in enumerate(series.items()):
-    v = vals + vals[:1]
-    ax.plot(angles, v, lw=1.8, color=PALETTE[i], label=k)
-    ax.fill(angles, v, color=PALETTE[i], alpha=0.14)
-ax.set_xticks(angles[:-1])
-ax.set_xticklabels(labels)
-ax.set_ylim(0, 1.05)
-ax.legend(loc='upper right', bbox_to_anchor=(1.22, 1.08), frameon=False)
+fig,ax=panels(polar=True,height=5)
+u=np.linspace(0,2*np.pi,12,endpoint=False)
+a=rng.normal(.54+.22*np.cos(u),.13,(30,12))
+b=rng.normal(.52+.18*np.sin(u),.15,(28,12))
+t=ring(ax,names(12,"T"))
+for j,v in enumerate([a,b]):
+    radar(ax,t,v.mean(0),j,fill=False)
+    ax.errorbar(t,v.mean(0),yerr=stats.sem(v),fmt="none",color=color(j))
+for angle,p in zip(t,stats.ttest_ind(a,b,equal_var=False).pvalue):
+    ax.text(angle,.93,stars(p*len(t)),ha="center")
+ax.set_ylim(0,1.04)
 save_fig(fig, 'figures/fig_journal_76.pdf')
 ```
 
@@ -2712,22 +2272,37 @@ save_fig(fig, 'figures/fig_journal_76.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+import statsmodels.api as sm
+from patsy import dmatrix, build_design_matrices
+from scipy.special import expit
+from _utils.plot_utils import uncertainty_band
+
 setup_style()
 rng = np.random.default_rng(2103)
-from _utils.plot_utils import uncertainty_band
-x = np.linspace(0, 10, 60)
-y1 = 1.0 / (1.0 + np.exp(-(x - 4.5))) if 'dose_response' == 'dose_response' else np.sin(x * 0.6) + 0.15 * x
-y2 = 1.0 / (1.0 + np.exp(-(x - 5.8))) if 'dose_response' == 'dose_response' else np.cos(x * 0.5) + 0.12 * x
-err = 0.08 + 0.03 * np.abs(np.sin(x))
+# 模拟队列：二元结局，调整年龄。自然立方样条在边界结点外线性延伸。
+dose = rng.uniform(0, 100, 850)
+age = rng.normal(50, 10, dose.size)
+logit = -1.2 + 0.0007*(dose - 38)**2 + 0.025*(age - 50)
+outcome = rng.binomial(1, expit(logit))
+X = dmatrix("cr(dose, df=4, constraints='center') + age", {'dose': dose, 'age': age})
+fit = sm.GLM(outcome, X, family=sm.families.Binomial()).fit()
+grid = np.linspace(1, 99, 197)
+# 使用原拟合结点与中心化约束，直接构造对比，保留基准估计的不确定性。
+pred = build_design_matrices([X.design_info], {'dose': grid, 'age': np.full_like(grid, 50)})[0]
+delta = np.asarray(pred) - pred[grid == 50]
+log_or = delta @ fit.params
+se = np.sqrt(np.einsum('ij,jk,ik->i', delta, fit.cov_params(), delta).clip(min=0))
 fig, ax = plt.subplots(figsize=(7.2, 4.5))
-set_paper_placement(fig, width_fraction=0.85)
-uncertainty_band(ax, x, y1, y1 - err, y1 + err, color=PALETTE[0], label='主模型')
-uncertainty_band(ax, x, y2, y2 - err * 1.1, y2 + err * 1.1, color=PALETTE[1], label='对照模型')
-ax.set_xlabel('自变量 / 参数水平')
-ax.set_ylabel('响应值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+set_paper_placement(fig, width_fraction=0.9)
+color = PALETTE[0]
+uncertainty_band(ax, grid, np.exp(log_or - 1.96*se), np.exp(log_or + 1.96*se),
+                 color=color, alpha=0.24, label='逐点 95% CI')
+ax.plot(grid, np.exp(log_or), color=color, label='限制性立方样条')
+ax.axhline(1, lw=1, color='0.45', ls='--')
+ax.scatter([50], [1], s=32, color=color, zorder=3, label='参照暴露量 50')
+ax.set(xlabel='模拟暴露量', ylabel='年龄调整后比值比 (OR)')
+ax.legend(frameon=False, loc='upper left')
 save_fig(fig, 'figures/fig_journal_77.pdf')
 ```
 
@@ -2742,18 +2317,36 @@ save_fig(fig, 'figures/fig_journal_77.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from scipy.stats import linregress, t
+
 setup_style()
 rng = np.random.default_rng(2104)
-from _utils.plot_utils import forest_plot
-labels = ['核心因素A', '核心因素B', '调节项C', '控制项D', '交互项E', '稳健检验F']
-coefs = rng.uniform(-0.35, 0.55, len(labels))
-se = rng.uniform(0.05, 0.14, len(labels))
-ci_lo = coefs - 1.96 * se
-ci_hi = coefs + 1.96 * se
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.86)
-forest_plot(labels, coefs, ci_lo, ci_hi, ax=ax, show_values=True, value_header='系数 [95% CI]')
+# 独立模拟单位上的标准化暴露与十个连续结局。按逐项区间分层，不作多重检验断言。
+x = rng.normal(size=120)
+fits = [linregress(x, b*x + rng.normal(size=len(x))) for b in np.linspace(-0.45, 0.45, 10)]
+beta = np.array([m.slope for m in fits])
+margin = t.ppf(0.975, len(x) - 2) * np.array([m.stderr for m in fits])
+low, high = beta - margin, beta + margin
+tiers = np.where(low > 0, 0, np.where(high < 0, 2, 1))
+order = np.lexsort((-beta, tiers))
+fig, (ax, table) = plt.subplots(1, 2, figsize=(8.3, 5.6), sharey=True,
+                                gridspec_kw={'width_ratios': [1.25, 1]}, layout='constrained')
+set_paper_placement(fig, width_fraction=1.0)
+ax.axvline(0, color='0.45', ls='--', lw=1)
+for row, j in enumerate(order):
+    tier = tiers[j]
+    if row % 2 == 0:
+        for panel in (ax, table):
+            panel.axhspan(row - 0.5, row + 0.5, color='0.5', alpha=0.07)
+    ax.errorbar(beta[j], row, xerr=margin[j], fmt='^ov'[tier], capsize=3,
+                color=PALETTE[tier % len(PALETTE)])
+    table.text(0.03, row, f'{beta[j]:.2f} [{low[j]:.2f}, {high[j]:.2f}]', va='center')
+    table.text(0.84, row, ['正向', '含零', '负向'][tier], ha='center', va='center')
+ax.set_yticks(np.arange(len(order)), [f'模拟结局 {j+1:02}' for j in order])
+ax.set(ylim=(len(order)-0.5, -0.5), xlabel='回归系数 β')
+table.set_title('β [95% CI]              区间分层')
+table.axis('off')
 save_fig(fig, 'figures/fig_journal_78.pdf')
 ```
 
@@ -2768,18 +2361,38 @@ save_fig(fig, 'figures/fig_journal_78.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from statsmodels.duration.hazard_regression import PHReg
+
 setup_style()
 rng = np.random.default_rng(2105)
-from _utils.plot_utils import forest_plot
-labels = ['核心因素A', '核心因素B', '调节项C', '控制项D', '交互项E', '稳健检验F']
-coefs = rng.uniform(-0.35, 0.55, len(labels))
-se = rng.uniform(0.05, 0.14, len(labels))
-ci_lo = coefs - 1.96 * se
-ci_hi = coefs + 1.96 * se
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.86)
-forest_plot(labels, coefs, ci_lo, ci_hi, ax=ax, show_values=True, value_header='系数 [95% CI]')
+# 两项标准化暴露同时进入每个结局的 Cox 模型。事件时间与删失时间独立模拟。
+n = 460
+exposure = rng.normal(size=(n, 2))
+effects = [(-.35, .18), (.10, -.22), (.0, .3), (.18, -.1), (.38, .05), (-.22, -.3)]
+fig, (ax, col_a, col_b) = plt.subplots(1, 3, figsize=(9.5, 4.9), sharey=True,
+                                      gridspec_kw={'width_ratios': [1.45, 1, 1]},
+                                      layout='constrained')
+set_paper_placement(fig, width_fraction=1.0)
+ax.axvline(1, color='0.4', ls='--', lw=1)
+for row, b in enumerate(effects):
+    event = rng.exponential(10 * np.exp(-(exposure @ b)))
+    censor = rng.exponential(16, n)
+    fit = PHReg(np.minimum(event, censor), exposure, status=(event <= censor).astype(int)).fit()
+    hr = np.exp(fit.params)
+    bounds = np.exp(fit.conf_int())
+    for j, panel in enumerate([col_a, col_b]):
+        lo, hi = bounds[j]
+        ax.errorbar(hr[j], row + (2*j - 1)*0.15, xerr=[[hr[j] - lo], [hi - hr[j]]],
+                    fmt='os'[j], ms=5, capsize=3, color=PALETTE[j % len(PALETTE)])
+        panel.text(0.5, row, f'{hr[j]:.2f} [{lo:.2f}, {hi:.2f}]', ha='center', va='center')
+ax.set_yticks(np.arange(len(effects)), [f'模拟结局 {i+1}' for i in range(len(effects))])
+ax.set(xscale='log', xlabel='每增加 1 SD 的 HR', ylim=(len(effects)-0.45, -0.55))
+ax.set_xticks([0.5, 1, 2], ['0.5', '1', '2'])
+ax.minorticks_off()
+for j, panel in enumerate([col_a, col_b]):
+    panel.set_title(['● A', '■ B'][j] + '   HR [95% CI]', color=PALETTE[j % len(PALETTE)])
+    panel.axis('off')
 save_fig(fig, 'figures/fig_journal_79.pdf')
 ```
 
@@ -2794,18 +2407,41 @@ save_fig(fig, 'figures/fig_journal_79.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
+from statsmodels.duration.hazard_regression import PHReg
+
 setup_style()
 rng = np.random.default_rng(2106)
-from _utils.plot_utils import forest_plot
-labels = ['核心因素A', '核心因素B', '调节项C', '控制项D', '交互项E', '稳健检验F']
-coefs = rng.uniform(-0.35, 0.55, len(labels))
-se = rng.uniform(0.05, 0.14, len(labels))
-ci_lo = coefs - 1.96 * se
-ci_hi = coefs + 1.96 * se
-fig, ax = plt.subplots(figsize=(7.2, 4.6))
-set_paper_placement(fig, width_fraction=0.86)
-forest_plot(labels, coefs, ci_lo, ci_hi, ax=ax, show_values=True, value_header='系数 [95% CI]')
+# 六个模拟亚群评分同时进入 Cox 模型。编号固定，按调整后 HR 从高到低排序。
+labels = ['亚群 A', '亚群 B', '亚群 C', '亚群 D', '亚群 E', '亚群 F']
+scores = rng.normal(size=(550, len(labels)))
+z = (scores - scores.mean(axis=0)) / scores.std(axis=0, ddof=1)
+event = rng.exponential(8 * np.exp(-(z @ np.array([.31, -.16, .02, -.32, .16, .03]))))
+censor = rng.exponential(12, len(z))
+fit = PHReg(np.minimum(event, censor), z, status=(event <= censor).astype(int)).fit()
+hr, limits = np.exp(fit.params), np.exp(fit.conf_int())
+order = np.argsort(hr)[::-1]
+fig, (names, ax, table) = plt.subplots(1, 3, figsize=(8.2, 4.5), sharey=True,
+                                        gridspec_kw={'width_ratios': [0.72, 1.6, 1]},
+                                        layout='constrained')
+set_paper_placement(fig, width_fraction=1.0)
+ax.axvline(1, color='0.45', ls=':', lw=1.2)
+for row, j in enumerate(order):
+    color = PALETTE[j % len(PALETTE)]
+    lo, hi = limits[j]
+    names.text(0.16, row, str(j+1), ha='center', va='center',
+               bbox=dict(boxstyle='circle,pad=0.3', edgecolor=color, facecolor='white', lw=1.6))
+    names.text(0.38, row, labels[j], va='center')
+    ax.errorbar(hr[j], row, xerr=[[hr[j] - lo], [hi - hr[j]]],
+                fmt='D', capsize=3, color=color)
+    table.text(0.5, row, f'{hr[j]:.2f} [{lo:.2f}, {hi:.2f}]', ha='center', va='center')
+names.set_title('模拟亚群')
+names.axis('off')
+table.set_title('HR [95% CI]')
+table.axis('off')
+ax.set(xscale='log', xlabel='评分每增加 1 SD 的调整 HR', ylim=(len(order)-0.5, -0.5), yticks=[])
+ax.set_xticks([0.5, 0.75, 1, 1.5, 2], ['0.5', '0.75', '1', '1.5', '2'])
+ax.minorticks_off()
 save_fig(fig, 'figures/fig_journal_80.pdf')
 ```
 
@@ -2820,21 +2456,15 @@ save_fig(fig, 'figures/fig_journal_80.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import count_sets, panels, upset
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2107)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,axes=panels(2,1,height_ratios=[3,1])
+mask=count_sets(rng)
+upset(*axes,mask)
 save_fig(fig, 'figures/fig_journal_81.pdf')
 ```
 
@@ -2849,21 +2479,23 @@ save_fig(fig, 'figures/fig_journal_81.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import count_sets, grid, section, upset
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2108)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,g=grid(2,2,width_ratios=[1,4],height_ratios=[3,1])
+mask=count_sets(rng)
+groups=rng.integers(0,2,len(mask))
+top=section(fig,g[0,1])
+low=section(fig,g[1,1])
+upset(top,low,mask,groups)
+top.legend()
+side=section(fig,g[1,0])
+side.barh(range(4),mask.sum(0),color=".45")
+side.invert_xaxis()
+side.set_yticks([])
 save_fig(fig, 'figures/fig_journal_82.pdf')
 ```
 
@@ -2878,21 +2510,17 @@ save_fig(fig, 'figures/fig_journal_82.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, venn
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2109)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,ax=panels()
+a=set(rng.choice(100,55,replace=False))
+b=set(rng.choice(100,38,replace=False))
+venn(ax,a,b)
+ax.set_title("A and B · area proportional to count")
 save_fig(fig, 'figures/fig_journal_83.pdf')
 ```
 
@@ -2907,21 +2535,17 @@ save_fig(fig, 'figures/fig_journal_83.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, ribbons
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2110)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,ax=panels()
+v=rng.integers(0,4,190)
+w=(v+rng.choice([0,1,2],len(v),p=[.6,.2,.2]))%4
+ribbons(ax,[v,w],gradient=True)
+ax.set_xticklabels(["Source","Destination"])
 save_fig(fig, 'figures/fig_journal_84.pdf')
 ```
 
@@ -2936,21 +2560,18 @@ save_fig(fig, 'figures/fig_journal_84.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, ribbons
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2111)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,ax=panels(width=9)
+cols=[rng.integers(0,3,130)]
+for k in range(3):
+    cols.append((cols[-1]+rng.binomial(1,.23,len(cols[0])))%3)
+ribbons(ax,cols)
+ax.set_title("Cohort transitions across four visits")
 save_fig(fig, 'figures/fig_journal_85.pdf')
 ```
 
@@ -2965,20 +2586,27 @@ save_fig(fig, 'figures/fig_journal_85.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import chord_link, color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2112)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'chord' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2112)
-pos = nx.circular_layout(G) if 'chord' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2112)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+from matplotlib.patches import Wedge
+fig,ax=panels(width=7,height=6)
+importance=rng.gamma(2,1,(6,4))
+theta=np.arange(10)*2*np.pi/10
+for i,j in np.ndindex(importance.shape):
+    chord_link(ax,theta[i],theta[6+j],.4+importance[i,j],color(i//2))
+totals=np.r_[importance.sum(axis=1),importance.sum(axis=0)]
+for k,(t,v) in enumerate(zip(np.degrees(theta),totals)):
+    shade=color(k//2 if k<6 else 3)
+    ax.add_patch(Wedge((0,0),1.08,t-16,t+16,width=.08,fc=shade))
+    h=.5*v/totals.max()
+    ax.add_patch(Wedge((0,0),1.11+h,t-13,t+13,width=h,fc=shade,alpha=.74))
+    ax.text(1.79*np.cos(theta[k]),1.79*np.sin(theta[k]),f"F{k+1}" if k<6 else f"R{k-5}",ha="center",va="center")
+ax.set(xlim=(-2,2),ylim=(-2,2),aspect="equal",title="Factor importance → response totals")
+ax.axis("off")
 save_fig(fig, 'figures/fig_journal_86.pdf')
 ```
 
@@ -2993,20 +2621,18 @@ save_fig(fig, 'figures/fig_journal_86.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, pie_at
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2113)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(1,3,10,4)
+for k,ax in enumerate(axes):
+    for i in range(4):
+        for j in range(5):
+            pie_at(ax,i,j,rng.dirichlet([1,1+k,2]),rng.uniform(.21,.46))
+    ax.set(xlim=(-.6,3.6),ylim=(-.6,4.6),aspect="equal",title=f"Composition {k+1}",xticks=range(4),yticks=range(5))
 save_fig(fig, 'figures/fig_journal_87.pdf')
 ```
 
@@ -3021,20 +2647,25 @@ save_fig(fig, 'figures/fig_journal_87.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import box, cloud, color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2114)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+inset=ax.inset_axes([.1,.54,.33,.4])
+errors=[]
+for i in range(2):
+    x=np.linspace(0,4)
+    y=x**2+2*i+cloud(rng,50,scale=i+.55)
+    pred=np.polyval(np.polyfit(x,y,2),x)
+    ax.scatter(x,y,s=10,color=color(i))
+    ax.plot(x,pred,color=color(i))
+    errors.append(y-pred)
+box(inset,errors,w=.6)
+inset.set_xticks([0,1],["A","B"])
+inset.set_title("Residual",fontsize=8)
 save_fig(fig, 'figures/fig_journal_88.pdf')
 ```
 
@@ -3049,18 +2680,16 @@ save_fig(fig, 'figures/fig_journal_88.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import correlations, dots, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2115)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,ax=panels()
+r=correlations(rng,10)
+d=dots(ax,r)
+fig.colorbar(d,ax=ax,label="Pearson r")
 save_fig(fig, 'figures/fig_journal_89.pdf')
 ```
 
@@ -3075,18 +2704,20 @@ save_fig(fig, 'figures/fig_journal_89.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, correlations, grid, heat, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2116)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,g=grid(1,2,width_ratios=[4,1])
+r=correlations(rng,8)
+ax=section(fig,g[0])
+heat(ax,r)
+side=section(fig,g[1],sharey=ax)
+side.barh(range(8),(abs(r).sum(1)-1)/7,color=color(2))
+side.tick_params(labelleft=False)
+side.set_xlabel("Mean |r|")
 save_fig(fig, 'figures/fig_journal_90.pdf')
 ```
 
@@ -3101,18 +2732,22 @@ save_fig(fig, 'figures/fig_journal_90.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import correlations, grid, heat, names, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2117)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+from scipy.cluster.hierarchy import dendrogram,linkage
+fig,g=grid(2,2,height_ratios=[1,4],width_ratios=[1,4])
+r=correlations(rng,11)
+u=linkage(r,method="ward")
+a=dendrogram(u,ax=section(fig,g[0,1]),no_labels=True)["leaves"]
+b=dendrogram(u,ax=section(fig,g[1,0]),orientation="left",no_labels=True)["leaves"]
+ax=section(fig,g[1,1])
+heat(ax,r[np.ix_(b[::-1],a)])
+ax.set_xticklabels(np.array(names(11))[a])
+ax.set_yticklabels(np.array(names(11))[b[::-1]])
 save_fig(fig, 'figures/fig_journal_91.pdf')
 ```
 
@@ -3127,18 +2762,19 @@ save_fig(fig, 'figures/fig_journal_91.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import correlations, heat, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2118)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,ax=panels()
+a,b=correlations(rng,9),correlations(rng,9)
+r=np.triu(a,1)+np.tril(b,-1)
+heat(ax,r)
+for i in range(9):
+    ax.text(i,i,str(i+1),ha="center",va="center")
+ax.set_title("Above · cohort A     Below · cohort B")
 save_fig(fig, 'figures/fig_journal_92.pdf')
 ```
 
@@ -3153,18 +2789,23 @@ save_fig(fig, 'figures/fig_journal_92.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import correlations, grid, names, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2119)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+from scipy.cluster.hierarchy import linkage,dendrogram
+fig,g=grid(2,1,height_ratios=[1,2])
+r=correlations(rng,12)
+top=section(fig,g[0])
+ids=dendrogram(linkage(r,method="average"),ax=top,no_labels=True)["leaves"]
+ax=section(fig,g[1])
+x,y=np.meshgrid(np.arange(13),np.arange(13))
+ax.pcolormesh((x+y)/2,x-y,np.ma.array(r[np.ix_(ids,ids)],mask=np.tril(np.ones_like(r),-1)),vmin=-1,vmax=1,cmap="RdBu_r")
+ax.set(xlim=(0,12),ylim=(0,12),yticks=[])
+ax.set_xticks(np.arange(12)+.5,np.array(names(12))[ids],fontsize=8)
+ax.invert_yaxis()
 save_fig(fig, 'figures/fig_journal_93.pdf')
 ```
 
@@ -3179,18 +2820,25 @@ save_fig(fig, 'figures/fig_journal_93.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import grid, heat, names, order, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2120)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,g=grid(2,2,width_ratios=[.2,6],height_ratios=[.25,5])
+x=rng.normal(size=(60,16))
+x[:,10:]+=x[:,:6]
+r=np.corrcoef(x.T)[:10,10:]
+rows,cols=order(r),order(r.T)
+ax=section(fig,g[1,1])
+heat(ax,r[np.ix_(rows,cols)])
+ax.set_xticklabels(np.array(names(6,"B"))[cols])
+ax.set_yticklabels(np.array(names(10,"A"))[rows])
+for v,slot in [(rows[:,None],g[1,0]),(cols[None,:],g[0,1])]:
+    bar=section(fig,slot)
+    bar.imshow(v%3,cmap="Set2",aspect="auto")
+    bar.axis("off")
 save_fig(fig, 'figures/fig_journal_94.pdf')
 ```
 
@@ -3205,18 +2853,22 @@ save_fig(fig, 'figures/fig_journal_94.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2121)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,ax=panels(width=9,height=6)
+# Simulated categorical matrix, no biological sequences or measurements.
+z=rng.normal(0,.5,(20,15))
+mask=rng.integers(0,20,z.shape[1])
+z[mask,np.arange(15)]=np.nan
+im=ax.imshow(z,cmap="PuOr",vmin=-1,vmax=1,aspect="auto")
+ax.scatter(np.arange(15),mask,marker="x",color=".3")
+ax.set_yticks(range(20),names(20,"Class "),fontsize=7)
+ax.set(xticks=range(15),xlabel="Position index",title="Simulated effect matrix · × reference")
+fig.colorbar(im,ax=ax)
 save_fig(fig, 'figures/fig_journal_95.pdf')
 ```
 
@@ -3231,28 +2883,17 @@ save_fig(fig, 'figures/fig_journal_95.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import correlations, dots, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2122)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'dotplot' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(1,3,width=10)
+for j,ax in enumerate(axes):
+    r=correlations(rng,5)
+    dots(ax,r,np.tril(abs(r)))
+    ax.set_title(f"Cohort {j+1}")
 save_fig(fig, 'figures/fig_journal_96.pdf')
 ```
 
@@ -3267,28 +2908,20 @@ save_fig(fig, 'figures/fig_journal_96.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import correlations, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2123)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'dotplot' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+i,j=np.indices((6,5))
+for k in range(2):
+    r=correlations(rng,11)[:6,6:]
+    ax.scatter(j+.28*k,i,s=220*abs(r),c=r,cmap="RdBu_r",vmin=-1,vmax=1,marker=["s","o"][k])
+ax.set_xticks(np.arange(5)+.14,names(5))
+ax.set_yticks(range(6),names(6,"Score "))
+ax.set_title("Cohort A · squares      Cohort B · dots")
 save_fig(fig, 'figures/fig_journal_97.pdf')
 ```
 
@@ -3303,21 +2936,47 @@ save_fig(fig, 'figures/fig_journal_97.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS
 setup_style()
 rng = np.random.default_rng(2124)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
-save_fig(fig, 'figures/fig_journal_98.pdf')
+year = np.arange(1986, 2026)
+a = (year - year.mean()) / 10 + rng.normal(0, 0.7, len(year))
+b = 0.8*a + rng.normal(0, 0.6, len(year))
+c = rng.normal(0, 1, len(year)) - 0.4*a
+samples = np.column_stack([a, b, c, 0.5*b - c + rng.normal(0, 0.7, len(year))])
+names = ["A", "B", "C", "D"]
+n = len(names)
+fig, axes = plt.subplots(n, n+1, figsize=(8.2, 6.2), layout="constrained")
+for i in range(n):
+    y = samples[:, i]
+    for j in range(n+1):
+        ax = axes[i, j]
+        x = year if j == n else samples[:, j]
+        if i == j:
+            ax.hist(x, bins=9, color=PALETTE[0], alpha=0.82, edgecolor="white")
+        elif i < j < n:
+            r = np.corrcoef(x, y)[0, 1]
+            ax.set_facecolor(plt.cm.RdBu(0.5 + 0.3*r))
+            ax.text(0.5, 0.5, f"r = {r:.2f}", transform=ax.transAxes,
+                    ha="center", va="center", color=COLORS["text"])
+        else:
+            ax.scatter(x, y, color=PALETTE[0], alpha=0.63, s=13, edgecolor="none")
+            slope, intercept = np.polyfit(x, y, 1)
+            limits = np.array([x.min(), x.max()])
+            ax.plot(limits, slope*limits + intercept, color=PALETTE[1], lw=2)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        if i == 0:
+            ax.set_title("年份" if j == n else names[j], fontsize=12)
+        if j == 0:
+            ax.set_ylabel(names[i], rotation=0, labelpad=13, va="center")
+        if i == n-1:
+            ticks = [x.min(), x.max()]
+            tick_labels = [str(int(v)) if j == n else f"{v:.1f}" for v in ticks]
+            ax.set_xticks(ticks, tick_labels, fontsize=9)
+save_fig(fig, "figures/fig_journal_98.pdf")
 ```
 
 ---
@@ -3331,20 +2990,38 @@ save_fig(fig, 'figures/fig_journal_98.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, color, grid, names, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2125)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+import networkx as nx
+x,_=clusters(rng,16)
+x=x[:,:4]
+fig,g=grid(4,7,width=10,height=6)
+for i,j in np.ndindex(4,4):
+    ax=section(fig,g[i,j])
+    if i==j:
+        ax.hist(x[:,i],8)
+    elif i>j:
+        ax.scatter(x[:,j],x[:,i],s=7)
+    else:
+        ax.text(.5,.5,f"{np.corrcoef(x[:,j],x[:,i])[0,1]:.2f}",ha="center")
+    ax.set(xticks=[],yticks=[])
+net=nx.Graph()
+net.add_nodes_from(names(4))
+for i,j in zip(*np.triu_indices(4,1)):
+    r=np.corrcoef(x[:,j],x[:,i])[0,1]
+    if abs(r)>.25:
+        net.add_edge(f"G{i+1}",f"G{j+1}",weight=abs(r))
+panel=section(fig,g[:,4:])
+pos=nx.circular_layout(net)
+nx.draw_networkx(net,pos,ax=panel,with_labels=False,width=[5*d["weight"] for *_,d in net.edges(data=True)],node_color=color(0),node_size=380)
+for label,(u,v) in pos.items():
+    panel.text(1.32*u,1.32*v,label,ha="center",va="center")
+panel.set(xlim=(-1.55,1.55),ylim=(-1.55,1.55),aspect="equal")
+panel.axis("off")
 save_fig(fig, 'figures/fig_journal_99.pdf')
 ```
 
@@ -3359,20 +3036,25 @@ save_fig(fig, 'figures/fig_journal_99.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, density, panels, surface
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2126)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(4,4,height=7)
+x,_=clusters(rng,50)
+for (i,j),ax in np.ndenumerate(axes):
+    if i>j:
+        ax.contourf(*surface(x[:,j],x[:,i]),levels=7,cmap="Blues")
+    elif i==j:
+        u,d=density(x[:,i])
+        ax.fill_between(u,d,alpha=.55)
+    else:
+        r=np.corrcoef(x[:,i],x[:,j])[0,1]
+        ax.set_facecolor(plt.cm.Blues(.12+.7*abs(r)))
+        ax.text(.5,.5,f"{r:.2f}",ha="center")
+    ax.set(xticks=[],yticks=[])
 save_fig(fig, 'figures/fig_journal_100.pdf')
 ```
 
@@ -3387,20 +3069,32 @@ save_fig(fig, 'figures/fig_journal_100.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, heat, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2127)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'network' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2127)
-pos = nx.circular_layout(G) if 'network' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2127)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+from scipy.spatial.distance import pdist, squareform
+fig,ax=panels(width=8,height=6)
+env=rng.normal(size=(35,6))
+abundance=rng.poisson(np.exp(.5*env[:,[0,2,3,5]]+.65))
+d=squareform(pdist(abundance,metric="braycurtis"))
+tri=np.triu_indices(len(env),1)
+permutations=[rng.permutation(len(env)) for _ in range(499)]
+null=np.array([d[np.ix_(p,p)][tri] for p in permutations])
+heat=ax.imshow(np.ma.masked_array(np.corrcoef(env.T),np.tril(np.ones((6,6)),k=-1)),vmin=-1,vmax=1,cmap="RdBu_r")
+for j in range(6):
+    x=pdist(env[:,j,None])
+    r=stats.pearsonr(d[tri],x).statistic
+    centered=null-null.mean(1,keepdims=True)
+    simulated=(centered@(x-x.mean()))/(np.linalg.norm(centered,axis=1)*np.linalg.norm(x-x.mean()))
+    p=(1+np.sum(abs(simulated)>=abs(r)))/500
+    ax.plot([-1.8,j-.48],[4,j],lw=.7+6*abs(r),color=color(0) if p<.05 else ".73",zorder=2)
+ax.scatter([-1.8],[4],s=95,color=color(1))
+ax.set(xticks=range(6),xticklabels=names(6,"E"),yticks=[],xlim=(-2.4,5.6),
+       title="Community Mantel links · width = |r| · color = p < 0.05")
+fig.colorbar(heat,ax=ax,label="Environmental correlation",shrink=.8)
 save_fig(fig, 'figures/fig_journal_101.pdf')
 ```
 
@@ -3415,18 +3109,21 @@ save_fig(fig, 'figures/fig_journal_101.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, count_sets, names, panels, ring, venn
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2128)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,ax=panels(polar=True,height=6)
+m=count_sets(rng)
+v=m[:24].reshape(24,4)
+t=ring(ax,names(24,"S"))
+for j in range(4):
+    ax.bar(t,.1,bottom=.53+j*.11,width=.24,color=[color(j) if item else ".9" for item in v[:,j]])
+ax.set_yticks([])
+core=ax.inset_axes([.26,.26,.48,.48],projection="rectilinear")
+venn(core,set(np.flatnonzero(m[:24,0])),set(np.flatnonzero(m[:24,1])))
 save_fig(fig, 'figures/fig_journal_102.pdf')
 ```
 
@@ -3441,18 +3138,20 @@ save_fig(fig, 'figures/fig_journal_102.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import count_sets, panels, upset
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2129)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,ax=panels(polar=True,height=7)
+m=count_sets(rng)[:28]
+theta=np.linspace(0,2*np.pi,len(m)+1)
+ax.pcolormesh(theta,np.linspace(.68,1,5),m.T,cmap="BuGn",edgecolors="white",lw=.8)
+ax.set(xticks=[],yticks=[],ylim=(0,1))
+top=ax.inset_axes([.24,.49,.52,.20],projection="rectilinear")
+bottom=ax.inset_axes([.24,.33,.52,.14],projection="rectilinear")
+upset(top,bottom,m)
 save_fig(fig, 'figures/fig_journal_103.pdf')
 ```
 
@@ -3467,18 +3166,21 @@ save_fig(fig, 'figures/fig_journal_103.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import heat, names, panels, stars
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2130)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,ax=panels()
+v=rng.normal(rng.uniform(-.7,.7,(12,6,1)),1,(12,6,22))
+p=stats.ttest_1samp(v,0,axis=2).pvalue
+a=np.insert(v.mean(2),[4,8],np.nan,axis=0)
+heat(ax,a)
+for i,j in np.ndindex(p.shape):
+    if p[i,j]<.05:
+        ax.text(j,i+i//4,stars(p[i,j]),ha="center",va="center")
+ax.set_yticks([i+i//4 for i in range(12)],names(12))
 save_fig(fig, 'figures/fig_journal_104.pdf')
 ```
 
@@ -3493,18 +3195,21 @@ save_fig(fig, 'figures/fig_journal_104.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import heat, panels, stars
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2131)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,axes=panels(1,3,width=10)
+for k,ax in enumerate(axes):
+    a=rng.normal(size=(7,4,22))
+    b=rng.normal(rng.uniform(-1,1,(7,4,1)),1,a.shape)
+    p=stats.ttest_ind(a,b,axis=2,equal_var=False).pvalue
+    heat(ax,(a-b).mean(2),norm=1.6)
+    for i,j in np.ndindex(p.shape):
+        ax.text(j,i,stars(p[i,j]),ha="center",va="center",fontsize=8)
+    ax.set_title(f"Contrast {k+1}")
 save_fig(fig, 'figures/fig_journal_105.pdf')
 ```
 
@@ -3519,18 +3224,21 @@ save_fig(fig, 'figures/fig_journal_105.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import correlations, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2132)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+from matplotlib.patches import Polygon
+fig,ax=panels(height=6)
+a,b=correlations(rng,7),correlations(rng,7)
+for i,j in np.ndindex(a.shape):
+    for v,corner in [(a[i,j],(j,i+1)),(b[i,j],(j+1,i))]:
+        ax.add_patch(Polygon([(j,i),corner,(j+1,i+1)],facecolor=plt.cm.RdBu_r((1+v)/2),ec="white",lw=.65))
+ax.set(xlim=(0,7),ylim=(7,0),aspect="equal")
+for setter in (ax.set_xticks,ax.set_yticks):
+    setter(np.arange(7)+.5,names(7))
 save_fig(fig, 'figures/fig_journal_106.pdf')
 ```
 
@@ -3545,18 +3253,21 @@ save_fig(fig, 'figures/fig_journal_106.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import grid, heat, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2133)
-from _utils.plot_utils import draw_vector_heatmap
-labels = [f'V{i+1}' for i in range(8)]
-raw = rng.normal(size=(80, len(labels)))
-raw[:, 1] += 0.7 * raw[:, 0]
-raw[:, 4] -= 0.6 * raw[:, 2]
-mat = np.corrcoef(raw, rowvar=False)
-fig, ax = plt.subplots(figsize=(6.4, 5.4))
-set_paper_placement(fig, width_fraction=0.78)
-draw_vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, cmap='RdBu_r', vmin=-1, vmax=1, annot='auto', fmt='.2f')
+fig,g=grid(2,3,height_ratios=[.23,4],width=10)
+for k in range(3):
+    v=rng.uniform(-1,1,(8,5))
+    top=section(fig,g[0,k])
+    top.imshow((v.mean(0)>0)[None,:],aspect="auto",cmap="Set2")
+    top.set(title=f"Panel {k+1}",xticks=[],yticks=[])
+    ax=section(fig,g[1,k])
+    heat(ax,v)
+    ax.set_ylabel(["Early","Middle","Late"][k],backgroundcolor="#dfebf4")
 save_fig(fig, 'figures/fig_journal_107.pdf')
 ```
 
@@ -3571,21 +3282,19 @@ save_fig(fig, 'figures/fig_journal_107.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2134)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,ax=panels()
+v=rng.uniform(.55,.98,(6,5))
+im=ax.imshow(v,vmin=.5,vmax=1,cmap="Blues",aspect="auto")
+for i,j in np.ndindex(v.shape):
+    ax.text(j,i,f"{v[i,j]:.3f}",ha="center",va="center",weight="bold" if i==v[:,j].argmax() else "normal",color="white" if v[i,j]>.8 else ".1")
+ax.set_xticks(range(5),names(5,"Task "))
+ax.set_yticks(range(6),names(6,"Method "))
 save_fig(fig, 'figures/fig_journal_108.pdf')
 ```
 
@@ -3600,28 +3309,25 @@ save_fig(fig, 'figures/fig_journal_108.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, grid, sample_effects, section, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2135)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,g=grid(3,1,height_ratios=[5,1,.52])
+x,y=sample_effects(rng)
+volcano(section(fig,g[0]),x,y)
+rank=np.argsort(-x)
+hit=(np.arange(len(x))%7==0)[rank]
+w=abs(x[rank])*hit
+rs=np.cumsum(w/w.sum()-(~hit)/(~hit).sum())
+ax=section(fig,g[1])
+ax.plot(rs)
+ax.set_ylabel("ES")
+strip=section(fig,g[2],sharex=ax)
+strip.vlines(np.where(hit)[0],0,1,color=color(1))
+strip.set(yticks=[],xlabel="Rank by effect")
 save_fig(fig, 'figures/fig_journal_109.pdf')
 ```
 
@@ -3636,28 +3342,20 @@ save_fig(fig, 'figures/fig_journal_109.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels, sample_effects
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2136)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+x,y=sample_effects(rng,460)
+cut=.42+1.1/np.maximum(abs(x)-.45,.05)
+ax.scatter(x,y,c=np.where(y>cut,color(1),".7"),s=12)
+for s in (-1,1):
+    u=np.linspace(.62,max(abs(x)),130)
+    ax.plot(s*u,.42+1.1/(u-.45),ls="--",color=color(0))
+ax.set(xlabel="Effect",ylabel="−log10(q)",ylim=(-.1,y.max()+.5))
 save_fig(fig, 'figures/fig_journal_110.pdf')
 ```
 
@@ -3672,28 +3370,19 @@ save_fig(fig, 'figures/fig_journal_110.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, sample_effects, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2137)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+x,y=sample_effects(rng,510)
+volcano(ax,x,y)
+for v in [-1,1]:
+    ax.axvline(v,ls="--",c=".35")
+for i in np.argsort(y)[-4:]:
+    ax.annotate(f"V{i}",(x[i],y[i]),xytext=(6,3),textcoords="offset points",fontsize=8)
 save_fig(fig, 'figures/fig_journal_111.pdf')
 ```
 
@@ -3708,28 +3397,25 @@ save_fig(fig, 'figures/fig_journal_111.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, grid, sample_effects, section, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2138)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,g=grid(2,4,width=11)
+all_data=[]
+for i in range(4):
+    x,y=sample_effects(rng,145)
+    all_data.append((x,y))
+    ax=section(fig,g[i//2,2+i%2])
+    volcano(ax,x,y)
+    ax.set_title(f"Tissue {i+1}")
+ax=section(fig,g[:,:2])
+for k,(x,y) in enumerate(all_data):
+    ax.scatter(x,y,s=9,alpha=.76,label=f"T{k+1}",color=color(k))
+ax.set(title="Pooled effects",xlabel="log2 ratio",ylabel="−log10(q)")
+ax.legend()
 save_fig(fig, 'figures/fig_journal_112.pdf')
 ```
 
@@ -3744,28 +3430,19 @@ save_fig(fig, 'figures/fig_journal_112.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, sample_effects, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2139)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(1,4,width=11,sharey=True)
+for k,ax in enumerate(axes):
+    x,y=sample_effects(rng,175)
+    volcano(ax,x,y,.75)
+    ax.set_title(f"Cluster {k+1}")
+    ax.axvspan(-.75,.75,color=".7",alpha=.15)
+    ax.set_xlim(-3.2,3.2)
 save_fig(fig, 'figures/fig_journal_113.pdf')
 ```
 
@@ -3780,28 +3457,20 @@ save_fig(fig, 'figures/fig_journal_113.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels, sample_effects
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2140)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(width=9)
+for i in range(5):
+    x,y=sample_effects(rng,120)
+    m=ax.scatter(i+.11*x,y,c=x,cmap="coolwarm",vmin=-2.5,vmax=2.5,s=12)
+ax.axhline(-np.log10(.05),ls=":",color=".35")
+ax.set_xticks(range(5),names(5,"Contrast "))
+ax.set_ylabel("−log10(q)")
+fig.colorbar(m,ax=ax,label="log2 ratio")
 save_fig(fig, 'figures/fig_journal_114.pdf')
 ```
 
@@ -3816,28 +3485,26 @@ save_fig(fig, 'figures/fig_journal_114.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import enriched, panels, sample_effects, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2141)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+import networkx as nx
+fig,axes=panels(1,2,width=9)
+x,y=sample_effects(rng)
+volcano(axes[0],x,y)
+sets,score=enriched(x,y,rng)
+net=nx.Graph()
+net.add_nodes_from(range(len(sets)))
+for i,j in zip(*np.triu_indices(len(sets),1)):
+    w=len(sets[i]&sets[j])/len(sets[i]|sets[j])
+    if w>.04:
+        net.add_edge(i,j,weight=w)
+nx.draw_networkx(net,pos=nx.spring_layout(net,seed=7),ax=axes[1],with_labels=False,node_size=380+95*score,node_color=score,cmap=plt.cm.Oranges,width=[20*d["weight"] for *_,d in net.edges(data=True)])
+axes[1].set_title("Set overlap · Jaccard")
+fig.colorbar(axes[1].collections[0],ax=axes[1],label="−log10(p)",shrink=.6)
 save_fig(fig, 'figures/fig_journal_115.pdf')
 ```
 
@@ -3852,28 +3519,19 @@ save_fig(fig, 'figures/fig_journal_115.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, enriched, names, panels, sample_effects, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2142)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(1,2,9,4,width_ratios=[3,2])
+x,y=sample_effects(rng)
+volcano(axes[0],x,y)
+sets,score=enriched(x,y,rng)
+bars=axes[1].barh(names(6,"Set "),score,color=color(1))
+axes[1].bar_label(bars,fmt="%.2f",padding=3)
+axes[1].set(xlabel="−log10(enrichment p)",xlim=(0,score.max()*1.35+.04))
 save_fig(fig, 'figures/fig_journal_116.pdf')
 ```
 
@@ -3888,28 +3546,24 @@ save_fig(fig, 'figures/fig_journal_116.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, enriched, names, panels, sample_effects, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2143)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+x,y=sample_effects(rng,450)
+volcano(ax,x,y)
+sets,score=enriched(x,y,rng)
+ax.set_ylim(top=1.85*y.max())
+mini=ax.inset_axes([.16,.64,.68,.3])
+mini.set_xticks(range(6),names(6,"S"))
+mini.bar(range(6),score,color=[color(k) for k in range(6)])
+mini.set_ylabel("−log10(p)",fontsize=8)
+for k,s in enumerate(sets):
+    j=max(s,key=lambda i:y[i])
+    ax.scatter(x[j],y[j],s=80,facecolor="none",edgecolor=color(k))
 save_fig(fig, 'figures/fig_journal_117.pdf')
 ```
 
@@ -3924,28 +3578,21 @@ save_fig(fig, 'figures/fig_journal_117.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2144)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'dotplot' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+val=rng.uniform(-1,1,(12,7))
+size=rng.random(val.shape)
+y,x=np.indices(val.shape)
+a=ax.scatter(x,y+y//4,c=val,s=size*240,cmap="PuOr")
+ax.set_yticks(np.arange(12)+np.arange(12)//4,names(12,"Feature "))
+ax.set_xlim(-.65,6.65)
+ax.set_yticks(np.arange(12)+np.arange(12)//4,[f"{chr(65+i//4)} · F{i%4+1}" for i in range(12)])
+fig.colorbar(a,ax=ax,label="Mean")
 save_fig(fig, 'figures/fig_journal_118.pdf')
 ```
 
@@ -3960,28 +3607,17 @@ save_fig(fig, 'figures/fig_journal_118.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import dots, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2145)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'dotplot' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,axes=panels(1,3,width=10)
+for k,ax in enumerate(axes):
+    dots(ax,rng.uniform(-1,1,(7,4)),rng.uniform(.12,1,(7,4)))
+    ax.set_ylabel(f"Stratum {k+1}",rotation=-90,labelpad=18,backgroundcolor="#d7e6f5")
+    ax.yaxis.set_label_position("right")
 save_fig(fig, 'figures/fig_journal_119.pdf')
 ```
 
@@ -3996,28 +3632,18 @@ save_fig(fig, 'figures/fig_journal_119.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import paired, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2146)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+a,b=paired(rng,130)
+ratio=np.exp2(b-a)
+ax.scatter(b-a,ratio,c=abs(b-a),cmap="viridis",s=21)
+ax.axhline(1,ls="--",color=".4")
+ax.set(xlabel="log2 fold change",ylabel="Fold change")
 save_fig(fig, 'figures/fig_journal_120.pdf')
 ```
 
@@ -4032,28 +3658,21 @@ save_fig(fig, 'figures/fig_journal_120.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import bivariate, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2147)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels()
+x,y=bivariate(rng,320,.58,1)
+ids=2*(x>0)+(y>0)
+for k in range(4):
+    ax.scatter(x[ids==k],y[ids==k],s=13,label=f"Q{k+1} (n={sum(ids==k)})")
+ax.axvline(0,c=".4")
+ax.axhline(0,c=".4")
+ax.set(xlabel="Transcription log2 ratio",ylabel="Translation log2 ratio")
+ax.legend(fontsize=8)
 save_fig(fig, 'figures/fig_journal_121.pdf')
 ```
 
@@ -4068,20 +3687,20 @@ save_fig(fig, 'figures/fig_journal_121.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, distance, ordination, pcoa, perm_test, ptext, scatter_groups
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2148)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+data,g=clusters(rng)
+d=distance(data)
+xy=pcoa(d)
+f,p=perm_test(d,g,rng,"permanova")
+fig,ax=ordination(xy,g)
+scatter_groups(ax,xy,g)
+ax.set(xlabel="PCoA 1",ylabel="PCoA 2")
+fig.suptitle(f"PERMANOVA · pseudo-F={f:.2f}, {ptext(p)}")
 save_fig(fig, 'figures/fig_journal_122.pdf')
 ```
 
@@ -4096,20 +3715,24 @@ save_fig(fig, 'figures/fig_journal_122.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, color, distance, nmds, ordination, perm_test, ptext
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2149)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+data,g=clusters(rng,7)
+d=distance(data)
+xy=nmds(d)
+r,p=perm_test(d,g,rng,"anosim")
+fig,ax=ordination(xy,g)
+ax.update_datalim(xy)
+ax.autoscale_view()
+for j,v in enumerate(xy):
+    ax.text(*v,f"S{j+1}",ha="center",va="center",color=color(g[j]),fontsize=8,fontweight="bold")
+ax.margins(.15)
+ax.set(xlabel="NMDS 1",ylabel="NMDS 2")
+fig.suptitle(f"ANOSIM · R={r:.2f}, {ptext(p)}")
 save_fig(fig, 'figures/fig_journal_123.pdf')
 ```
 
@@ -4124,20 +3747,22 @@ save_fig(fig, 'figures/fig_journal_123.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, color, distance, ordination, pcoa
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2150)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+data,g=clusters(rng,24)
+b=np.arange(len(data))%2
+data[:,1]+=b*2
+xy=pcoa(distance(data))
+fig,ax=ordination(xy,g,b)
+for k in range(3):
+    for j in (0,1):
+        subset=(g==k)&(b==j)
+        ax.scatter(*xy[subset].T,c=color(k),marker=["o","^"][j],s=18)
+ax.set(xlabel="PCoA 1 · color by group",ylabel="PCoA 2 · shape by batch")
 save_fig(fig, 'figures/fig_journal_124.pdf')
 ```
 
@@ -4152,20 +3777,24 @@ save_fig(fig, 'figures/fig_journal_124.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, color, distance, nmds, panels, scatter_groups
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2151)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+from scipy.spatial import ConvexHull
+data,g=clusters(rng,17)
+counts=rng.poisson(np.exp(data*.45)*17)
+xy=nmds(distance(counts/counts.sum(1,keepdims=True)))
+fig,axes=panels(1,2,9,4,width_ratios=[1,2])
+axes[0].violinplot([counts[g==i].sum(1) for i in range(3)],showmedians=True)
+axes[0].set(ylabel="Total observations",xticks=[1,2,3])
+scatter_groups(axes[1],xy,g)
+for i in range(3):
+    a=xy[g==i]
+    axes[1].fill(*a[ConvexHull(a).vertices].T,color=color(i),alpha=.15)
+axes[1].set(xlabel="NMDS 1",ylabel="NMDS 2")
 save_fig(fig, 'figures/fig_journal_125.pdf')
 ```
 
@@ -4180,20 +3809,20 @@ save_fig(fig, 'figures/fig_journal_125.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, color, panels, scatter_groups, umap_small
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2152)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(height=6)
+data,g=clusters(rng,32)
+xy=umap_small(data)
+xy=(xy-xy.mean(0))/np.linalg.norm(xy-xy.mean(0),axis=1).max()
+scatter_groups(ax,xy,g)
+for k,group in enumerate([g,(data[:,1]>0).astype(int),np.arange(len(g))%4]):
+    ax.pie(np.bincount(group),radius=1.12+.13*k,colors=[color(j+k) for j in np.unique(group)],wedgeprops=dict(width=.105,edgecolor="white"))
+ax.set(xlim=(-1.5,1.5),ylim=(-1.5,1.5),aspect="equal",title="UMAP · group, score sign, batch composition")
 save_fig(fig, 'figures/fig_journal_126.pdf')
 ```
 
@@ -4208,20 +3837,20 @@ save_fig(fig, 'figures/fig_journal_126.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, color, panels, scatter_groups, umap_small
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2153)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(height=5)
+data,g=clusters(rng,34,4)
+xy=umap_small(data)
+scatter_groups(ax,xy,g)
+for k in range(4):
+    pos=np.median(xy[g==k],axis=0)
+    ax.annotate(f"Class {k+1}",pos,ha="center",bbox=dict(boxstyle="round,pad=.35",fc="white",ec=color(k)))
+ax.set(xlabel="UMAP 1",ylabel="UMAP 2")
 save_fig(fig, 'figures/fig_journal_127.pdf')
 ```
 
@@ -4236,20 +3865,21 @@ save_fig(fig, 'figures/fig_journal_127.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, umap_small
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2154)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(height=5)
+t=np.linspace(0,1,135)
+data=np.stack([t,np.sin(5*t),np.cos(5*t),t*t,np.sin(9*t)],1)+rng.normal(0,.045,(len(t),5))
+xy=umap_small(data,12)
+for j,idx in enumerate(np.array_split(np.arange(len(t)),4)):
+    pts=ax.scatter(*xy[idx].T,c=t[idx],cmap="viridis",vmin=0,vmax=1,s=27,marker=["o","s","^","D"][j],label=f"S{j+1}")
+ax.legend(ncol=4,loc="lower center",bbox_to_anchor=(.5,1))
+fig.colorbar(pts,ax=ax,label="Continuous score")
+ax.set(xlabel="UMAP 1",ylabel="UMAP 2")
 save_fig(fig, 'figures/fig_journal_128.pdf')
 ```
 
@@ -4264,28 +3894,20 @@ save_fig(fig, 'figures/fig_journal_128.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels, sample_effects, volcano
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2155)
-n = 320
-log2fc = rng.normal(0, 1.4, n)
-pvals = 10 ** (-rng.exponential(1.4, n))
-neglogp = -np.log10(np.clip(pvals, 1e-12, 1.0))
-up = (log2fc > 1.0) & (neglogp > 1.3)
-dn = (log2fc < -1.0) & (neglogp > 1.3)
-ns = ~(up | dn)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-ax.scatter(log2fc[ns], neglogp[ns], s=14, color='#999999', alpha=0.45, label='无显著差异')
-ax.scatter(log2fc[up], neglogp[up], s=22, color=PALETTE[1], alpha=0.8, label='显著上调')
-ax.scatter(log2fc[dn], neglogp[dn], s=22, color=PALETTE[0], alpha=0.8, label='显著下调')
-ax.axvline(1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axvline(-1.0, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.axhline(1.3, ls='--', lw=0.9, color=COLORS['ref_line'])
-ax.set_xlabel(r'$\log_2(\mathrm{Fold\ Change})$')
-ax.set_ylabel(r'$-\log_{10}(p)$')
-ax.legend(frameon=False)
-declutter_axes(ax)
+from mpl_toolkits.axes_grid1.inset_locator import mark_inset
+fig,ax=panels(width=9)
+x,y=sample_effects(rng,850)
+volcano(ax,x,y)
+mini=ax.inset_axes([.05,.54,.37,.39])
+mini.scatter(x,y,c=y,cmap="plasma",s=12)
+mini.set(xlim=(1.25,2.15),ylim=(1.4,3.8))
+mark_inset(ax,mini,loc1=1,loc2=4,fc="none",ec=".45")
 save_fig(fig, 'figures/fig_journal_129.pdf')
 ```
 
@@ -4300,20 +3922,25 @@ save_fig(fig, 'figures/fig_journal_129.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import clusters, panels, scatter_groups
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2156)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+from sklearn.decomposition import PCA
+from matplotlib.patches import Rectangle
+fig,axes=panels(1,2,9,4)
+data,g=clusters(rng,55)
+model=PCA(n_components=2)
+xy=model.fit_transform(data)
+scatter_groups(axes[0],xy,g)
+pos=xy[g==0]
+lo,hi=np.quantile(pos,[.04,.96],axis=0)
+axes[0].add_patch(Rectangle(lo,*(hi-lo),fc="none",ec=".2",ls="--"))
+scatter_groups(axes[1],xy,g)
+axes[1].set(xlim=(lo[0],hi[0]),ylim=(lo[1],hi[1]),title="Detail · G1")
+axes[0].set(xlabel=f"PC1 ({model.explained_variance_ratio_[0]:.0%})",ylabel=f"PC2 ({model.explained_variance_ratio_[1]:.0%})")
 save_fig(fig, 'figures/fig_journal_130.pdf')
 ```
 
@@ -4328,20 +3955,22 @@ save_fig(fig, 'figures/fig_journal_130.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2157)
-fig, ax = plt.subplots(figsize=(6.8, 4.8))
-set_paper_placement(fig, width_fraction=0.82)
-for i, name in enumerate(['集群A', '集群B', '集群C']):
-    cx, cy = i * 2.2, (i % 2) * 1.8
-    x = rng.normal(cx, 0.75, 45)
-    y = rng.normal(cy, 0.75, 45)
-    ax.scatter(x, y, s=30, alpha=0.75, color=PALETTE[i], label=name, edgecolors='white', lw=0.4)
-ax.set_xlabel('维度 1')
-ax.set_ylabel('维度 2')
-ax.legend(frameon=False)
-declutter_axes(ax)
+from matplotlib.patches import Rectangle,ConnectionPatch
+fig,axes=panels(1,2,9,4,width_ratios=[4,3])
+x,y=rng.lognormal(0,1,(2,450))
+for ax in axes:
+    ax.scatter(x,y,s=10,c=x+y,cmap="plasma",alpha=.72)
+axes[0].set(xlim=(0,None),ylim=(0,None),title="Overview")
+axes[0].add_patch(Rectangle((0,0),1,1,fill=False,ec=color(1)))
+axes[1].set(xlim=(0,1),ylim=(0,1),title="Lower-left detail")
+for j in (0,1):
+    fig.add_artist(ConnectionPatch(xyA=(1,j),xyB=(0,j),coordsA=axes[0].transData,coordsB=axes[1].transData,lw=.7,color=color(1)))
 save_fig(fig, 'figures/fig_journal_131.pdf')
 ```
 
@@ -4395,20 +4024,18 @@ save_fig(fig, 'figures/fig_journal_132.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import heat_ring, panels, radial_tree
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2159)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'tree' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2159)
-pos = nx.circular_layout(G) if 'tree' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2159)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,ax=panels(polar=True,height=6)
+theta,clade=radial_tree(ax,rng,n=64)
+for k,cmap in enumerate(["Blues","Oranges","Purples"]):
+    annotation=rng.beta(1+2*(clade==k),2)
+    heat_ring(ax,theta,annotation,1.02+.145*k,cmap=cmap)
+ax.set_title("Genome annotations · prevalence / coverage / expression")
 save_fig(fig, 'figures/fig_journal_133.pdf')
 ```
 
@@ -4423,20 +4050,18 @@ save_fig(fig, 'figures/fig_journal_133.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, heat_ring, panels, radial_tree
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2160)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'tree' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2160)
-pos = nx.circular_layout(G) if 'tree' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2160)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,ax=panels(polar=True,height=6)
+theta,clade=radial_tree(ax,rng,n=48,unrooted=True)
+counts=rng.poisson(1+clade[:,None]*rng.uniform(.4,2,(1,5)))
+heat_ring(ax,theta,(counts>0).mean(1),1.02,cmap="YlGnBu")
+ax.bar(theta,.46*counts.sum(1)/counts.sum(1).max(),bottom=1.18,width=.105,color=color(1))
+ax.set_title("Habitat detection · total abundance")
 save_fig(fig, 'figures/fig_journal_134.pdf')
 ```
 
@@ -4451,20 +4076,22 @@ save_fig(fig, 'figures/fig_journal_134.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, heat_ring, panels, radial_tree
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2161)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'tree' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2161)
-pos = nx.circular_layout(G) if 'tree' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2161)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,ax=panels(polar=True,height=6)
+theta,clade=radial_tree(ax,rng,n=40)
+for k in np.unique(clade):
+    mask=clade==k
+    a,b=theta[mask][[0,-1]]
+    ax.bar((a+b)/2,1.05,width=b-a+.14,color=color(k),alpha=.13,zorder=-1)
+abundance=rng.poisson(clade+1)
+ax.scatter(theta,np.ones(len(theta)),s=12+abundance*13,c=[color(i) for i in clade],ec="white",zorder=5)
+heat_ring(ax,theta,rng.uniform(size=len(theta)),1.14,.18,"coolwarm")
+ax.set_title("Clades · tip abundance · continuous trait")
 save_fig(fig, 'figures/fig_journal_135.pdf')
 ```
 
@@ -4479,20 +4106,22 @@ save_fig(fig, 'figures/fig_journal_135.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, heat_ring, panels, radial_tree
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2162)
-import networkx as nx
-G = nx.balanced_tree(2, 3) if 'tree' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2162)
-pos = nx.circular_layout(G) if 'tree' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2162)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,ax=panels(polar=True,height=6)
+theta,clade=radial_tree(ax,rng)
+for k,label in enumerate(["Bacillota","Actinomycetota","Bacteroidota","Pseudomonadota"]):
+    center=theta[clade==k].mean()
+    ax.bar(center,1.45,width=np.pi/2-.035,color=color(k),alpha=.13,zorder=-2)
+    ax.text(center,1.63,label,ha="center",va="center",fontsize=8,color=color(k))
+heat_ring(ax,theta,rng.random(len(theta)),1.04,.15,"Greens")
+heat_ring(ax,theta,rng.random(len(theta)),1.22,.15,"Purples")
+ax.set_ylim(0,2)
+ax.set_title("Phyla with site A and B measurements")
 save_fig(fig, 'figures/fig_journal_136.pdf')
 ```
 
@@ -4507,21 +4136,21 @@ save_fig(fig, 'figures/fig_journal_136.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels, ternary
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2163)
-# 三元坐标映射到 2D 等边三角形: (a, b, c) with a+b+c=1
-a = rng.dirichlet([2.0, 2.0, 2.0], size=90)
-x = 0.5 * (2 * a[:, 1] + a[:, 2])
-y = (np.sqrt(3) / 2.0) * a[:, 2]
-fig, ax = plt.subplots(figsize=(6.2, 5.4))
-set_paper_placement(fig, width_fraction=0.75)
-tri_x = [0, 1, 0.5, 0]; tri_y = [0, 0, np.sqrt(3)/2, 0]
-ax.plot(tri_x, tri_y, color=COLORS['text'], lw=1.2)
-sc = ax.scatter(x, y, c=a[:, 2], cmap='viridis', s=36, alpha=0.82, edgecolors='white', lw=0.4)
-ax.text(-0.04, -0.04, '组分 A', ha='right'); ax.text(1.04, -0.04, '组分 B', ha='left'); ax.text(0.5, np.sqrt(3)/2 + 0.04, '组分 C', ha='center')
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.04, label='组分 C 占比')
-ax.set_aspect('equal'); ax.axis('off')
+fig,ax=panels(height=5)
+for i in range(3):
+    a=rng.dirichlet(np.roll([7,2,2],i),42)
+    xy=ternary(ax,a)
+    ax.scatter(*xy.T,s=16,color=color(i),label=f"Time {i+1}")
+vertices=np.array([[0,0],[1,0],[.5,np.sqrt(3)/2]])
+for i in range(3):
+    ax.plot(*vertices[[i,(i+1)%3]].T,lw=2,c=color(i))
+ax.legend(loc="upper right")
 save_fig(fig, 'figures/fig_journal_137.pdf')
 ```
 
@@ -4536,21 +4165,19 @@ save_fig(fig, 'figures/fig_journal_137.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels, ternary
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2164)
-# 三元坐标映射到 2D 等边三角形: (a, b, c) with a+b+c=1
-a = rng.dirichlet([2.0, 2.0, 2.0], size=90)
-x = 0.5 * (2 * a[:, 1] + a[:, 2])
-y = (np.sqrt(3) / 2.0) * a[:, 2]
-fig, ax = plt.subplots(figsize=(6.2, 5.4))
-set_paper_placement(fig, width_fraction=0.75)
-tri_x = [0, 1, 0.5, 0]; tri_y = [0, 0, np.sqrt(3)/2, 0]
-ax.plot(tri_x, tri_y, color=COLORS['text'], lw=1.2)
-sc = ax.scatter(x, y, c=a[:, 2], cmap='viridis', s=36, alpha=0.82, edgecolors='white', lw=0.4)
-ax.text(-0.04, -0.04, '组分 A', ha='right'); ax.text(1.04, -0.04, '组分 B', ha='left'); ax.text(0.5, np.sqrt(3)/2 + 0.04, '组分 C', ha='center')
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.04, label='组分 C 占比')
-ax.set_aspect('equal'); ax.axis('off')
+fig,axes=panels(1,2,width=10)
+parts=rng.dirichlet([3,2,3],180)
+xy=ternary(axes[0],parts)
+axes[0].scatter(*xy.T,c=[color(k) for k in parts.argmax(1)],s=13)
+axes[0].set_title("Dominant state")
+p=axes[1].scatter(*ternary(axes[1],parts).T,c=parts.std(1),cmap="magma",s=18)
+fig.colorbar(p,ax=axes[1],label="Dispersion")
 save_fig(fig, 'figures/fig_journal_138.pdf')
 ```
 
@@ -4565,21 +4192,18 @@ save_fig(fig, 'figures/fig_journal_138.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels, ternary
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2165)
-# 三元坐标映射到 2D 等边三角形: (a, b, c) with a+b+c=1
-a = rng.dirichlet([2.0, 2.0, 2.0], size=90)
-x = 0.5 * (2 * a[:, 1] + a[:, 2])
-y = (np.sqrt(3) / 2.0) * a[:, 2]
-fig, ax = plt.subplots(figsize=(6.2, 5.4))
-set_paper_placement(fig, width_fraction=0.75)
-tri_x = [0, 1, 0.5, 0]; tri_y = [0, 0, np.sqrt(3)/2, 0]
-ax.plot(tri_x, tri_y, color=COLORS['text'], lw=1.2)
-sc = ax.scatter(x, y, c=a[:, 2], cmap='viridis', s=36, alpha=0.82, edgecolors='white', lw=0.4)
-ax.text(-0.04, -0.04, '组分 A', ha='right'); ax.text(1.04, -0.04, '组分 B', ha='left'); ax.text(0.5, np.sqrt(3)/2 + 0.04, '组分 C', ha='center')
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.04, label='组分 C 占比')
-ax.set_aspect('equal'); ax.axis('off')
+fig,ax=panels()
+a=rng.dirichlet([2,1,5],200)
+xy=ternary(ax,a)
+ax.scatter(*xy.T,s=11,color=color(0),alpha=.26)
+ax.scatter(*xy.mean(0),s=110,marker="*",color=color(1),label="Mean preference")
+ax.legend(loc="upper left")
 save_fig(fig, 'figures/fig_journal_139.pdf')
 ```
 
@@ -4594,21 +4218,20 @@ save_fig(fig, 'figures/fig_journal_139.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels, ternary
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2166)
-# 三元坐标映射到 2D 等边三角形: (a, b, c) with a+b+c=1
-a = rng.dirichlet([2.0, 2.0, 2.0], size=90)
-x = 0.5 * (2 * a[:, 1] + a[:, 2])
-y = (np.sqrt(3) / 2.0) * a[:, 2]
-fig, ax = plt.subplots(figsize=(6.2, 5.4))
-set_paper_placement(fig, width_fraction=0.75)
-tri_x = [0, 1, 0.5, 0]; tri_y = [0, 0, np.sqrt(3)/2, 0]
-ax.plot(tri_x, tri_y, color=COLORS['text'], lw=1.2)
-sc = ax.scatter(x, y, c=a[:, 2], cmap='viridis', s=36, alpha=0.82, edgecolors='white', lw=0.4)
-ax.text(-0.04, -0.04, '组分 A', ha='right'); ax.text(1.04, -0.04, '组分 B', ha='left'); ax.text(0.5, np.sqrt(3)/2 + 0.04, '组分 C', ha='center')
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.04, label='组分 C 占比')
-ax.set_aspect('equal'); ax.axis('off')
+fig,ax=panels(height=5)
+counts=[rng.poisson(np.roll([26,13,5],k),size=(18,3)) for k in range(3)]
+points=ternary(ax,np.vstack(counts))
+for k,count in enumerate(counts):
+    xy=points[k*18:k*18+18]
+    ax.scatter(*xy.T,s=count.sum(1)*2.2,color=color(k),alpha=.6,ec="white",label=f"Treatment {k+1}")
+ax.legend(fontsize=8,loc="upper left",bbox_to_anchor=(1,1))
+ax.set_title("Bubble area proportional to sample total")
 save_fig(fig, 'figures/fig_journal_140.pdf')
 ```
 
@@ -4623,21 +4246,21 @@ save_fig(fig, 'figures/fig_journal_140.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, grid, section
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2167)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,g=grid(1,2,width_ratios=[1,5])
+v=np.sort(rng.integers(4,55,21))
+side=section(fig,g[0])
+ax=section(fig,g[1],sharey=side)
+side.imshow(rng.integers(0,3,(len(v),3)),aspect="auto",origin="lower",cmap="Set2")
+side.set_xticks(range(3),["Arm","Type","Age"],rotation=40)
+ax.barh(range(len(v)),v,color=color(0),height=.62)
+ax.scatter(v,np.arange(len(v)),marker=">",c=color(1))
+ax.set_xlabel("Weeks on study")
 save_fig(fig, 'figures/fig_journal_141.pdf')
 ```
 
@@ -4652,21 +4275,20 @@ save_fig(fig, 'figures/fig_journal_141.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2168)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,ax=panels(height=6)
+for k in range(3):
+    duration=np.sort(rng.uniform(5,38,7))
+    ids=np.arange(7)+k*8
+    ax.barh(ids,duration,color=color(k),label=f"Group {k+1}",alpha=.52)
+    ax.scatter(duration*rng.uniform(.2,.8,7),ids,marker="D",s=21,c=".18")
+ax.set(xlabel="Weeks · diamond marks response",ylabel="Participant")
+ax.legend(loc="lower right")
 save_fig(fig, 'figures/fig_journal_142.pdf')
 ```
 
@@ -4681,20 +4303,31 @@ save_fig(fig, 'figures/fig_journal_142.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2169)
 import networkx as nx
-G = nx.balanced_tree(2, 3) if 'network' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2169)
-pos = nx.circular_layout(G) if 'network' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2169)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,ax=panels(height=5.8)
+population=np.arange(500)
+hits=set(rng.choice(population,80,replace=False))
+modules=[rng.choice(population,62,replace=False) for _ in range(3)]
+terms=[set(rng.choice(modules[k//5],23,replace=False))|set(rng.choice(sorted(hits),k%5+1,replace=False)) for k in range(15)]
+p=np.array([stats.hypergeom.sf(len(hits&t)-1,len(population),len(hits),len(t)) for t in terms])
+net=nx.Graph()
+net.add_nodes_from(range(len(terms)))
+for i,j in zip(*np.triu_indices(len(terms),1)):
+    jac=len(terms[i]&terms[j])/len(terms[i]|terms[j])
+    if jac>.085:
+        net.add_edge(i,j,weight=jac)
+pos=nx.spring_layout(net,seed=53,iterations=160)
+nx.draw_networkx_edges(net,pos,ax=ax,width=[8*d["weight"] for *_,d in net.edges(data=True)],alpha=.33)
+nodes=nx.draw_networkx_nodes(net,pos,ax=ax,node_size=[80+36*len(hits&t) for t in terms],node_color=-np.log10(p),cmap=plt.cm.YlOrRd,edgecolors=".45")
+fig.colorbar(nodes,ax=ax,label="−log10(enrichment p)",shrink=.75)
+ax.set_title("Set overlap by Jaccard similarity · size = hits")
+ax.axis("off")
 save_fig(fig, 'figures/fig_journal_143.pdf')
 ```
 
@@ -4709,20 +4342,29 @@ save_fig(fig, 'figures/fig_journal_143.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import chord_link, color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2170)
 import networkx as nx
-G = nx.balanced_tree(2, 3) if 'chord' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2170)
-pos = nx.circular_layout(G) if 'chord' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2170)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+from matplotlib.patches import Wedge
+fig,axes=panels(1,2,width=10,height=5)
+ax,bx=axes
+membership=rng.random((5,24))<.32
+theta=np.linspace(0,2*np.pi,29,endpoint=False)
+for k,t in enumerate(theta):
+    c=color(k) if k<5 else ".65"
+    ax.add_patch(Wedge((0,0),1.16,np.degrees(t)-5,np.degrees(t)+5,width=.16,fc=c))
+for i,j in zip(*np.where(membership)):
+    chord_link(ax,theta[i],theta[5+j],1.25,color(i),alpha=.53)
+ax.set(aspect="equal",xlim=(-1.25,1.25),ylim=(-1.25,1.25),title="Term to gene membership")
+net=nx.from_numpy_array((membership.astype(int)@membership.T)*(1-np.eye(5)))
+nx.draw_circular(net,ax=bx,node_color=[color(i) for i in range(5)],node_size=500,edge_color=".7",width=[.65*d["weight"] for *_,d in net.edges(data=True)],with_labels=False)
+bx.set_title("Term network · shared genes")
+for panel in axes:
+    panel.set_axis_off()
 save_fig(fig, 'figures/fig_journal_144.pdf')
 ```
 
@@ -4737,20 +4379,37 @@ save_fig(fig, 'figures/fig_journal_144.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2171)
 import networkx as nx
-G = nx.balanced_tree(2, 3) if 'network' == 'tree' else nx.watts_strogatz_graph(14, 4, 0.25, seed=2171)
-pos = nx.circular_layout(G) if 'network' in ('radial_network', 'chord') else nx.spring_layout(G, seed=2171)
-fig, ax = plt.subplots(figsize=(6.4, 5.2))
-set_paper_placement(fig, width_fraction=0.78)
-deg = [G.degree(n) for n in G.nodes()]
-nx.draw_networkx_edges(G, pos, ax=ax, alpha=0.35, edge_color='#888888', width=1.1)
-nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[120 + d * 45 for d in deg],
-                       node_color=[PALETTE[d % len(PALETTE)] for d in deg], edgecolors='white', linewidths=1.0)
-nx.draw_networkx_labels(G, pos, ax=ax, font_size=8)
-ax.axis('off')
+fig,axes=panels(1,2,width=10,height=5)
+latent=rng.normal(size=(64,3))
+abundance=np.exp(latent[:,np.arange(30)%3]+rng.normal(0,.72,(64,30)))
+rho=stats.spearmanr(abundance,axis=0).statistic
+net=nx.from_numpy_array(((abs(rho)>.43)&(~np.eye(30,dtype=bool))).astype(int))
+blocks=list(nx.community.greedy_modularity_communities(net))
+z=np.zeros(len(net))
+pi=np.zeros(len(net))
+groups=np.zeros(len(net),int)
+for j,block in enumerate(blocks):
+    ids=sorted(block)
+    deg=np.array([len(set(net[i])&block) for i in ids])
+    z[ids]=(deg-deg.mean())/(deg.std() or 1.)
+    groups[ids]=j
+    for i in ids:
+        if net.degree[i]:
+            pi[i]=1-sum((len(set(net[i])&b)/net.degree[i])**2 for b in blocks)
+colors=[color(j) for j in groups]
+nx.draw_networkx(net,pos=nx.spring_layout(net,seed=29),ax=axes[0],node_color=colors,node_size=85,edge_color=".82",with_labels=False)
+axes[0].set_title("Co-occurrence · |Spearman ρ| > 0.43")
+axes[1].scatter(pi,z,c=colors,s=45,alpha=.7)
+axes[1].axhline(2.5,ls=":",c=".45")
+axes[1].axvline(.62,ls=":",c=".45")
+axes[1].set(xlim=(-.04,1.02),xlabel="Participation Pi",ylabel="Within-module degree Zi")
 save_fig(fig, 'figures/fig_journal_145.pdf')
 ```
 
@@ -4765,21 +4424,18 @@ save_fig(fig, 'figures/fig_journal_145.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels, ring
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2172)
-labels = ['阶段/集合1', '阶段/集合2', '阶段/集合3', '阶段/集合4', '阶段/集合5']
-starts = rng.uniform(0, 3, len(labels))
-durs = rng.uniform(4, 12, len(labels))
-y = np.arange(len(labels))
-fig, ax = plt.subplots(figsize=(7.2, 4.4))
-set_paper_placement(fig, width_fraction=0.85)
-ax.barh(y, durs, left=starts, height=0.52, color=[PALETTE[i % len(PALETTE)] for i in range(len(labels))], alpha=0.84)
-for yi, st, du in zip(y, starts, durs):
-    ax.text(st + du + 0.25, yi, f'{du:.1f}', va='center', fontsize=8.5)
-ax.set_yticks(y); ax.set_yticklabels(labels)
-ax.set_xlabel('跨度 / 频数')
-declutter_axes(ax)
+fig,ax=panels(polar=True,height=5.6)
+t=ring(ax,names(20,"S"))
+for j,v in enumerate([rng.integers(0,3,20),rng.uniform(0,1,20),rng.integers(0,2,20)]):
+    ax.bar(t,.27,bottom=.33+j*.32,width=.3,color=[plt.cm.viridis(x) if j==1 else color(int(x)+j) for x in v])
+ax.set_yticks([])
+ax.set_title("From center · cohort, score, response",pad=22)
 save_fig(fig, 'figures/fig_journal_146.pdf')
 ```
 
@@ -4794,28 +4450,25 @@ save_fig(fig, 'figures/fig_journal_146.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2173)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'lollipop' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,ax=panels(polar=True,height=6)
+t=np.linspace(0,2*np.pi,24,endpoint=False)
+score=rng.uniform(-1,1,len(t))
+zero=1.25
+angles=np.linspace(0,np.pi*2,200)
+ax.plot(angles,np.full(200,zero),c=".5",ls="--",lw=.85)
+for k,indices in enumerate(np.array_split(np.arange(len(t)),3)):
+    ends=zero+score[indices]
+    ax.vlines(t[indices],zero,ends,color=color(k),lw=2)
+    ax.scatter(t[indices],ends,s=40,c=color(k),label=f"Outcome {k+1}")
+ax.set(ylim=(0,2.35),yticks=[.25,1.25,2.25],yticklabels=["−1","0","+1"])
+ax.set_xticks(t,names(24,"F"),fontsize=8)
+ax.legend(ncol=3,loc="upper center",bbox_to_anchor=(.5,-.065))
 save_fig(fig, 'figures/fig_journal_147.pdf')
 ```
 
@@ -4830,28 +4483,32 @@ save_fig(fig, 'figures/fig_journal_147.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from scipy import stats
+from _utils.plot_utils import setup_style, save_fig
 setup_style()
+from _utils.journal_tools import color, names, panels
+# 演示数据，正式分析时替换为经核对的观测值。
 rng = np.random.default_rng(2174)
-items = [f'指标{i+1}' for i in range(8)]
-y = np.arange(len(items))
-v_pre = rng.uniform(40, 75, len(items))
-v_post = v_pre + rng.uniform(5, 22, len(items))
-fig, ax = plt.subplots(figsize=(7.0, 4.8))
-set_paper_placement(fig, width_fraction=0.84)
-if 'dumbbell' in ('dumbbell', 'paired'):
-    for yi, a, b in zip(y, v_pre, v_post):
-        ax.plot([a, b], [yi, yi], color=COLORS['grid'], lw=2.0, zorder=1)
-    ax.scatter(v_pre, y, s=55, color=PALETTE[0], label='优化前', zorder=3)
-    ax.scatter(v_post, y, s=55, color=PALETTE[1], label='优化后', zorder=3)
-else:
-    ax.hlines(y, 0, v_post, color=PALETTE[0], lw=1.8, alpha=0.75)
-    ax.scatter(v_post, y, s=65, color=PALETTE[0], zorder=3, label='观测值')
-ax.set_yticks(y)
-ax.set_yticklabels(items)
-ax.set_xlabel('数值')
-ax.legend(frameon=False)
-declutter_axes(ax)
+fig,(ax,bx)=panels(1,2,width=9,height=5,sharey=True)
+counts=rng.poisson([10,21,14],size=(7,3))
+total=counts.sum(1)
+y=np.arange(len(total))
+start=np.zeros(len(total))
+for k,col in enumerate(counts.T):
+    ax.barh(y,col,left=start,color=color(k),label=f"Class {k+1}")
+    start+=col
+null=rng.multinomial(total.sum(),np.full(len(y),1/len(y)),size=1500)
+expected=null.mean(0)
+lo,hi=np.percentile(null,[2.5,97.5],axis=0)
+bx.hlines(y,lo,hi,lw=7,color=".9",label="95% null interval")
+bx.hlines(y,expected,total,color=".45",lw=2)
+bx.scatter(expected,y,c=color(3),marker="D",label="Expected",zorder=3)
+bx.scatter(total,y,c=color(1),label="Observed",zorder=3)
+ax.set_yticks(y,names(7,"Taxon "))
+ax.set_xlabel("Observed composition")
+bx.set_xlabel("Observed vs null")
+for panel in (ax,bx):
+    panel.legend(ncol=2,loc="lower center",bbox_to_anchor=(.5,1),fontsize=8)
 save_fig(fig, 'figures/fig_journal_148.pdf')
 ```
 
@@ -4866,19 +4523,34 @@ save_fig(fig, 'figures/fig_journal_148.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
+# 合成示例。三维数组按条件、类别对、距离分组，颜色表示信号，面积表示表达比例。
 rng = np.random.default_rng(2175)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
-set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+pairs = ['A / B', 'A / C', 'A / D', 'B / C', 'B / D', 'C / D']
+distance = np.arange(10, 111, 20)
+row, col = np.indices((len(pairs), len(distance)))
+peaks = np.array([[0, 1, 1, 2, 4, 4], [1, 0, 3, 1, 3, 5]])
+signal = np.exp(-0.3 * (col - peaks[:, :, None]) ** 2)
+fraction = np.clip(0.55 * signal + rng.uniform(0.05, 0.46, signal.shape), 0, 1)
+fig, axes = plt.subplots(1, 2, figsize=(8, 4.4), sharey=True)
+set_paper_placement(fig, width_fraction=0.95)
+fig._mh_manual_layout = True
+fig.subplots_adjust(left=0.1, right=0.8, bottom=0.27, top=0.88, wspace=0.1)
+for k, ax in enumerate(axes):
+    dots = ax.scatter(col, row, c=signal[k], s=380 * fraction[k], vmin=0, vmax=1,
+                      cmap='viridis', edgecolors='white', linewidths=0.4)
+    ax.set_xticks(range(len(distance)), distance)
+    ax.set_yticks(range(len(pairs)), pairs)
+    ax.set(xlim=(-0.6, 5.6), ylim=(5.6, -0.6), xlabel='距离分组中心 (μm)')
+    ax.set_title(['条件 A', '条件 B'][k] + ' · 示例')
+    ax.set_axisbelow(True)
+    ax.grid(True, alpha=0.22)
+fig.colorbar(dots, cax=fig.add_axes([0.84, 0.28, 0.022, 0.6]), label='归一化信号')
+from matplotlib.lines import Line2D
+sizes = [Line2D([], [], ls='none', marker='o', markersize=np.sqrt(380*p), color='0.46',
+                label=f'{p:.0%}') for p in (0.1, 0.5, 0.9)]
+fig.legend(handles=sizes, title='表达比例', loc='lower center', ncol=3, frameon=False)
 save_fig(fig, 'figures/fig_journal_149.pdf')
 ```
 
@@ -4893,19 +4565,54 @@ save_fig(fig, 'figures/fig_journal_149.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
-rng = np.random.default_rng(2176)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
-set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+from pathlib import Path
+import json
+# 工作区自带经纬度边界。正式使用前核验边界版本、坐标系与制图要求。
+source = Path('_utils/china_provinces.geojson')
+if not source.is_file():
+    raise FileNotFoundError('缺少省级边界，请将套件中的 china_provinces.geojson 放入 _utils。')
+units = json.loads(source.read_text(encoding='utf-8'))['features']
+
+def outlines(unit):
+    geo = unit['geometry']
+    polygons = [geo['coordinates']] if geo['type'] == 'Polygon' else geo['coordinates']
+    for polygon in polygons:
+        yield np.asarray(polygon[0], dtype=float)[:, :2]
+# 站点位置为城市附近经纬度，数量和类别为演示值。
+lon, lat, counts, kind = np.array([
+    [87.6, 43.8, 18, 0], [91.1, 29.7, 34, 1], [101.8, 36.6, 44, 2],
+    [104.1, 30.7, 75, 0], [102.7, 25.0, 22, 1], [113.3, 23.1, 80, 2],
+    [121.5, 31.2, 95, 0], [114.3, 30.6, 55, 1], [108.9, 34.3, 36, 0],
+    [116.4, 39.9, 84, 1], [126.6, 45.8, 42, 2], [111.7, 40.8, 21, 0],
+    [123.4, 41.8, 60, 1], [110.3, 20.0, 40, 2], [118.1, 24.5, 25, 0]
+]).T
+
+from matplotlib.patches import Patch
+fig, ax = plt.subplots(figsize=(7.4, 5.3))
+set_paper_placement(fig, width_fraction=0.95)
+# 分区按省级中心经度划分，仅演示着色方法。
+zones = ['#F8E4CE', '#DAE8D8', '#D8E8F5']
+for unit in units:
+    center = unit['properties'].get('center')
+    fill = zones[np.digitize(center[0], [100, 115])] if center else '#52687D'
+    for ring in outlines(unit):
+        ax.fill(*ring.T, facecolor=fill, edgecolor='#78899A', linewidth=0.35)
+for i, marker in enumerate(['o', 's', '^']):
+    subset = kind == i
+    ax.scatter(lon[subset], lat[subset], s=counts[subset]*2.5, marker=marker,
+               color=PALETTE[i], edgecolor='white', linewidth=0.65, zorder=3, label=f'类别 {i+1}')
+from matplotlib.lines import Line2D
+sizes = [Line2D([], [], ls='none', marker='o', markersize=np.sqrt(2.5*n), color='0.5',
+                label=f'{n} 个样本') for n in (20, 80)]
+handles = [Patch(facecolor=c, label=t) for c, t in zip(zones, ['< 100°E', '100–115°E', '≥ 115°E'])]
+legend = ax.legend(handles=handles, title='分区示例', loc='upper left', bbox_to_anchor=(1, 1), frameon=False)
+ax.add_artist(legend)
+ax.legend(handles=ax.get_legend_handles_labels()[0] + sizes, title='采样站点', loc='lower left', bbox_to_anchor=(1, 0), frameon=False)
+ax.set_aspect(1 / np.cos(np.deg2rad(32)))
+ax.set(xlabel='经度 (°E)', ylabel='纬度 (°N)')
+ax.grid(False)
 save_fig(fig, 'figures/fig_journal_150.pdf')
 ```
 
@@ -4920,19 +4627,55 @@ save_fig(fig, 'figures/fig_journal_150.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
-rng = np.random.default_rng(2177)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
-set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+from pathlib import Path
+import json
+# 工作区自带经纬度边界。正式使用前核验边界版本、坐标系与制图要求。
+source = Path('_utils/china_provinces.geojson')
+if not source.is_file():
+    raise FileNotFoundError('缺少省级边界，请将套件中的 china_provinces.geojson 放入 _utils。')
+units = json.loads(source.read_text(encoding='utf-8'))['features']
+
+def outlines(unit):
+    geo = unit['geometry']
+    polygons = [geo['coordinates']] if geo['type'] == 'Polygon' else geo['coordinates']
+    for polygon in polygons:
+        yield np.asarray(polygon[0], dtype=float)[:, :2]
+# 站点位置为城市附近经纬度，数量和类别为演示值。
+lon, lat, counts, kind = np.array([
+    [87.6, 43.8, 18, 0], [91.1, 29.7, 34, 1], [101.8, 36.6, 44, 2],
+    [104.1, 30.7, 75, 0], [102.7, 25.0, 22, 1], [113.3, 23.1, 80, 2],
+    [121.5, 31.2, 95, 0], [114.3, 30.6, 55, 1], [108.9, 34.3, 36, 0],
+    [116.4, 39.9, 84, 1], [126.6, 45.8, 42, 2], [111.7, 40.8, 21, 0],
+    [123.4, 41.8, 60, 1], [110.3, 20.0, 40, 2], [118.1, 24.5, 25, 0]
+]).T
+
+def albers(lon, lat):
+    # 球面 Albers 等积投影。标准纬线 25°N 和 47°N，原点 105°E、35°N。
+    p, q, origin = np.deg2rad([25, 47, 35])
+    n = (np.sin(p) + np.sin(q)) / 2
+    c = np.cos(p)**2 + 2*n*np.sin(p)
+    rho = lambda phi: 6371 * np.sqrt(c - 2*n*np.sin(phi)) / n
+    theta = n * np.deg2rad(lon - 105)
+    radius = rho(np.deg2rad(lat))
+    return radius*np.sin(theta), rho(origin) - radius*np.cos(theta)
+
+fig, ax = plt.subplots(figsize=(7.1, 5.7))
+set_paper_placement(fig, width_fraction=0.9)
+for unit in units:
+    for ring in outlines(unit):
+        ax.fill(*albers(*ring.T), facecolor='#ECF0F3', edgecolor='#75889C', linewidth=0.4)
+for meridian in np.arange(75, 136, 15):
+    ax.plot(*albers(meridian, np.linspace(4, 54, 80)), '--', color='0.75', lw=0.45)
+for latitude in range(10, 51, 10):
+    ax.plot(*albers(np.linspace(73, 135, 90), latitude), '--', color='0.75', lw=0.45)
+points = ax.scatter(*albers(lon, lat), c=counts, s=counts*4.5, vmin=0, vmax=100, cmap='viridis',
+                    edgecolor='white', linewidth=0.75, zorder=4)
+fig.colorbar(points, ax=ax, shrink=0.7, pad=0.01, label='站点指标（示例）')
+ax.set_aspect('equal')
+ax.set(xlabel='投影东向距离 (km)', ylabel='投影北向距离 (km)')
+ax.grid(False)
 save_fig(fig, 'figures/fig_journal_151.pdf')
 ```
 
@@ -4947,19 +4690,56 @@ save_fig(fig, 'figures/fig_journal_151.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
-rng = np.random.default_rng(2178)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
+from pathlib import Path
+import json
+# 工作区自带经纬度边界。正式使用前核验边界版本、坐标系与制图要求。
+source = Path('_utils/china_provinces.geojson')
+if not source.is_file():
+    raise FileNotFoundError('缺少省级边界，请将套件中的 china_provinces.geojson 放入 _utils。')
+units = json.loads(source.read_text(encoding='utf-8'))['features']
+
+def outlines(unit):
+    geo = unit['geometry']
+    polygons = [geo['coordinates']] if geo['type'] == 'Polygon' else geo['coordinates']
+    for polygon in polygons:
+        yield np.asarray(polygon[0], dtype=float)[:, :2]
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from matplotlib.colors import Normalize
+fig = plt.figure(figsize=(6.2, 6.3))
 set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+fig._mh_manual_layout = True
+ax = fig.add_axes([0.01, 0.03, 0.84, 0.94], projection='3d', computed_zorder=False)
+ax.view_init(elev=36, azim=-80)
+ax.set_proj_type('ortho')
+ax.set_box_aspect((57, 50, 44), zoom=1.13)
+ax.set(xlim=(73, 135), ylim=(3, 54), zlim=(0, 1))
+ax.set_axis_off()
+cmap, norm = plt.get_cmap('viridis'), Normalize(0, 1)
+
+# 每个省级单元各有 8 对演示观测。真实数据应按 adcode 关联，缺失单元保留灰色。
+rng = np.random.default_rng(2178)
+means = {}
+for unit in units:
+    props = unit['properties']
+    if props.get('name'):
+        samples = rng.beta(rng.uniform(0.5, 5), 2, size=8)
+        response = np.clip(0.65*samples + rng.normal(0.12, 0.2, 8), 0, 1)
+        means[props['adcode']] = (samples.mean(), response.mean())
+for layer in (0, 1):
+    polygons, faces = [], []
+    for unit in units:
+        values = means.get(unit['properties']['adcode'])
+        for ring in outlines(unit):
+            polygons.append(np.column_stack((ring, np.full(len(ring), layer))))
+            faces.append(cmap(norm(values[layer])) if values is not None else '0.65')
+    ax.add_collection3d(Poly3DCollection(polygons, facecolors=faces, edgecolors='white',
+                                        linewidths=0.22, zorder=layer+1))
+ax.text2D(0.02, 0.86, '响应量', transform=ax.transAxes)
+ax.text2D(0.02, 0.43, '驱动量', transform=ax.transAxes)
+fig.colorbar(plt.cm.ScalarMappable(norm, cmap), cax=fig.add_axes([0.84, 0.22, 0.03, 0.56]),
+             label='归一化指标（示例）')
 save_fig(fig, 'figures/fig_journal_152.pdf')
 ```
 
@@ -4974,19 +4754,60 @@ save_fig(fig, 'figures/fig_journal_152.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
-rng = np.random.default_rng(2179)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
+from pathlib import Path
+import json
+# 工作区自带经纬度边界。正式使用前核验边界版本、坐标系与制图要求。
+source = Path('_utils/china_provinces.geojson')
+if not source.is_file():
+    raise FileNotFoundError('缺少省级边界，请将套件中的 china_provinces.geojson 放入 _utils。')
+units = json.loads(source.read_text(encoding='utf-8'))['features']
+
+def outlines(unit):
+    geo = unit['geometry']
+    polygons = [geo['coordinates']] if geo['type'] == 'Polygon' else geo['coordinates']
+    for polygon in polygons:
+        yield np.asarray(polygon[0], dtype=float)[:, :2]
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from matplotlib.colors import Normalize
+fig = plt.figure(figsize=(6.2, 6.3))
 set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+fig._mh_manual_layout = True
+ax = fig.add_axes([0.01, 0.03, 0.84, 0.94], projection='3d', computed_zorder=False)
+ax.view_init(elev=36, azim=-80)
+ax.set_proj_type('ortho')
+ax.set_box_aspect((57, 50, 44), zoom=1.13)
+ax.set(xlim=(73, 135), ylim=(3, 54), zlim=(0, 1))
+ax.set_axis_off()
+cmap, norm = plt.get_cmap('viridis'), Normalize(0, 1)
+
+from matplotlib.path import Path as PolygonPath
+# 格点为 1° 单元中心，按边界多边形筛选中心，不用格点面积代替行政单元面积。
+x, y = np.meshgrid(np.arange(73.5, 135), np.arange(3.5, 54))
+xy = np.column_stack([x.ravel(), y.ravel()])
+mask = np.zeros(len(xy), dtype=bool)
+rings = [ring for unit in units for ring in outlines(unit)]
+for ring in rings:
+    mask |= PolygonPath(ring).contains_points(xy)
+centers = xy[mask]
+x, y = centers.T
+driver = np.exp(-((x-102)**2 + (y-36)**2)/170)
+response = np.clip(0.5*driver + 0.55*np.exp(-((x-117)**2 + (y-29)**2)/92), 0, 1)
+offset = np.array([[-0.5,-0.5], [0.5,-0.5], [0.5,0.5], [-0.5,0.5]])
+for layer, field in enumerate([driver, response]):
+    cells = np.empty((len(centers), 4, 3))
+    cells[:, :, :2] = centers[:, None, :] + offset
+    cells[:, :, 2] = layer
+    ax.add_collection3d(Poly3DCollection(cells, facecolors=cmap(norm(field)), edgecolors='white',
+                                        linewidths=0.07, zorder=2*layer+1))
+    from mpl_toolkits.mplot3d.art3d import Line3DCollection
+    edges = [np.column_stack((ring, np.full(len(ring), layer))) for ring in rings]
+    ax.add_collection3d(Line3DCollection(edges, colors='#64758A', linewidths=0.18, zorder=2*layer+2), autolim=False)
+ax.text2D(0.02, 0.86, '响应量', transform=ax.transAxes)
+ax.text2D(0.02, 0.43, '驱动量', transform=ax.transAxes)
+fig.colorbar(plt.cm.ScalarMappable(norm, cmap), cax=fig.add_axes([0.84, 0.22, 0.03, 0.56]),
+             label='归一化指标（示例）')
 save_fig(fig, 'figures/fig_journal_153.pdf')
 ```
 
@@ -5001,19 +4822,62 @@ save_fig(fig, 'figures/fig_journal_153.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
-rng = np.random.default_rng(2180)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
-set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+from pathlib import Path
+import json
+from matplotlib.patches import Wedge, Patch
+# 支持自备 WGS84 GeoJSON。跨日期变更线的面请先拆分。未给边界时明确保留经纬网。
+countries = Path('data/world_countries.geojson')
+land = Path('data/world_land.geojson')
+source = countries if countries.is_file() else land
+features = json.loads(source.read_text(encoding='utf-8'))['features'] if source.is_file() else []
+fig, ax = plt.subplots(figsize=(8.5, 5))
+set_paper_placement(fig, width_fraction=0.97)
+fig._mh_manual_layout = True
+fig.subplots_adjust(left=0.08, right=0.97, bottom=0.16, top=0.9)
+ax.set(xlim=(-180, 180), ylim=(-90, 90), xticks=np.arange(-180,181,60), yticks=np.arange(-60,61,30))
+ax.set_aspect('equal')
+ax.set_axisbelow(True)
+ax.grid(True, color='#8EABBD', alpha=0.4, lw=0.5)
+
+def base_map(ocean, color_for):
+    ax.set_facecolor(ocean)
+    for feature in features:
+        geo = feature.get('geometry') or {}
+        if geo.get('type') not in ('Polygon', 'MultiPolygon'):
+            continue
+        groups = [geo['coordinates']] if geo['type'] == 'Polygon' else geo['coordinates']
+        for polygon in groups:
+            for k, ring in enumerate(polygon):
+                ax.fill(*np.asarray(ring)[:, :2].T, facecolor=color_for(feature) if k == 0 else ocean,
+                        edgecolor='#778C9E', lw=0.22, zorder=1)
+
+def pie(lon, lat, counts, radius):
+    if sum(counts) <= 0:
+        return
+    bounds = np.r_[0, np.cumsum(counts)] * (360 / sum(counts)) + 90
+    for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
+        ax.add_patch(Wedge((lon, lat), radius, a, b, facecolor=PALETTE[i],
+                           edgecolor='white', linewidth=0.55, zorder=4))
+
+keys = [Patch(facecolor=PALETTE[i], label=f'类别 {i+1}') for i in range(3)]
+fig.legend(handles=keys, loc='upper center', frameon=False, ncol=3)
+
+base_map('#E1E5E9', lambda feature: '#F8F5E9')
+# 示例站点经纬度和三类计数。扇区角度代表构成，饼面积与总量成正比。
+stations = [
+    (-123, 49, [12, 20, 34]), (-99, 19, [32, 4, 21]), (-47, -23, [44, 36, 41]),
+    (-70, -33, [16, 11, 7]), (2, 49, [22, 22, 18]), (37, -1, [32, 44, 14]),
+    (18, -34, [10, 34, 6]), (77, 29, [45, 20, 15]), (116, 40, [32, 12, 60]),
+    (104, 1, [23, 16, 4]), (139, 36, [18, 8, 14]), (151, -34, [30, 9, 37]),
+]
+for lon, lat, counts in stations:
+    pie(lon, lat, counts, np.sqrt(sum(counts)))
+note = '示例站点 · 饼面积对应样本总量，扇区对应类别占比'
+if not features:
+    note += ' · 经纬网示意，未提供陆地边界'
+fig.text(0.52, 0.04, note, ha='center')
 save_fig(fig, 'figures/fig_journal_154.pdf')
 ```
 
@@ -5028,19 +4892,63 @@ save_fig(fig, 'figures/fig_journal_154.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
-rng = np.random.default_rng(2181)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
-set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+from pathlib import Path
+import json
+from matplotlib.patches import Wedge, Patch
+# 支持自备 WGS84 GeoJSON。跨日期变更线的面请先拆分。未给边界时明确保留经纬网。
+countries = Path('data/world_countries.geojson')
+land = Path('data/world_land.geojson')
+source = countries if countries.is_file() else land
+features = json.loads(source.read_text(encoding='utf-8'))['features'] if source.is_file() else []
+fig, ax = plt.subplots(figsize=(8.5, 5))
+set_paper_placement(fig, width_fraction=0.97)
+fig._mh_manual_layout = True
+fig.subplots_adjust(left=0.08, right=0.97, bottom=0.16, top=0.9)
+ax.set(xlim=(-180, 180), ylim=(-90, 90), xticks=np.arange(-180,181,60), yticks=np.arange(-60,61,30))
+ax.set_aspect('equal')
+ax.set_axisbelow(True)
+ax.grid(True, color='#8EABBD', alpha=0.4, lw=0.5)
+
+def base_map(ocean, color_for):
+    ax.set_facecolor(ocean)
+    for feature in features:
+        geo = feature.get('geometry') or {}
+        if geo.get('type') not in ('Polygon', 'MultiPolygon'):
+            continue
+        groups = [geo['coordinates']] if geo['type'] == 'Polygon' else geo['coordinates']
+        for polygon in groups:
+            for k, ring in enumerate(polygon):
+                ax.fill(*np.asarray(ring)[:, :2].T, facecolor=color_for(feature) if k == 0 else ocean,
+                        edgecolor='#778C9E', lw=0.22, zorder=1)
+
+def pie(lon, lat, counts, radius):
+    if sum(counts) <= 0:
+        return
+    bounds = np.r_[0, np.cumsum(counts)] * (360 / sum(counts)) + 90
+    for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
+        ax.add_patch(Wedge((lon, lat), radius, a, b, facecolor=PALETTE[i],
+                           edgecolor='white', linewidth=0.55, zorder=4))
+
+keys = [Patch(facecolor=PALETTE[i], label=f'类别 {i+1}') for i in range(3)]
+fig.legend(handles=keys, loc='upper center', frameon=False, ncol=3)
+
+base_map('#BBDDF2', lambda feature: 'white')
+# 示例海岛和沿海站点。固定饼半径便于比较比例，旁注表示样本总量。
+stations = [
+    (-158, 21, [23, 10, 21]), (-90, 0, [10, 12, 6]), (-22, 64, [22, 5, 11]),
+    (-16, 28, [24, 5, 7]), (57, -20, [16, 17, 8]), (80, 7, [10, 18, 23]),
+    (121, 14, [26, 9, 15]), (142, 43, [4, 18, 9]), (167, -22, [17, 17, 14]),
+    (147, -43, [7, 14, 12]), (-65, 18, [12, 21, 8]),
+]
+for lon, lat, counts in stations:
+    pie(lon, lat, counts, 7.7)
+    ax.text(lon, lat+10, str(sum(counts)), ha='center', va='bottom', zorder=5)
+note = '海岛与沿海示例 · 等大饼比较构成，数字标注样本量'
+if not features:
+    note += ' · 经纬网示意，未提供陆地边界'
+fig.text(0.52, 0.04, note, ha='center')
 save_fig(fig, 'figures/fig_journal_155.pdf')
 ```
 
@@ -5055,19 +4963,77 @@ save_fig(fig, 'figures/fig_journal_155.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, set_paper_placement, declutter_axes
+from _utils.plot_utils import setup_style, save_fig, PALETTE, set_paper_placement
 setup_style()
-rng = np.random.default_rng(2182)
-lon = rng.uniform(102, 122, 45)
-lat = rng.uniform(22, 41, 45)
-vals = rng.uniform(10, 100, 45)
-fig, ax = plt.subplots(figsize=(7.0, 5.0))
-set_paper_placement(fig, width_fraction=0.84)
-sc = ax.scatter(lon, lat, c=vals, s=25 + vals * 1.4, cmap='YlGnBu', alpha=0.82, edgecolors='white', lw=0.5)
-plt.colorbar(sc, ax=ax, fraction=0.04, pad=0.03, label='空间指标值')
-ax.set_xlabel('经度 (°E)')
-ax.set_ylabel('纬度 (°N)')
-declutter_axes(ax)
+from pathlib import Path
+import json
+from matplotlib.patches import Wedge, Patch
+# 支持自备 WGS84 GeoJSON。跨日期变更线的面请先拆分。未给边界时明确保留经纬网。
+countries = Path('data/world_countries.geojson')
+land = Path('data/world_land.geojson')
+source = countries if countries.is_file() else land
+features = json.loads(source.read_text(encoding='utf-8'))['features'] if source.is_file() else []
+fig, ax = plt.subplots(figsize=(8.5, 5))
+set_paper_placement(fig, width_fraction=0.97)
+fig._mh_manual_layout = True
+fig.subplots_adjust(left=0.08, right=0.97, bottom=0.16, top=0.9)
+ax.set(xlim=(-180, 180), ylim=(-90, 90), xticks=np.arange(-180,181,60), yticks=np.arange(-60,61,30))
+ax.set_aspect('equal')
+ax.set_axisbelow(True)
+ax.grid(True, color='#8EABBD', alpha=0.4, lw=0.5)
+
+def base_map(ocean, color_for):
+    ax.set_facecolor(ocean)
+    for feature in features:
+        geo = feature.get('geometry') or {}
+        if geo.get('type') not in ('Polygon', 'MultiPolygon'):
+            continue
+        groups = [geo['coordinates']] if geo['type'] == 'Polygon' else geo['coordinates']
+        for polygon in groups:
+            for k, ring in enumerate(polygon):
+                ax.fill(*np.asarray(ring)[:, :2].T, facecolor=color_for(feature) if k == 0 else ocean,
+                        edgecolor='#778C9E', lw=0.22, zorder=1)
+
+def pie(lon, lat, counts, radius):
+    if sum(counts) <= 0:
+        return
+    bounds = np.r_[0, np.cumsum(counts)] * (360 / sum(counts)) + 90
+    for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
+        ax.add_patch(Wedge((lon, lat), radius, a, b, facecolor=PALETTE[i],
+                           edgecolor='white', linewidth=0.55, zorder=4))
+
+keys = [Patch(facecolor=PALETTE[i], label=f'类别 {i+1}') for i in range(3)]
+fig.legend(handles=keys, loc='upper center', frameon=False, ncol=3)
+
+# ISO_A3 对应示意锚点和各类样本数，实际分析须以同一统计口径按国家求和。
+samples = {
+    'CAN': (-104, 58, [34, 25, 13]), 'USA': (-99, 37, [44, 32, 49]),
+    'BRA': (-52, -11, [23, 30, 7]), 'ARG': (-65, -36, [10, 9, 20]),
+    'ESP': (-4, 40, [21, 18, 4]), 'ZAF': (25, -29, [8, 12, 6]),
+    'KEN': (38, 0, [16, 40, 29]), 'IND': (79, 22, [40, 14, 47]),
+    'CHN': (104, 36, [45, 36, 66]), 'AUS': (134, -25, [25, 44, 18]),
+}
+totals = {key: sum(item[2]) for key, item in samples.items()}
+scale = plt.cm.ScalarMappable(norm=plt.Normalize(0, max(totals.values())), cmap='Blues')
+def code(feature):
+    props = feature.get('properties') or {}
+    return props.get('ISO_A3') or props.get('iso_a3') or props.get('ADM0_A3')
+def shade(feature):
+    value = totals.get(code(feature))
+    return scale.to_rgba(value) if value is not None else '#D6DADD'
+
+base_map('#F1F4F7', shade)
+matched = {code(f) for f in features} & totals.keys()
+for key, (lon, lat, counts) in samples.items():
+    if key not in matched:
+        ax.scatter(lon, lat, marker='s', s=395, color=scale.to_rgba(totals[key]), zorder=2)
+    pie(lon, lat, counts, 5.7)
+fig.subplots_adjust(right=0.87)
+fig.colorbar(scale, cax=fig.add_axes([0.9, 0.26, 0.019, 0.54]), label='样本总量')
+note = '示例 · 底色表示样本总量，饼图表示类别构成'
+if matched != totals.keys():
+    note += ' · 缺少匹配的 ISO_A3 国界时用方块标记'
+fig.text(0.5, 0.04, note, ha='center')
 save_fig(fig, 'figures/fig_journal_156.pdf')
 ```
 

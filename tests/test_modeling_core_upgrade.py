@@ -1,7 +1,7 @@
 """Comprehensive tests for Phase M1-M4 Core Mathematical Modeling Business Capability Upgrade:
 
 - M1: HMML-Lite 96-Method KB + Smart Router + 32 Verified Pure-Python Algorithms (all 7 modules)
-- M2: 6-Dimension Model Risk Probe + Human Gate Decisions (`DECISION_LOG.md`) + Dashboard HTTP API
+- M2: 6-Dimension Model Risk Probe + Human Gate Decisions (`DECISION_LOG.md`) via CLI & MCP
 - M3: Versioned Experiment Ledger + Baseline-vs-Improved Arena Gate (regular FAIL vs fast WARN vs [EXEMPT_BASELINE])
       + SymPy Dimensional Homogeneity & Algebraic Conservation Sanity Checker
 - M4: Paper Claim Traceability (`CLAIM_TRACE.md`) + L1-L4 Parameter Sources Audit + ModelingBench-Mini
@@ -12,46 +12,38 @@ from __future__ import annotations
 
 import json
 import sys
-import threading
 import time
-import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-KIT_ROOT = Path(__file__).resolve().parents[1]
-if str(KIT_ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "src"))
-if str(KIT_ROOT / "vendor") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "vendor"))
-if str(KIT_ROOT / "vendor" / "shared-scripts") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "vendor" / "shared-scripts"))
+TESTS_DIR = Path(__file__).resolve().parent
+KIT_ROOT = TESTS_DIR.parent
+for _p in (
+    str(KIT_ROOT / "src"),
+    str(KIT_ROOT / "vendor"),
+    str(KIT_ROOT / "vendor" / "shared-scripts"),
+    str(TESTS_DIR),
+):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import algorithms as alg  # noqa: E402
 import baseline_arena_check  # noqa: E402
 import claim_trace_check  # noqa: E402
 import math_sanity_check  # noqa: E402
 import model_risk_probe  # noqa: E402
+from kit_test_support import init_confirmed_workspace, rpc_call as _rpc  # noqa: E402
 from mathagent_kit import (  # noqa: E402
     cli,
-    dashboard,
     decisions,
     eval_judge,
     experiments,
     gates,
-    mcp_server,
     modeling_kb,
     runtime,
-    workspace,
 )
-
-
-def _rpc(method: str, params: dict | None = None) -> dict:
-    resp = mcp_server.handle_message({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
-    assert resp is not None and "error" not in resp, resp
-    return resp["result"]
 
 
 def _make_png(dest: Path) -> None:
@@ -106,7 +98,7 @@ def test_m1_hmml_lite_96_methods_and_smart_router(tmp_path: Path):
 
     # Workspace initialization copies _utils/algorithms/ and doctor reports sympy + assets
     ws = tmp_path / "sync_ws"
-    init_res = workspace.init_workspace(ws, preset="cumcm", title="算法库同步测试", copy_utils=True)
+    init_res = init_confirmed_workspace(ws, preset="cumcm", title="算法库同步测试", copy_utils=True)
     assert init_res["ok"] is True
     assert (ws / "_utils" / "algorithms" / "__init__.py").is_file()
     assert (ws / "_utils" / "algorithms" / "eval_weights.py").is_file()
@@ -335,13 +327,13 @@ def test_m1_algorithms_forecast_ode_causal_sensitivity_spatial():
 
 
 # ---------------------------------------------------------------------------
-# Phase M2: 6-Dim Model Risk Probe + Human Gate Decisions + Live Dashboard
+# Phase M2: 6-Dim Model Risk Probe + Human Gate Decisions (CLI & MCP)
 # ---------------------------------------------------------------------------
 
 
-def test_m2_risk_probe_and_human_gate_dashboard(tmp_path: Path):
+def test_m2_risk_probe_and_human_gate_decisions(tmp_path: Path, capsys):
     ws = tmp_path / "m2_ws"
-    workspace.init_workspace(ws, preset="cumcm", copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False)
 
     # Risky plan: tiny dataset (n=30) + LSTM, 50,000-var MILP without fallback, unnormalized multi-obj, L4 w/o range, bad DAG
     (ws / "DATA_PROFILE.json").write_text(json.dumps({"n_rows": 30}), encoding="utf-8")
@@ -383,7 +375,7 @@ def test_m2_risk_probe_and_human_gate_dashboard(tmp_path: Path):
     ok_probe = model_risk_probe.probe_workspace_risks(ws, write_report=True)
     assert ok_probe["returncode"] == 0 and ok_probe["high_risk_count"] == 0
 
-    # Human Gate Decisions + Dashboard HTTP API
+    # Human Gate Decisions via CLI & MCP (no HTTP dashboard server)
     p_res = decisions.propose_decision(
         ws,
         "q1_model",
@@ -400,37 +392,64 @@ def test_m2_risk_probe_and_human_gate_dashboard(tmp_path: Path):
     assert (ws / "DECISION_LOG.md").is_file()
     assert decisions.list_decisions(ws)["pending_count"] == 1
 
-    server_ref: dict = {}
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), dashboard._make_handler(ws, server_ref))
-    server_ref["server"] = srv
-    port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
-    try:
-        base = f"http://127.0.0.1:{port}"
-        html_txt = urllib.request.urlopen(f"{base}/", timeout=3).read().decode("utf-8")
-        assert "/api/decision-select" in html_txt
-        assert "DECISION_LOG.md" in html_txt
+    # List pending decision via MCP and CLI
+    r_list = _rpc("tools/call", {"name": "record_modeling_decision", "arguments": {"workspace": str(ws), "action": "list"}})
+    assert r_list["isError"] is False
+    d_before = json.loads(r_list["content"][0]["text"])
+    assert d_before["pending_count"] == 1
 
-        d_before = json.loads(urllib.request.urlopen(f"{base}/api/decisions", timeout=3).read().decode("utf-8"))
-        assert d_before["pending_count"] == 1
+    assert cli.main(["decide", "list", "--workspace", str(ws), "--json"]) == 0
+    cli_before = json.loads(capsys.readouterr().out)
+    assert cli_before["pending_count"] == 1
 
-        req = urllib.request.Request(
-            f"{base}/api/decision-select",
-            data=json.dumps({"decision_id": "q1_model", "option": "opt_milp", "rationale": "小规模可精确求解"}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        sel = json.loads(urllib.request.urlopen(req, timeout=3).read().decode("utf-8"))
-        assert sel["ok"] is True
-        assert sel["decision"]["status"] == "decided"
-        assert sel["decision"]["chosen"] == "opt_milp"
-        log_md = (ws / "DECISION_LOG.md").read_text(encoding="utf-8")
-        assert "opt_milp" in log_md and "小规模可精确求解" in log_md
-    finally:
-        srv.shutdown()
-        srv.server_close()
-        t.join(timeout=2)
+    # Finalize via MCP record_modeling_decision
+    r_choose = _rpc(
+        "tools/call",
+        {
+            "name": "record_modeling_decision",
+            "arguments": {
+                "workspace": str(ws),
+                "action": "choose",
+                "decision_id": "q1_model",
+                "chosen_option": "opt_milp",
+                "rationale": "小规模可精确求解",
+            },
+        },
+    )
+    assert r_choose["isError"] is False
+    sel = json.loads(r_choose["content"][0]["text"])
+    assert sel["ok"] is True
+    assert sel["decision"]["status"] == "decided"
+    assert sel["decision"]["chosen"] == "opt_milp"
+
+    # Also round-trip propose + choose via CLI
+    cli_opts = json.dumps([
+        {"id": "opt_exact", "label": "精确约束求解", "pros": "无松弛误差", "cons": "耗时稍长", "risk_level": "low"},
+        {"id": "opt_heur", "label": "启发式搜索", "pros": "速度快", "cons": "局部最优风险", "risk_level": "medium"},
+    ])
+    assert cli.main([
+        "decide", "propose", "q2_solver",
+        "--title", "问题 2 求解器选择",
+        "--question", "采用精确求解还是启发式？",
+        "--options-json", cli_opts,
+        "--recommended", "opt_exact",
+        "--workspace", str(ws),
+        "--json",
+    ]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+
+    assert cli.main([
+        "decide", "choose", "q2_solver", "opt_exact",
+        "--rationale", "满足约束精度要求",
+        "--workspace", str(ws),
+        "--json",
+    ]) == 0
+    cli_sel = json.loads(capsys.readouterr().out)
+    assert cli_sel["ok"] is True and cli_sel["decision"]["chosen"] == "opt_exact"
+
+    log_md = (ws / "DECISION_LOG.md").read_text(encoding="utf-8")
+    assert "opt_milp" in log_md and "小规模可精确求解" in log_md
+    assert "opt_exact" in log_md and "满足约束精度要求" in log_md
 
 
 # ---------------------------------------------------------------------------
@@ -440,7 +459,7 @@ def test_m2_risk_probe_and_human_gate_dashboard(tmp_path: Path):
 
 def test_m3_experiment_ledger_arena_gate_and_sympy_sanity(tmp_path: Path):
     ws = tmp_path / "m3_reg"
-    workspace.init_workspace(ws, preset="cumcm", fast_mode=False, copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm", fast_mode=False, copy_utils=False)
     (ws / "MODELING_REPORT.md").write_text(
         "# 建模报告\n## 问题 1\n基线模型与改进模型对比。\n\n## 问题 2\n[EXEMPT_BASELINE] 纯理论推导子问题。\n",
         encoding="utf-8",
@@ -459,7 +478,7 @@ def test_m3_experiment_ledger_arena_gate_and_sympy_sanity(tmp_path: Path):
 
     # Under fast_mode=True, missing improved run downgrades to WARN (advisory)
     ws_fast = tmp_path / "m3_fast"
-    workspace.init_workspace(ws_fast, preset="cumcm", fast_mode=True, copy_utils=False)
+    init_confirmed_workspace(ws_fast, preset="cumcm", fast_mode=True, copy_utils=False)
     (ws_fast / "MODELING_REPORT.md").write_text("# 建模报告\n## 问题 1\n基线。\n", encoding="utf-8")
     experiments.log_experiment(ws_fast, "q1", "baseline", "opt_lp", {"total_cost": 1200.0})
     cg_fast = gates.run_gate("code", ws_fast)
@@ -533,7 +552,7 @@ def test_m3_experiment_ledger_arena_gate_and_sympy_sanity(tmp_path: Path):
 
 def test_m4_claim_trace_judge_cli_and_5_new_mcp_tools(tmp_path: Path):
     ws = tmp_path / "m4_gold"
-    workspace.init_workspace(ws, preset="cumcm-docx", title="黄金全链验收", fast_mode=False, copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm-docx", title="黄金全链验收", fast_mode=False, copy_utils=False)
 
     (ws / "PROBLEM_ANALYSIS.md").write_text(
         "# 赛题分析\n<!-- BEGIN FIGURE_MANIFEST -->\n**数据图**\n"

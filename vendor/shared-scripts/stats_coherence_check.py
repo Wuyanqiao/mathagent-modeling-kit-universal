@@ -25,14 +25,13 @@
     提示  结论部分没提到某个研究问题；正文字符数超过上限的 95%；附录表格少于 K 张；叙述文字
           （不含表格、公式、图题）超过正文字符数的 65%；某段复述了 8 个及以上小数（数字应进表）
 
-  plan 阶段（选题与数据规划之后，核对 TOPIC_PLAN.md 的图表规划；规划了数据图才查）
+  plan 阶段（选题与数据规划之后，核对 TOPIC_PLAN.md 的图表规划）
     FAIL  缺 FIGURE_MANIFEST；数据图在“图表预规划”里没有说明行或没写配方编号
     FAIL  研究问题用到某类方法，却缺该方法套餐的必选图（综合评价→多维度对比、DID→平行趋势/
           事件研究、空间计量→Moran/LISA、预测→预测对比、分类→混淆矩阵/ROC、机器学习→SHAP/
           特征重要性、中介/调节/门槛/异质性/分位数→各自的结果图）
-    FAIL  进阶图型（advanced/empirical/competition/academic 配方或 custom）不足数据图的 40%
-          （至少 2 张）；同一配方用了 4 次及以上
-    FAIL  数据图少于 3+3K 张（K = 研究问题数；新建页面填了“最少数据图数”时按用户的数）
+    提示  已确认开工问卷的项目按用户计划作图。进阶图型占比 40%、同一配方最多使用 3 次、
+          数据图 3+3K 张（K = 研究问题数）仅供参考，无需凑数补图。旧项目仍执行原有数量检查。
     FAIL  “图表预规划”缺“表格清单”一节，或放正文的表少于 2+2K 张（章节写“附录”的算附录表；
           新建页面填了“最少表格数”时按用户的数）
     提示  某个研究问题没有对应的结果图；综合评价没有指标体系结构图；数据是省/市/县等地理单元
@@ -124,6 +123,16 @@ def read_text(path: Path) -> str:
 
 def is_stats_workspace(root: Path) -> bool:
     return bool(STATS_FLAG_RE.search(read_text(root / "CLAUDE.md"))) or (root / "TOPIC_PLAN.md").is_file()
+
+
+def has_confirmed_intake(root: Path) -> bool:
+    """This script also runs from a copied _utils directory without the kit package."""
+    try:
+        spec = json.loads((root / ".mh" / "writing_spec.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    intake = spec.get("intake") if isinstance(spec, dict) else None
+    return isinstance(intake, dict) and intake.get("confirmed") is True
 
 
 def research_questions(root: Path) -> list[tuple[int, str]]:
@@ -791,7 +800,8 @@ def run_plan(root: Path, questions: list[tuple[int, str]], report: Report) -> No
         report.fail("TOPIC_PLAN.md 缺 FIGURE_MANIFEST 区块（<!-- BEGIN/END FIGURE_MANIFEST -->），下游无法对账")
         return
     data_figs, diagrams = figures
-    if not data_figs:
+    confirmed = has_confirmed_intake(root)
+    if not data_figs and not confirmed:
         report.warn("没有规划数据图（用户关闭数据图表时属正常）；套餐必选图与进阶图检查未执行")
         return
     outside = re.sub(r"<!--\s*BEGIN FIGURE_MANIFEST\s*-->.*?<!--\s*END FIGURE_MANIFEST\s*-->", "", text, flags=re.S)
@@ -810,7 +820,7 @@ def run_plan(root: Path, questions: list[tuple[int, str]], report: Report) -> No
     body = strip_sections(outside, ("候选题目", "图表预规划", "图表清单"))
     if SPATIAL_UNIT_RE.search(body) and not any(
             SPATIAL_RECIPES & set(recipe_tags(line)) or "地图" in line for line in lines):
-        # 用户定：图表要高级，但不强制地图；只提示，不阻断（进阶图型占比等照旧强制）
+        # 地图只作建议。
         report.warn("数据是省/市/县等地理单元，建议规划一张空间分布图（中国省份地图 competition #7，可做多年份"
                     "小多图；或时空热力图 competition #18、LISA 集聚图 empirical #18）；不强制，按研究需要取舍")
     for method, detect, recipes, keywords, need in METHOD_PACKAGES:
@@ -821,7 +831,9 @@ def run_plan(root: Path, questions: list[tuple[int, str]], report: Report) -> No
     tagged = [recipe_tags(line) for line in lines]
     advanced = sum(1 for tags in tagged if any(category in ADVANCED_CATEGORIES for category, _n in tags))
     need = min(len(data_figs), max(2, -(-len(data_figs) * 2 // 5)))
-    if advanced < need:
+    if advanced < need and confirmed:
+        report.warn(f"进阶图型占 {advanced}/{len(data_figs)}。40% 仅供参考，按已确认的图型和证据需求作图。")
+    elif advanced < need:
         report.fail(f"数据图 {len(data_figs)} 张里只有 {advanced} 张用进阶图型（advanced/empirical/competition/academic "
                     f"配方或 custom），至少要 {need} 张：把能升级的基础图换成套餐里对应的进阶图")
     counts: dict[tuple[str, int], int] = {}
@@ -830,7 +842,9 @@ def run_plan(root: Path, questions: list[tuple[int, str]], report: Report) -> No
             if tag[0] != "custom":
                 counts[tag] = counts.get(tag, 0) + 1
     for (category, number), count in sorted(counts.items()):
-        if count >= 4:
+        if count >= 4 and confirmed:
+            report.warn(f"配方 ({category} #{number}) 用了 {count} 次。重复使用有助于比较时可保留，无需为增加种类换图。")
+        elif count >= 4:
             report.fail(f"配方 ({category} #{number}) 用了 {count} 次：同一种图型不超过 3 次，换别的图型")
     for number, title in questions:
         label = f"研究问题{numeral(number)}"
@@ -840,7 +854,7 @@ def run_plan(root: Path, questions: list[tuple[int, str]], report: Report) -> No
     if re.search(METHOD_PACKAGES[0][1], body, re.IGNORECASE) and not any(
             "指标体系" in line and re.search(r"(?:fig|tikz)_[A-Za-z0-9_]+", line) for line in outside.splitlines()):
         report.warn("综合评价套餐推荐：规划一张指标体系结构图（目标层→准则层→指标层的树图，由流程图步骤绘制）")
-    table_note = check_plan_quantities(root, questions, data_figs, outside, report)
+    table_note = check_plan_quantities(root, questions, data_figs, outside, report, confirmed=confirmed)
     if not report.fails:
         report.notes.append(f"数据图 {len(data_figs)} 张，其中进阶图型 {advanced} 张；流程/架构图 {len(diagrams)} 张"
                             + (f"；{table_note}" if table_note else ""))
@@ -865,14 +879,16 @@ def planned_tables(text: str) -> tuple[list[str], list[str]] | None:
 
 
 def check_plan_quantities(root: Path, questions: list[tuple[int, str]], data_figs: list[str], outside: str,
-                          report: Report) -> str:
-    """图表数量下限：没有页数要求、正文只限字符数，结果要靠图（不计字）和表（数字进表）撑起来。"""
+                          report: Report, *, confirmed: bool) -> str:
+    """检查表格规划。已确认问卷的项目按用户计划确定图数。"""
     k = len(questions)
     if not k:
         return ""
-    user_figures = user_minimum(root, "min_figures")
+    user_figures = None if confirmed else user_minimum(root, "min_figures")
     figure_floor = user_figures or 3 + 3 * k
-    if len(data_figs) < figure_floor:
+    if len(data_figs) < figure_floor and confirmed:
+        report.warn(f"已规划 {len(data_figs)} 张数据图。常规参考数 {figure_floor} 张，按已确认的计划执行，无需为凑数自动补图。")
+    elif len(data_figs) < figure_floor:
         basis = "新建页面设定" if user_figures else f"3 + 3×{k} 个研究问题"
         report.fail(f"数据图只规划了 {len(data_figs)} 张，至少 {figure_floor} 张（{basis}）：数据描述至少 3 张，"
                     "每个研究问题至少 3 张（主结果 + 诊断或稳健性 + 异质性/机制/扩展，按方法选图型）；图不计正文字数")
@@ -934,7 +950,7 @@ def main(argv: list[str] | None = None) -> int:
     if not report.fails:
         scope = {"analysis": "结果文件、数据登记与研究问题前后一致",
                  "paper": "论文与研究问题、数据说明前后一致",
-                 "plan": "图表规划满足图表套餐与进阶图要求"}[args.stage]
+                 "plan": "图表规划检查通过"}[args.stage]
         detail = "；".join(report.notes)
         print(f"OK: 统计建模{scope}（{detail + '；' if detail else ''}提示 {len(report.warns)} 条，不阻断）")
     print(f"STATS_COHERENCE stage={args.stage} fail={len(report.fails)} warn={len(report.warns)}")

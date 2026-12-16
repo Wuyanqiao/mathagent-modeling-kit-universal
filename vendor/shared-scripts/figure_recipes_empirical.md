@@ -885,7 +885,7 @@ import numpy as np, matplotlib.pyplot as plt
 from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, _lighten
 setup_style()
 
-covs = ['GDP per capita','Population','Education','Urbanization','FDI Inflow','R&D Spending','Infrastructure']
+covs = ['GDPpc','Pop.','Edu.','Urban','FDI','R&D','Infra']
 before = np.array([.35,.28,.22,.18,.42,.31,.25]); after = np.array([.05,.03,.08,.02,.06,.04,.07])
 
 # ★ 自适应高度
@@ -1019,7 +1019,7 @@ import numpy as np, matplotlib.pyplot as plt
 from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, _lighten
 setup_style()
 
-models = ['LSTM','GRU','Transformer','ARIMA','Prophet','Ours']
+models = ['LSTM','GRU','Transf.','ARIMA','Prophet','Ours']
 metrics = ['MAE↓','RMSE↓','MAPE(%)↓','R²↑']
 data = np.array([[3.21,4.15,5.8,0.921],[3.45,4.38,6.2,0.908],[2.98,3.87,5.1,0.935],
                   [5.12,6.73,9.4,0.842],[4.67,5.92,8.1,0.867],[2.45,3.21,4.3,0.952]])
@@ -1083,6 +1083,10 @@ errors = [np.random.normal(0,1.5,200), np.random.normal(0.5,3,200),
 # ★ 自适应高度
 _fig_h = max(4, len(models) * 1.2 + 1)
 fig, ax = plt.subplots(figsize=(9, _fig_h))
+minimum = min(min(row) for row in errors)
+maximum = max(max(row) for row in errors)
+span = maximum - minimum
+ax.set_xlim(minimum-.06*span, maximum+.48*span)
 for i, (model, err) in enumerate(zip(models, errors)):
     y_pos = i * 1.5
     kde = gaussian_kde(err)
@@ -1115,13 +1119,12 @@ for i, (model, err) in enumerate(zip(models, errors)):
 
     t_stat, p_val = ttest_1samp(err, 0)
     sig_str = '***' if p_val < 0.001 else ('**' if p_val < 0.01 else ('*' if p_val < 0.05 else 'ns'))
-    ax.text(err.max()+1, y_pos, f't={t_stat:.2f} {sig_str}', ha='left', va='center', fontsize=8, color=COLORS['text'],
-            bbox=dict(boxstyle='round,pad=0.2', facecolor=COLORS['bg_box'], edgecolor=COLORS['grid'], alpha=0.9))
+    ax.text(maximum+.13*span, y_pos, f't={t_stat:.2f} {sig_str}', ha='left', va='center', fontsize=9)
 
 ax.axvline(0, color=COLORS['down'], linestyle='--', linewidth=1.0, alpha=0.6)
 # 零误差线的含义写进 x 轴标签：顶端是最上一组的云、轴外也没有留位，写在图里必压线。
 # ⛔ 不要 ha='center' 把 'Zero Error' 写在竖线上
-ax.set_yticks([i*1.5 for i in range(len(models))]); ax.set_yticklabels(models, fontsize=10)
+ax.set_yticks([i*1.5 for i in range(len(models))]); ax.set_yticklabels(models, fontsize=9)
 ax.set_xlabel('Prediction Error (dashed line = zero error)', fontsize=11); ax.grid(axis='x', alpha=0.15, linestyle='--')
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
@@ -1291,17 +1294,16 @@ ax.text(xlim[1] - 0.2, ylim[0] + 0.2, 'HL', fontsize=14, ha='right', va='bottom'
 
 # 标注离回归线最远的省份
 residuals = np.abs(wz - moran.I * z)
-top_idx = np.argsort(residuals)[-7:]
-for i in top_idx:
-    ax.annotate(gdf['short_name'].iloc[i], xy=(z[i], wz[i]),
-                xytext=(6, 4), textcoords='offset points',
-                fontsize=7.5, color=COLORS['text'],
-                bbox=dict(boxstyle='round,pad=0.15', facecolor='white',
-                          edgecolor=COLORS['grid'], alpha=0.85))
+top_idx = np.argsort(residuals)[-3:][::-1]
+for i, shape in zip(top_idx, ['s', 'D', '^']):
+    ax.scatter(z[i], wz[i], facecolors='none', edgecolors=COLORS['text'],
+               s=140, marker=shape, zorder=4, label=gdf['short_name'].iloc[i])
+ax.legend(title='绝对残差最高的省份', loc='lower center',
+          bbox_to_anchor=(.5, 1.01), ncol=3, frameon=False)
 
 # Moran's I 标注
 sig = '***' if moran.p_sim < 0.01 else '**' if moran.p_sim < 0.05 else '*' if moran.p_sim < 0.1 else ''
-ax.text(0.03, 0.97, f"Moran's I = {moran.I:.4f}{sig}\np = {moran.p_sim:.4f}\n(999 permutations)",
+ax.text(0.06, 0.82, f"Moran's I = {moran.I:.4f}{sig}\np = {moran.p_sim:.4f}\n(999 permutations)",
         transform=ax.transAxes, fontsize=9, va='top',
         bbox=dict(boxstyle='round,pad=0.4', facecolor=COLORS['bg_box'],
                   edgecolor=COLORS['grid'], alpha=0.95))

@@ -93,6 +93,41 @@ def render_decision_log_md(ws: Path, store: dict[str, Any] | None = None) -> Pat
     return out
 
 
+def _normalize_options(did: str, options: list[Any] | None) -> tuple[list[dict[str, str]], str | None]:
+    if options is None:
+        return [], None
+    if not isinstance(options, list):
+        return [], "options must be a list"
+    norm_opts: list[dict[str, str]] = []
+    seen_ids: set[str] = set()
+    for idx, raw in enumerate(options):
+        if isinstance(raw, str):
+            oid = f"opt_{idx + 1}"
+            opt = {
+                "id": oid,
+                "label": raw.strip() or f"Option {idx + 1}",
+                "pros": "",
+                "cons": "",
+                "risk_level": "low",
+            }
+        elif isinstance(raw, dict):
+            oid = str(raw.get("id") or "").strip() or f"opt_{idx + 1}"
+            opt = {
+                "id": oid,
+                "label": str(raw.get("label") or raw.get("name") or oid or f"Option {idx + 1}").strip(),
+                "pros": str(raw.get("pros") or "").strip(),
+                "cons": str(raw.get("cons") or "").strip(),
+                "risk_level": str(raw.get("risk_level") or "low").strip().lower(),
+            }
+        else:
+            return [], f"Invalid option at index {idx}: expected dict or str"
+        if oid in seen_ids:
+            return [], f"Duplicate option id '{oid}' in decision '{did}'"
+        seen_ids.add(oid)
+        norm_opts.append(opt)
+    return norm_opts, None
+
+
 def propose_decision(
     ws: Path,
     decision_id: str,
@@ -109,35 +144,46 @@ def propose_decision(
     did = (decision_id or "").strip()
     if not _SAFE_ID_RE.fullmatch(did):
         return {"ok": False, "error": f"Invalid decision_id: {decision_id!r}"}
-    norm_opts: list[dict[str, str]] = []
-    for idx, raw in enumerate(options or []):
-        if isinstance(raw, str):
-            norm_opts.append({"id": f"opt_{idx + 1}", "label": raw, "pros": "", "cons": "", "risk_level": "low"})
-        elif isinstance(raw, dict):
-            norm_opts.append({
-                "id": str(raw.get("id") or f"opt_{idx + 1}").strip(),
-                "label": str(raw.get("label") or raw.get("name") or raw.get("id") or f"Option {idx + 1}").strip(),
-                "pros": str(raw.get("pros") or "").strip(),
-                "cons": str(raw.get("cons") or "").strip(),
-                "risk_level": str(raw.get("risk_level") or "low").strip().lower(),
-            })
+
+    norm_opts, opt_err = _normalize_options(did, options)
+    if opt_err:
+        return {"ok": False, "error": opt_err}
+
+    opt_ids = [o["id"] for o in norm_opts]
+    rec_opt = (recommended or "").strip()
+    if rec_opt:
+        if not opt_ids:
+            return {"ok": False, "error": f"Recommended option '{rec_opt}' cannot be set when no options are provided"}
+        if rec_opt not in opt_ids:
+            return {"ok": False, "error": f"Recommended option '{rec_opt}' not in options {opt_ids}"}
+    else:
+        rec_opt = opt_ids[0] if opt_ids else ""
 
     store = _load_store(ws)
     existing = next((d for d in store["decisions"] if d.get("id") == did), None)
     now = _now_iso()
+    proposed_core = {
+        "stage": (stage or "").strip().lower() or "modeling",
+        "title": (title or "").strip() or did,
+        "question": (question or "").strip(),
+        "context": (context or "").strip(),
+        "options": norm_opts,
+        "recommended": rec_opt,
+    }
+    keep_approval = False
+    if existing is not None and existing.get("status") == "decided":
+        existing_choice = existing.get("chosen")
+        choice_still_valid = bool(existing_choice) and (not opt_ids or existing_choice in opt_ids)
+        keep_approval = choice_still_valid and all(existing.get(k) == v for k, v in proposed_core.items())
+
     record = {
         "id": did,
-        "stage": stage.strip().lower() or "modeling",
-        "title": title.strip() or did,
-        "question": question.strip(),
-        "context": context.strip(),
-        "options": norm_opts,
-        "recommended": recommended.strip() or (norm_opts[0]["id"] if norm_opts else ""),
-        "status": existing.get("status", "pending") if existing else "pending",
-        "chosen": existing.get("chosen") if existing else None,
-        "rationale": existing.get("rationale", "") if existing else "",
-        "actor": existing.get("actor", "") if existing else "",
-        "rejected_reasons": existing.get("rejected_reasons", {}) if existing else {},
+        **proposed_core,
+        "status": "decided" if keep_approval else "pending",
+        "chosen": existing.get("chosen") if keep_approval else None,
+        "rationale": existing.get("rationale", "") if keep_approval else "",
+        "actor": existing.get("actor", "") if keep_approval else "",
+        "rejected_reasons": existing.get("rejected_reasons", {}) if keep_approval else {},
         "created_at": existing.get("created_at", now) if existing else now,
         "updated_at": now,
     }
@@ -174,36 +220,42 @@ def record_decision(
         return {"ok": False, "error": f"Invalid decision_id: {decision_id!r}"}
     if not choice:
         return {"ok": False, "error": "chosen_option is required"}
+    supplied, opt_err = _normalize_options(did, options)
+    if opt_err:
+        return {"ok": False, "error": opt_err}
 
     store = _load_store(ws)
     existing = next((d for d in store["decisions"] if d.get("id") == did), None)
+    now = _now_iso()
+    previous = (existing or {}).get("options") or []
+    if supplied and previous and supplied != previous:
+        return {"ok": False, "error": "Options changed. Propose the revised decision before recording a choice."}
+    norm_opts = previous or supplied
+    opt_ids = [o["id"] for o in norm_opts]
+    if opt_ids and choice not in opt_ids:
+        return {"ok": False, "error": f"Choice '{choice}' not in options {opt_ids}"}
     if existing is None:
-        # Allow one-shot logging without a separate propose call
-        propose_res = propose_decision(
-            ws,
-            did,
-            stage=stage,
-            title=title or did,
-            question=question,
-            options=options or [{"id": choice, "label": choice}],
-            recommended=choice,
-        )
-        if not propose_res.get("ok"):
-            return propose_res
-        store = _load_store(ws)
-        existing = next(d for d in store["decisions"] if d.get("id") == did)
-    else:
-        opt_ids = [o["id"] for o in (existing.get("options") or [])]
-        if opt_ids and choice not in opt_ids:
-            return {"ok": False, "error": f"Choice '{choice}' not in options {opt_ids}"}
+        existing = {
+            "id": did,
+            "stage": (stage or "").strip().lower() or "modeling",
+            "title": (title or "").strip() or did,
+            "question": (question or "").strip(),
+            "context": "",
+            "created_at": now,
+        }
+        store["decisions"].append(existing)
 
-    existing["status"] = "decided"
-    existing["chosen"] = choice
-    existing["rationale"] = rationale.strip() or existing.get("rationale", "")
-    existing["actor"] = actor.strip() or "user"
+    if existing.get("chosen") != choice:
+        existing.update(rationale="", rejected_reasons={})
+    existing.update(
+        status="decided", chosen=choice, actor=(actor or "").strip() or "user", updated_at=now,
+        rationale=(rationale or "").strip() or existing.get("rationale", ""),
+        options=norm_opts or [{"id": choice, "label": choice, "pros": "", "cons": "", "risk_level": "low"}],
+        recommended=existing.get("recommended") or choice,
+    )
     if isinstance(rejected_reasons, dict):
         existing["rejected_reasons"] = {str(k): str(v) for k, v in rejected_reasons.items()}
-    existing["updated_at"] = _now_iso()
+
     _save_store(ws, store)
     try:
         progress.append_event(

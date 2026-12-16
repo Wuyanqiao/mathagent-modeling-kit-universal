@@ -8,15 +8,17 @@ relevant recipes, diagram templates, and CNS journal references reliably offline
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import math
 import os
 import re
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from . import paths, runtime
+from . import config, paths, runtime
 
 RECIPE_FILES = {
     "basic": "figure_recipes_basic.md",
@@ -75,6 +77,16 @@ def _load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _reference_policy(answers: dict[str, Any] | None) -> str | None:
+    """Only confirmed projects can opt into downloads. Standalone tools keep their API."""
+    if answers is None:
+        return None
+    if not answers:
+        return "none"
+    policy = answers.get("figure_reference", "offline_gallery")
+    return policy if policy in ("offline_gallery", "cns_contact_sheet") else "none"
+
+
 def _tokenize(query: str) -> list[str]:
     q = (query or "").strip().lower()
     if not q:
@@ -118,13 +130,23 @@ def _score_weighted(tokens: list[str], weighted_fields: list[tuple[float, str]])
     return round(score, 4)
 
 
+def recipe_requires_multipanel(item: dict[str, Any]) -> bool:
+    """Shared single-panel exclusion for the checklist and recommendations."""
+    return item.get("group") in ("multi_panel", "pairplot") or bool(re.search(
+        r"[多双二三四]面板|[双二三四]联|边际分布|边际图|分面|multi[- ]?panel|triplet|faceted",
+        f"{item.get('name', '')} {item.get('en', '')}", re.I,
+    ))
+
+
 def search_recipes(
     query: str = "",
     *,
     category: str = "",
     fit: str = "",
-    limit: int = 12,
+    group: str = "",
+    limit: int | None = 12,
     code_only: bool = False,
+    workspace: Path | None = None,
 ) -> dict[str, Any]:
     """Search the 274 curated matplotlib/scientific chart recipes with bilingual semantic expansion."""
     data = _load_json(paths.RECIPE_GALLERY_DIR / "index.json")
@@ -135,9 +157,27 @@ def search_recipes(
     tokens = _tokenize(query)
     cat_low = category.strip().lower()
     fit_low = fit.strip().lower()
+    group_low = group.strip().lower()
+    if group_low:
+        group_low = next((g["id"] for g in data["groups"] if g["name"].lower() == group_low), group_low)
+    choices = config.project_choices(workspace) or {}
+    selected = {key: pos for pos, key in enumerate(choices.get("figure_recipes", []))}
+    groups = set(choices.get("figure_groups", []))
+    purposes = set(choices.get("figure_purposes", []))
+    single_panel = choices.get("figure_layout") == "single_panel_only"
+    exact = query.strip().lower() if re.fullmatch(r"[A-Za-z]+ #\d+", query.strip()) else ""
 
     scored: list[tuple[float, bool, dict[str, Any]]] = []
     for item in items:
+        key = item["recipe"]
+        if (selected and key not in selected) or (exact and key.lower() != exact):
+            continue
+        if (groups and item["group"] not in groups) or (group_low and item["group"].lower() != group_low):
+            continue
+        if purposes and item["fit"] not in purposes:
+            continue
+        if single_panel and recipe_requires_multipanel(item):
+            continue
         rec_cat = str(item.get("category", "")).lower()
         code_avail = rec_cat in RECIPE_FILES
         if code_only and not code_avail:
@@ -162,9 +202,9 @@ def search_recipes(
             # Slight boost for runnable code availability so runnable recipes rank first
             scored.append((sc + (0.25 if code_avail else 0.0), code_avail, item))
 
-    scored.sort(key=lambda x: (-x[0], not x[1], str(x[2].get("recipe", ""))))
+    scored.sort(key=lambda x: (selected.get(x[2]["recipe"], 0), -x[0], not x[1], x[2]["recipe"]))
     out = []
-    for sc, code_avail, item in scored[: max(1, min(limit, 50))]:
+    for sc, code_avail, item in scored[:max(1, limit) if limit is not None else None]:
         recipe_ref = str(item.get("recipe", ""))
         slug = recipe_ref.replace(" #", "-").replace("#", "-").replace(" ", "")
         thumb = paths.RECIPE_GALLERY_DIR / "thumb" / f"{slug}.webp"
@@ -172,6 +212,7 @@ def search_recipes(
         rec_num = recipe_ref.split("#")[-1].strip() if "#" in recipe_ref else ""
         out.append({
             "recipe": recipe_ref,
+            **recipe_example_info(recipe_ref),
             "category": rec_cat,
             "number": int(rec_num) if rec_num.isdigit() else rec_num,
             "name": item.get("name", ""),
@@ -192,6 +233,46 @@ def search_recipes(
         "code_categories": sorted(RECIPE_FILES.keys()),
         "items": out,
     }
+
+
+@lru_cache(maxsize=1)
+def _recipe_examples():
+    """Find examples that differ only by demo seed and exported file name."""
+    import ast
+    from collections import defaultdict
+
+    shared = defaultdict(list)
+    for category, filename in RECIPE_FILES.items():
+        source = paths.VENDOR_SCRIPTS_DIR / filename
+        if not source.is_file():
+            continue
+        for block in re.split(r"(?m)(?=^##\s+\d+\.)", source.read_text(encoding="utf8")):
+            number = re.match(r"##\s+(\d+)\.", block)
+            code = re.search(r"\x60{3}python\n([\s\S]+?)\x60{3}", block)
+            if not (number and code):
+                continue
+            try:
+                tree = ast.parse(code[1])
+            except SyntaxError:
+                continue
+            for call in ast.walk(tree):
+                if not isinstance(call, ast.Call):
+                    continue
+                name = ast.unparse(call.func)
+                if name == "np.random.default_rng" and call.args and isinstance(call.args[0], ast.Constant):
+                    call.args[0] = ast.Constant(0)
+                if name == "save_fig" and len(call.args) > 1 and isinstance(call.args[1], ast.Constant):
+                    call.args[1] = ast.Constant("output")
+            shared[ast.dump(tree)].append(f"{category} #{number[1]}")
+    return {name: names[0] for names in shared.values() if len(names) > 1 for name in names}
+
+
+def recipe_example_info(recipe):
+    example = _recipe_examples().get(recipe)
+    if example:
+        return {"shared_example": example,
+                "example_note": "多条配方共用基础示例。需按所选图型和真实数据适配，不能把换种子或文件名当作不同图型。"}
+    return {}
 
 
 def get_recipe_code(category: str, number: int | str) -> dict[str, Any]:
@@ -222,10 +303,36 @@ def get_recipe_code(category: str, number: int | str) -> dict[str, Any]:
     return {
         "ok": True,
         "recipe": f"{cat} #{num_str}",
+        **recipe_example_info(f"{cat} #{num_str}"),
         "source_file": str(fpath),
         "thumb_path": str(thumb) if thumb.is_file() else None,
         "markdown": m.group(0).strip(),
     }
+
+
+def _diagram_palette(choices: dict[str, Any], requested: str = "auto") -> str:
+    palette = choices.get("diagram_palette", "auto")
+    if palette != "auto":
+        return palette
+    if requested and requested != "auto":
+        return requested
+    return {"indigo": "blue", "mono": "print", "warm_brown": "ink"}.get(choices.get("diagram_style"), "ink")
+
+
+def _illustrations(template: dict[str, Any], style: str) -> list[dict[str, str]]:
+    """Only expose real example assets for the selected illustration style."""
+    examples = []
+    for example in template.get("images", {}).values():
+        if style != "auto" and example.get("style") != style:
+            continue
+        entry = {"style": example["style"]}
+        for key in ("thumb", "full", "spec"):
+            path = paths.FIGURE_GALLERY_DIR / example.get(key, "")
+            if path.is_file():
+                entry[key + "_path"] = str(path)
+        if len(entry) > 1:
+            examples.append(entry)
+    return examples
 
 
 def search_figure_templates(
@@ -233,15 +340,22 @@ def search_figure_templates(
     *,
     scene: str = "",
     category: str = "",
-    palette: str = "ink",
+    palette: str = "auto",
     limit: int = 12,
+    workspace: Path | None = None,
 ) -> dict[str, Any]:
     """Search the 188 curated diagram templates in figure_gallery with bilingual semantic expansion."""
     data = _load_json(paths.FIGURE_GALLERY_DIR / "index.json")
     if not isinstance(data, dict):
-        return {"error": f"figure_gallery index not found at {paths.FIGURE_GALLERY_DIR}", "items": []}
+        return {"ok": False, "error": f"figure_gallery index not found at {paths.FIGURE_GALLERY_DIR}", "items": []}
 
     templates = data.get("templates", [])
+    choices = config.project_choices(workspace) or {}
+    pinned = {key: pos for pos, key in enumerate(choices.get("diagram_templates", []))}
+    palette = _diagram_palette(choices, palette)
+    if palette not in {p["id"] for p in data.get("palettes", [])}:
+        return {"ok": False, "error": f"Unknown diagram palette: {palette}", "items": []}
+    style = choices.get("illustration_style", "auto")
     tokens = _tokenize(query)
     scene_q = scene.strip().lower()
     # Resolve scene aliases (e.g. CUMCM -> 国赛, MCM -> 美赛)
@@ -255,6 +369,10 @@ def search_figure_templates(
 
     scored: list[tuple[float, dict[str, Any]]] = []
     for tpl in templates:
+        if choices.get("diagram_engine") == "drawio" and "drawio" not in tpl.get("engines", []):
+            continue
+        if pinned and tpl["id"] not in pinned:
+            continue
         scenes = [str(s) for s in tpl.get("scenes", [])]
         if scene_q and not any(scene_q in s.lower() for s in scenes):
             continue
@@ -274,18 +392,19 @@ def search_figure_templates(
         if sc > 0:
             scored.append((sc, tpl))
 
-    scored.sort(key=lambda x: (-x[0], int(x[1].get("no", 9999))))
+    scored.sort(key=lambda x: (pinned.get(x[1]["id"], 0), -x[0], int(x[1].get("no", 9999))))
     out = []
-    for sc, tpl in scored[: max(1, min(limit, 50))]:
+    for sc, tpl in scored[:max(1, limit)]:
         tid = str(tpl.get("id", ""))
         tdir = paths.FIGURE_GALLERY_DIR / tid
         drawio_p = tdir / f"{palette}.drawio"
         html_p = tdir / f"{palette}.html"
         png_p = tdir / f"{palette}.png"
-        if not png_p.is_file():
-            png_p = tdir / "ink.png"
         out.append({
             "id": tid,
+            "palette": palette,
+            "illustration_style": style,
+            "illustration_examples": _illustrations(tpl, style),
             "no": tpl.get("no"),
             "name": tpl.get("name", ""),
             "category": tpl.get("category", ""),
@@ -313,26 +432,37 @@ def search_figure_templates(
 def get_figure_template(
     template_id: str,
     *,
-    palette: str = "ink",
+    palette: str = "auto",
     include_source: bool = True,
+    workspace: Path | None = None,
 ) -> dict[str, Any]:
     """Fetch full metadata, preview PNG path, and drawio/html/spec source for a diagram template."""
     data = _load_json(paths.FIGURE_GALLERY_DIR / "index.json") or {}
     meta = next((t for t in data.get("templates", []) if t.get("id") == template_id), None)
     tdir = paths.FIGURE_GALLERY_DIR / template_id
-    if not tdir.is_dir():
+    if not meta or not tdir.is_dir():
         return {"ok": False, "error": f"Template '{template_id}' not found in {paths.FIGURE_GALLERY_DIR}"}
 
-    pal = palette if (tdir / f"{palette}.png").is_file() or (tdir / f"{palette}.drawio").is_file() else "ink"
+    choices = config.project_choices(workspace) or {}
+    pal = _diagram_palette(choices, palette)
+    if pal not in {p["id"] for p in data.get("palettes", [])}:
+        return {"ok": False, "error": f"Unknown diagram palette: {pal}"}
+    style = choices.get("illustration_style", "auto")
+    examples = _illustrations(meta, style)
+    if style != "auto":
+        meta = dict(meta, images={key: entry for key, entry in meta.get("images", {}).items()
+                                  if entry.get("style") == style})
     drawio_p = tdir / f"{pal}.drawio"
     html_p = tdir / f"{pal}.html"
     png_p = tdir / f"{pal}.png"
-    spec_files = sorted(tdir.glob("*.spec.json"))
+    spec_files = [Path(entry["spec_path"]) for entry in examples if "spec_path" in entry]
 
     res: dict[str, Any] = {
         "ok": True,
         "id": template_id,
         "palette": pal,
+        "illustration_style": style,
+        "illustration_examples": examples,
         "metadata": meta,
         "dir": str(tdir),
         "drawio_path": str(drawio_p) if drawio_p.is_file() else None,
@@ -417,7 +547,8 @@ def get_cns_palette(palette_id: str) -> dict[str, Any]:
         if raw in (pid, sid) or norm == pid or (not norm.startswith("cns_") and f"cns_{norm}" == pid):
             return {"ok": True, "palette": p}
     # Discipline/family prefix fallback (e.g. 'energy-env', 'nature', 'bio-med')
-    for p in pals:
+    # Use the same family preference as plot_utils.resolve_cns_palette_id().
+    for p in sorted(pals, key=lambda p: p.get("tier") != "synthesized"):
         disc = str(p.get("discipline", "")).lower()
         fam = str(p.get("journal", "")).lower()
         if raw.removeprefix("cns:") in (disc, fam) or norm.removeprefix("cns_") in (disc.replace("-", "_"), fam):
@@ -469,6 +600,16 @@ def search_cns_references(
     `workspace/_tmp/cns_preview/` (or temp dir) and stitch a 3x2 visual contact sheet PNG;
     gracefully falls back to offline text playbooks when offline.
     """
+    choices = config.project_choices(workspace)
+    policy = _reference_policy(choices)
+    single = (choices or {}).get("figure_layout") == "single_panel_only"
+    if policy == "none":
+        return {"ok": True, "items": [], "total_matched": 0, "returned": 0, "skipped": "figure_reference=none"}
+    if (choices or {}).get("reference_domain") == "ai":
+        return {"ok": True, "items": [], "total_matched": 0, "returned": 0, "skipped": "reference_domain=ai"}
+    pinned = {key: pos for pos, key in enumerate((choices or {}).get("reference_ids", []))}
+    if policy and policy != "cns_contact_sheet":
+        include_contact_sheet = False
     data = _load_cns_index()
     if not data:
         return {"ok": False, "error": f"cns_index.json not found at {paths.CNS_GALLERY_DIR}", "items": []}
@@ -481,6 +622,8 @@ def search_cns_references(
 
     scored: list[tuple[float, dict[str, Any]]] = []
     for it in items:
+        if pinned and it.get("id") not in pinned:
+            continue
         if sec_q not in ("", "all") and it.get("sec") != sec_q:
             continue
         if disc_q and disc_q not in str(it.get("disc", "")).lower():
@@ -492,7 +635,9 @@ def search_cns_references(
         if cc_by_only and not it.get("cc_by"):
             continue
         it_panels = it.get("panels") or []
-        if panels > 0 and len(it_panels) < panels:
+        # A pinned paper can still inform a single-panel chart through its
+        # caption, even when the source image is a multi-panel composition.
+        if (single and not pinned and len(it_panels) > 1) or (panels > 0 and len(it_panels) < panels):
             continue
 
         if tokens:
@@ -522,8 +667,8 @@ def search_cns_references(
             sc += 0.3
         scored.append((sc, it))
 
-    scored.sort(key=lambda x: (-x[0], -int(x[1].get("y") or 0), str(x[1].get("id", ""))))
-    top_slice = scored[: max(1, min(limit, 30))]
+    scored.sort(key=lambda x: (pinned.get(x[1]["id"], 0), -x[0], -int(x[1].get("y") or 0), x[1]["id"]))
+    top_slice = scored[:max(1, min(limit, len(pinned) if pinned else 30))]
     out = []
     for sc, it in top_slice:
         cur = it.get("cur") or {}
@@ -553,18 +698,24 @@ def search_cns_references(
             "highres_url": it.get("hi") or it.get("img") or "",
             "score": round(sc, 3),
         })
+        if single and len(it.get("panels") or []) > 1:
+            out[-1]["caption_only_reason"] = "single_panel_only"
+            out[-1].pop("image_url")
+            out[-1].pop("highres_url")
 
     sheet_path: str | None = None
     sheet_note = ""
     if include_contact_sheet and top_slice:
         import tempfile as _tf
         base_dir = (workspace.resolve() / "_tmp" / "cns_preview") if workspace else (Path(_tf.gettempdir()) / "ma_cns_preview")
-        base_dir.mkdir(parents=True, exist_ok=True)
         fetched: list[tuple[dict[str, Any], Path]] = []
-        for _, raw_it in top_slice[:6]:
+        eligible = [raw for (_, raw), ref in zip(top_slice, out)
+                    if ref["cc_by_safe"] and not ref.get("caption_only_reason")]
+        for raw_it in eligible[:6]:
             url = str(raw_it.get("img") or "")
             if not url:
                 continue
+            base_dir.mkdir(parents=True, exist_ok=True)
             ext = ".webp" if url.lower().endswith(".webp") else ".img"
             dst = base_dir / f"{raw_it['id']}{ext}"
             if _download_cns_image(url, dst, timeout=4):
@@ -667,9 +818,12 @@ def _pick_cns_candidates(
     disc_q = (discipline or "").strip().lower()
     pol = (license_policy or "cc-by").strip().lower()
     strict_cc_by = pol != "all"
+    single = (config.project_choices(workspace) or {}).get("figure_layout") == "single_panel_only"
 
     pool = []
     for it in items:
+        if single and len(it.get("panels") or []) > 1:
+            continue
         if strict_cc_by and not it.get("cc_by"):
             continue
         if not it.get("img"):
@@ -747,6 +901,43 @@ def _pick_cns_candidates(
     }
 
 
+def _selected_references(
+    choices: dict[str, Any],
+    cns: list[dict[str, Any]],
+    domain: str = "auto",
+    *,
+    license_policy: str = "cc-by",
+) -> list[dict[str, Any]]:
+    """Resolve exact IDs in the user's order without downloading or adding recommendations."""
+    ids = choices.get("reference_ids", [])
+    if not ids or _reference_policy(choices) == "none":
+        return []
+    by_id = {}
+    if domain != "ai":
+        for item in cns:
+            ref = dict(item, domain="cns")
+            if license_policy != "all" and not item["cc_by_safe"]:
+                ref["caption_only_reason"] = "license_policy"
+                ref.pop("image_url", None)
+                ref.pop("highres_url", None)
+            by_id[ref["id"]] = ref
+    if domain != "cns":
+        requested = set(ids)
+        gallery = _load_json(paths.REF_GALLERY_DIR / "index.json") or {}
+        for item in gallery.get("items", []):
+            key = item["id"]
+            if key not in requested:
+                continue
+            thumb = paths.REF_GALLERY_DIR / "thumb" / f"{key}.webp"
+            view = paths.REF_GALLERY_DIR / "view" / f"{key}.webp"
+            by_id[key] = {
+                **item, "domain": "ai", "license": gallery.get("license", ""),
+                "thumb_path": str(thumb) if thumb.is_file() else None,
+                "view_path": str(view) if view.is_file() else None,
+            }
+    return [by_id[key] for key in ids if key in by_id]
+
+
 def pick_reference_candidates(
     workspace: Path,
     figure_name: str,
@@ -766,12 +957,22 @@ def pick_reference_candidates(
     and domain routing ('ai' offline ref_gallery vs 'cns' CC-BY CNS refs with offline fallback).
     """
     workspace = workspace.resolve()
-    workspace.mkdir(parents=True, exist_ok=True)
+    choices = config.project_choices(workspace)
+    policy = _reference_policy(choices)
+    if policy == "none":
+        return {"ok": False, "returncode": 2, "error": "Reference lookup disabled by figure_reference=none."}
+    choices = choices or {}
     dom = (domain or "auto").strip().lower()
+    selected_domain = choices.get("reference_domain", "auto")
+    if selected_domain != "auto":
+        if dom not in ("auto", selected_domain):
+            return {"ok": False, "returncode": 2, "error": f"Project requires reference_domain={selected_domain}."}
+        dom = selected_domain
+    ids = choices.get("reference_ids", [])
     disc = (discipline or "").strip().lower()
     use_cns = dom == "cns" or (dom == "auto" and disc in _CNS_NON_CS_DISCIPLINES)
     fallback_note = ""
-    if use_cns:
+    if not ids and use_cns and policy in (None, "cns_contact_sheet"):
         cns_res = _pick_cns_candidates(
             workspace,
             figure_name,
@@ -786,6 +987,41 @@ def pick_reference_candidates(
             return cns_res
         fallback_note = "cns_unavailable_or_offline_fallback_to_ref_gallery"
 
+    if ids or selected_domain == "cns":
+        # A pinned domain cannot fall back to unrelated AI examples. An offline
+        # CNS project can still consult indexed captions and layout notes.
+        cns_items = []
+        pol = (license_policy or "cc-by").strip().lower()
+        if dom != "ai":
+            cns_items = search_cns_references(
+                "" if ids else query, workspace=workspace, discipline="" if ids else disc,
+                limit=len(ids) or 6, cc_by_only=not ids and pol != "all",
+            )["items"]
+        selected = (_selected_references(choices, cns_items, dom, license_policy=pol) if ids
+                    else [dict(item, domain="cns") for item in cns_items])
+        if not selected and not ids:
+            return {"ok": False, "returncode": 2, "error": "No selected reference matches the domain and license policy."}
+        refs = [item for item in selected if not item.get("caption_only_reason")]
+        available = {item["id"] for item in refs}
+        missing = [key for key in ids if key not in available]
+        error = ("No image candidate under the confirmed domain, layout and license policy for: "
+                 + ", ".join(missing)) if missing else ""
+        candidates = [dict(item, index=str(i), ref_id=item["id"], summary=item["title"])
+                      for i, item in enumerate(refs, 1)]
+        sources = {item["domain"] for item in selected}
+        return {
+            "ok": not missing, "returncode": 2 if missing else 0,
+            "source": next(iter(sources), dom) if len(sources) <= 1 else "mixed",
+            **({"error": error, "unresolved_selections": {"reference_ids": missing},
+                "caption_only": [item for item in selected if item.get("caption_only_reason")]}
+               if missing else {}),
+            "figure_name": figure_name, "kind": kind, "shape": shape, "round": round_num,
+            "sheet_path": None, "candidates": candidates,
+            "stdout": "\n".join(f"CAND {it['index']} {it['id']} {it['title']}" for it in candidates),
+            "stderr": error,
+        }
+
+    workspace.mkdir(parents=True, exist_ok=True)
     script = paths.VENDOR_TOOLS_DIR / "ref_pick.py"
     cmd_args = ["candidates", figure_name, "--kind", kind, "--shape", shape, "--round", str(round_num)]
     if query and query.strip():
@@ -842,13 +1078,29 @@ def use_reference_figure(
 ) -> dict[str, Any]:
     """Commit a chosen reference figure (AI ref_gallery or CC-BY CNS gallery) into workspace/_mcm_ai/refs/."""
     workspace = workspace.resolve()
-    cns_data = _load_cns_index()
+    choices = config.project_choices(workspace)
+    policy = _reference_policy(choices)
+    if policy == "none":
+        return {"ok": False, "returncode": 2, "error": "Reference lookup disabled by figure_reference=none."}
+    domain = (choices or {}).get("reference_domain", "auto")
+    ids = (choices or {}).get("reference_ids", [])
+    if ids and ref_id not in ids:
+        return {"ok": False, "returncode": 2, "error": "Reference is outside the confirmed reference_ids."}
+    if domain == "ai":
+        ai_data = _load_json(paths.REF_GALLERY_DIR / "index.json") or {}
+        if not any(it["id"] == ref_id for it in ai_data.get("items", [])):
+            return {"ok": False, "returncode": 2, "error": "Project requires reference_domain=ai."}
+    cns_data = _load_cns_index() if domain != "ai" else None
     cns_item = (
         next((it for it in cns_data.get("items", []) if it.get("id") == ref_id), None)
         if cns_data
         else None
     )
+    if cns_item is None and domain == "cns":
+        return {"ok": False, "returncode": 2, "error": "Project requires reference_domain=cns."}
     if cns_item is not None:
+        if (choices or {}).get("figure_layout") == "single_panel_only" and len(cns_item.get("panels") or []) > 1:
+            return {"ok": False, "returncode": 2, "error": f"{ref_id} is caption-only under single_panel_only."}
         pol = (license_policy or "cc-by").strip().lower()
         if pol == "preview-only":
             return {
@@ -876,6 +1128,8 @@ def use_reference_figure(
         cache_dir = workspace / "_mcm_ai" / "cns_cache"
         cached = next((p for p in cache_dir.glob(f"{ref_id}.*") if p.is_file()), None) if cache_dir.is_dir() else None
         if cached is None:
+            if policy and policy != "cns_contact_sheet":
+                return {"ok": False, "returncode": 2, "error": "This workspace only allows offline references."}
             ext = ".webp" if str(cns_item.get("hi") or cns_item.get("img") or "").lower().endswith(".webp") else ".img"
             cached = cache_dir / f"{ref_id}{ext}"
             if not _download_cns_image(str(cns_item.get("hi") or cns_item.get("img") or ""), cached, timeout=10):
@@ -1042,6 +1296,159 @@ def _infer_discipline(query: str) -> str:
     return best_d
 
 
+@lru_cache(maxsize=1)
+def _plot_defaults():
+    """Use the kit's trusted renderer, never import scripts from the target workspace."""
+    path = paths.VENDOR_SCRIPTS_DIR / "plot_utils.py"
+    spec = importlib.util.spec_from_file_location("_mathagent_plot_defaults", path)
+    if not spec or not spec.loader:
+        raise ImportError(f"Cannot load plotting defaults from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _rendering_plan(spec: dict[str, Any] | None, figure_name: str = "") -> dict[str, Any]:
+    """Read only confirmed answers, especially for target-specific comparisons."""
+    from . import intake, visual
+
+    answers = (spec or {}).get("intake", {})
+    prefs = {
+        key: value for key, value in answers.items()
+        if key.startswith("figure_") or key in (
+            "variant_targets", "diagram_engine", "diagram_style", "flow_per_problem", "editable_pptx",
+            "ai_diagram_opt_in", "vision_qc_mode", "diagram_palette", "diagram_templates",
+            "illustration_style", "journal_profile", "reference_domain", "reference_ids",
+        )
+    }
+    count = prefs.get("figure_variants", 1)
+    targets, error = intake.normalize_variant_targets(prefs.get("variant_targets", []))
+    if type(count) is not int or count < 2 or error or not targets:
+        count, targets = 1, []
+    types, error = intake.normalize_figure_types(prefs.get("figure_types", ["auto"]), count)
+    if error:
+        count, targets, types = 1, [], ["auto"]
+    figures = visual.validate_figure_plan(answers)
+    by_target = {name: count for name in targets}
+    if figures:
+        by_target = {name: row["variants"] for name, row in figures.items() if row["variants"] > 1}
+        targets = list(by_target)
+    if figure_name:
+        names, error = intake.normalize_variant_targets([figure_name])
+        if error or names != [figure_name]:
+            raise ValueError(error or "Invalid figure_name")
+        if figures or (count > 1 and figure_name not in targets):
+            row = figures.get(figure_name, {"variants": 1, "types": ["auto"]})
+            count, types = row["variants"], row["types"]
+        else:
+            row = {"variants": count, "types": types}
+        prefs.update(figure_name=figure_name, figure_plan=row)
+    prefs.update(figure_variants=count, variant_targets=targets, figure_types=types,
+                 variants_by_target=by_target, default_variants=1, figures=figures)
+    prefs.setdefault("diagram_style", "mono" if spec else "warm_brown")
+    prefs.setdefault("diagram_palette", "auto")
+    prefs["resolved_diagram_palette"] = _diagram_palette(prefs)
+    prefs.setdefault("reference_domain", "auto")
+    prefs.setdefault("illustration_style", "auto")
+    prefs.setdefault("journal_profile", "preset_auto")
+    if prefs["journal_profile"] != "preset_auto":
+        prefs["journal_width_in"] = _plot_defaults().publisher_width_in(prefs["journal_profile"])
+    if spec:
+        prefs["figure_reference"] = _reference_policy(answers)
+        if prefs.get("figure_language", "follow_preset") == "follow_preset":
+            prefs["figure_language"] = spec.get("language", "zh")
+        prefs["output_formats"] = list(_plot_defaults().figure_export_formats(spec))
+    elif spec is not None:
+        prefs["figure_reference"] = "none"
+    return prefs
+
+
+def _recommended_project_palette(
+    spec: dict[str, Any] | None, workspace: Path | None, discipline: str
+) -> dict[str, Any] | None:
+    name = (spec or {}).get("intake", {}).get("figure_palette")
+    if name:
+        renderer = _plot_defaults()
+        pid, colors = renderer._resolve_named_palette(name, spec, workspace=workspace)
+        if not pid or not colors:
+            return None
+        # A seed-selected CNS palette may be rotated, so its original roles do not apply.
+        if name != "random" and pid in renderer.CNS_PALETTES:
+            return renderer.CNS_PALETTES[pid]
+        return {"id": pid, "colors": colors}
+    result = get_cns_palette(f"cns:{discipline}")
+    if not result.get("ok"):
+        result = get_cns_palette("cns:nature")
+    return result.get("palette")
+
+
+def _plan_recipes(
+    query: str, plan: dict[str, Any], composite: str | None, workspace: Path | None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Match explicitly requested types independently. A recipe is a reference, not a render."""
+    def matches(term: str, limit: int | None = 20) -> list[dict[str, Any]]:
+        return search_recipes(term, limit=limit, code_only=True, workspace=workspace)["items"]
+
+    pinned = plan.get("figure_recipes", [])
+    groups = plan.get("figure_groups", [])
+    purposes = plan.get("figure_purposes", [])
+    labels = [] if plan["figure_types"] == ["auto"] else plan["figure_types"]
+    if pinned or groups or purposes or labels:
+        candidates = matches("", None)
+        if not pinned and query:
+            candidates = matches(query, None) + candidates
+        recipes = []
+        missing = []
+        if labels:
+            from . import gallery
+
+            # Resolve catalog names against the whole index first. Falling back
+            # to synonyms after filtering can substitute a violin for a boxplot.
+            allowed = set()
+            for label in labels:
+                term = label.casefold()
+                ids = gallery.recipe_ids_for_label(label)
+                if ids is not None:
+                    items = [it for it in candidates if it["recipe"] in ids]
+                else:
+                    items = matches(label, None)
+                if not items:
+                    missing.append(label)
+                    continue
+                allowed.update(it["recipe"] for it in items)
+                if not pinned or plan.get("figure_name"):
+                    def rank(item):
+                        names = [item["name"].casefold(), item["en"].casefold()]
+                        return (term in names, any(n.startswith(term) for n in names),
+                                any(term in n for n in names), "3d" not in names[1])
+
+                    recipes.append(dict(max(items, key=rank), requested_type=label))
+            if plan.get("figure_name"):
+                return recipes, missing
+            candidates = [it for it in candidates if it["recipe"] in allowed]
+        if pinned:
+            return candidates, missing
+        # A single group can support several purposes, and vice versa. Add
+        # only the missing representatives within the confirmed intersection.
+        for field, selected in (("group", groups), ("fit", purposes)):
+            covered = {it[field] for it in recipes}
+            first = {}
+            for item in candidates:
+                first.setdefault(item[field], item)
+            recipes.extend(first[key] for key in selected if key not in covered and key in first)
+        return recipes, missing
+
+    recipes = matches(query, max(20, plan["figure_variants"]))
+    if composite:
+        selected = next((item for item in recipes if item["recipe"] == composite), None)
+        if selected:
+            recipes.remove(selected)
+            recipes.insert(0, selected)
+        else:
+            recipes[:0] = matches(composite, 1)
+    return recipes[:max(5, plan["figure_variants"])], []
+
+
 def plan_figure_pack(
     query: str,
     *,
@@ -1049,64 +1456,97 @@ def plan_figure_pack(
     discipline: str = "",
     scene: str = "",
     include_contact_sheet: bool = False,
+    figure_name: str = "",
     workspace: Path | None = None,
 ) -> dict[str, Any]:
     """One-stop figure router: returns triplet blueprint, recipes, CNS playbooks, templates & audited palette."""
+    from . import visual
+
     t_type = (task_type or "").strip().lower()
     if t_type not in _TASK_TYPE_RULES:
         t_type = _infer_task_type(query)
     disc = (discipline or "").strip().lower() or _infer_discipline(query)
     cfg = _TASK_TYPE_RULES[t_type]
 
-    # 1. Recipes (always promote task's golden triplet composite recipe to index 0)
-    rec_res = search_recipes(query, limit=6, code_only=True)
-    recipes_list = list(rec_res.get("items", []))
-    triplet_ref = cfg["triplet_recipe"]
-    existing_idx = next((i for i, it in enumerate(recipes_list) if it.get("recipe") == triplet_ref), None)
-    if existing_idx is not None:
-        if existing_idx > 0:
-            recipes_list.insert(0, recipes_list.pop(existing_idx))
+    spec = config.project_spec(workspace)
+    try:
+        plan = _rendering_plan(spec, figure_name)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc), "unresolved_selections": {"figures": [str(exc)]}}
+    single = plan.get("figure_layout") == "single_panel_only"
+    auto = (plan["figure_types"] == ["auto"]
+            and not any(plan.get(key) for key in ("figure_purposes", "figure_groups", "figure_recipes"))
+            and not re.fullmatch(r"[A-Za-z]+ #\d+", query.strip()))
+    triplet_ref = cfg["triplet_recipe"] if auto and not single and not (figure_name or plan["figures"]) else None
+    recipes_list, missing_types = _plan_recipes(query, plan, triplet_ref, workspace)
+    if triplet_ref:
+        roles = dict(cfg["triplet_blueprint"])
+        manifest = f"- fig_q1_{t_type}_triplet [3-panel] [RESULT+COMPARE+VALIDATE] — {triplet_ref}"
     else:
-        t_cat, t_num = triplet_ref.split("#")
-        t_code = get_recipe_code(t_cat.strip(), int(t_num.strip()))
-        if t_code.get("ok"):
-            recipes_list.insert(0, {
-                "recipe": triplet_ref,
-                "category": t_cat.strip(),
-                "number": int(t_num.strip()),
-                "name": f"{t_type} 三件套黄金组合模板",
-                "code_available": True,
-                "thumb_path": t_code.get("thumb_path"),
-            })
+        roles = {"RESULT": "核心模型结果", "COMPARE": "基准或情景对比", "VALIDATE": "误差与稳健性检验"}
+        manifest = "\n".join(f"- fig_q1_{role.lower()} [{role}] — {desc}" for role, desc in roles.items())
+    if plan.get("figure_roles") == "triplet_plus_eda":
+        roles["EDA"] = "数据分布与异常值探索"
+        manifest += "\n- fig_q1_eda [EDA] — 数据分布与异常值探索"
 
-    # 2. CNS multi-panel layout playbooks (with optional 3x2 contact sheet)
-    cns_res = search_cns_references(
-        query,
-        section="results" if t_type != "mechanism" else "all",
-        discipline=disc,
-        pattern=cfg["cns_pattern"],
-        panels=2,
-        limit=4,
-        include_contact_sheet=include_contact_sheet,
-        workspace=workspace,
-    )
-    if cns_res.get("returned", 0) == 0:
+    cns_res = {}
+    reference_ids = plan.get("reference_ids", [])
+    domain = plan["reference_domain"]
+    if plan.get("figure_reference") != "none" and domain != "ai" and reference_ids:
         cns_res = search_cns_references(
-            query,
-            discipline=disc,
-            limit=4,
-            include_contact_sheet=include_contact_sheet,
-            workspace=workspace,
+            "", limit=len(reference_ids), include_contact_sheet=include_contact_sheet, workspace=workspace,
         )
+    elif plan.get("figure_reference") != "none" and domain != "ai":
+        for filters in (
+            {"section": "results" if t_type != "mechanism" else "all",
+             "pattern": cfg["cns_pattern"], "panels": 0 if single else 2},
+            {},
+        ):
+            cns_res = search_cns_references(
+                query, discipline=disc, limit=4, include_contact_sheet=include_contact_sheet,
+                workspace=workspace, **filters,
+            )
+            if cns_res.get("returned"):
+                break
 
-    # 3. HTML/Draw.io diagram templates
-    tpl_res = search_figure_templates(f"{query} {cfg['diagram_query']}", scene=scene, limit=3)
+    references = _selected_references(plan, cns_res.get("items", []), domain)
+    pinned_templates = plan.get("diagram_templates", [])
+    tpl_res = search_figure_templates(
+        "" if pinned_templates else f"{query} {cfg['diagram_query']}", scene="" if pinned_templates else scene,
+        palette=plan["resolved_diagram_palette"], limit=len(pinned_templates) or 3, workspace=workspace,
+    )
+    pal = _recommended_project_palette(spec, workspace, disc)
+    is_cns = bool(pal and pal.get("roles"))
+    target = plan.get("figure_plan", {})
+    review = visual.inspect_visual(
+        colors=(pal or {}).get("colors") or None, chart_types=plan["figure_types"],
+        data_profile=target.get("data_profile"), series_count=target.get("series_count"),
+        background="#F7F8FA" if plan.get("figure_style_custom", {}).get("bg") == "graytint" else "#FFFFFF",
+    )
+    if figure_name:
+        manifest = f"- {figure_name} — {target.get('purpose', query)}"
+        if plan["figure_types"] == ["auto"]:
+            recommended = review.get("suitability", {}).get("recommended_groups", [])
+            if recommended:
+                # Retain explicit filters on the entire collection, then rank by fit.
+                pool = search_recipes("", workspace=workspace, code_only=True, limit=None)["items"]
+                recipes_list = [r for key in recommended for r in pool if r["group"] == key] + recipes_list
+            chosen = {}
+            for row in recipes_list:
+                chosen.setdefault(row["group"], row)
+            recipes_list = list(chosen.values())[:target["variants"]]
+    elif plan["figures"]:
+        manifest = "\n".join(f"- {key} — {row.get('purpose', query)}" for key, row in plan["figures"].items())
 
-    # 4. Offline WCAG/grayscale-audited CNS palette
-    pal_res = get_cns_palette(f"cns:{disc}")
-    if not pal_res.get("ok"):
-        pal_res = get_cns_palette("cns:nature")
-    pal = pal_res.get("palette") if pal_res.get("ok") else None
+    hint = ""
+    if t_type == "mechanism" and (spec is None or plan.get("figure_3d_mode") == "layered_overlay"):
+        external = spec is None or plan.get("ai_diagram_opt_in") == "external_if_configured"
+        base = "`mma figure gen-image --style paper-3d-clean-base`" if external else "a local base image"
+        pptx = " --export-pptx" if spec is None or plan.get("editable_pptx") else ""
+        hint = (f"For 2.5D/3D mechanism illustrations, use {base} -> "
+                f"`mma figure grid-overlay` -> `mma figure build-3d-overlay --export-pdf{pptx}`.")
+    elif t_type == "mechanism" and triplet_ref:
+        roles["RESULT"] = "时空场等高线阴影或相轨迹 (advanced #44 / competition #14)"
 
     pal_css: dict[str, str] | None = None
     if pal:
@@ -1124,33 +1564,56 @@ def plan_figure_pack(
             "--mh-bg": roles_d.get("background") or "#FFFFFF",
         }
 
+    unresolved = {"figure_types": missing_types} if missing_types else {}
+    for field, key, records in (
+        ("figure_recipes", "recipe", recipes_list),
+        ("figure_groups", "group", recipes_list),
+        ("figure_purposes", "fit", recipes_list),
+        ("diagram_templates", "id", tpl_res.get("items", [])),
+        ("reference_ids", "id", references),
+    ):
+        # Cross-project filters define an allowed set. No individual target
+        # must contain every recipe requested for the entire paper.
+        if figure_name and field in {"figure_recipes", "figure_groups", "figure_purposes"}:
+            continue
+        found = {item[key] for item in records}
+        missing = [name for name in plan.get(field, []) if name not in found]
+        if missing:
+            unresolved[field] = missing
+    if not recipes_list and (plan.get("figure_groups") or plan.get("figure_purposes")):
+        unresolved["recipe_filters"] = "No recipe matches the confirmed types, layout, groups and purposes."
+    detail = " · ".join(f"{key} = {', '.join(value) if isinstance(value, list) else value}"
+                        for key, value in unresolved.items())
     return {
-        "ok": True,
+        "ok": not unresolved,
+        **({"error": f"Some confirmed selections are unavailable or incompatible. {detail}",
+            "unresolved_selections": unresolved} if unresolved else {}),
         "query": query,
+        "rendering_plan": plan,
+        "visual_check": review,
         "detected_task_type": t_type,
         "detected_discipline": disc,
         "triplet_blueprint": {
             "recommended_composite_recipe": triplet_ref,
-            "roles": cfg["triplet_blueprint"],
-            "manifest_hint": f"- fig_q1_{t_type}_triplet [3-panel] [RESULT+COMPARE+VALIDATE] — {triplet_ref}",
+            "roles": roles,
+            "manifest_hint": manifest,
         },
-        "recipes": recipes_list[:5],
-        "cns_playbooks": cns_res.get("items", [])[:4],
+        "recipes": recipes_list,
+        "selected_references": references,
+        "cns_playbooks": ([ref for ref in references if ref["domain"] == "cns"]
+                          if reference_ids else cns_res.get("items", [])),
         "cns_contact_sheet": cns_res.get("contact_sheet_path"),
-        "diagram_templates": tpl_res.get("items", [])[:3],
+        "diagram_templates": tpl_res.get("items", []),
         "recommended_palette": {
             "id": pal["id"],
             "colors": pal.get("colors", []),
             "roles": pal.get("roles", {}),
             "colorblind_safe": bool(pal.get("colorblind_safe")),
-            "python_usage": f"use_cns_palette('{pal['id']}')",
-            "html_usage": f"plot_utils.cns_css_vars('{pal['id']}')",
+            "python_usage": f"use_cns_palette('{pal['id']}')" if is_cns else "setup_style()",
+            "html_usage": f"plot_utils.cns_css_vars('{pal['id']}')" if is_cns else "",
             "css_vars": pal_css,
         } if pal else None,
-        "editable_3d_hint": (
-            "For 2.5D/3D mechanism illustrations, use `mma figure gen-image --style paper-3d-clean-base` -> "
-            "`mma figure grid-overlay` -> `mma figure build-3d-overlay --export-pdf --export-pptx`."
-        ) if t_type == "mechanism" else "",
+        "editable_3d_hint": hint,
     }
 
 

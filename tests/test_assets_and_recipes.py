@@ -11,7 +11,7 @@ KIT_ROOT = Path(__file__).resolve().parents[1]
 if str(KIT_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(KIT_ROOT / "src"))
 
-from mathagent_kit import assets, paths, runtime  # noqa: E402
+from mathagent_kit import assets, gallery, paths, runtime  # noqa: E402
 
 
 def test_all_274_recipes_have_runnable_code():
@@ -19,19 +19,22 @@ def test_all_274_recipes_have_runnable_code():
     assert res["total_matched"] == 274
     assert "journal" in res["code_categories"]
 
-    # Check journal #1, #42, #100, #156 and new advanced #36..#44 extraction & AST validity
-    for cat, num in (
-        ("journal", 1), ("journal", 42), ("journal", 100), ("journal", 156),
-        ("advanced", 36), ("advanced", 37), ("advanced", 38), ("advanced", 39), ("advanced", 40),
-        ("advanced", 41), ("advanced", 42), ("advanced", 43), ("advanced", 44),
-    ):
+    keys = list(gallery.by_id("recipes"))
+    assert len(keys) == res["total_matched"]
+    for key in keys:
+        cat, num = key.split(" #")
         rec = assets.get_recipe_code(cat, num)
         assert rec["ok"] is True, f"{cat} #{num} failed: {rec}"
         m = re.search(r"```python\n([\s\S]+?)```", rec["markdown"])
         assert m, f"{cat} #{num} missing python code block"
-        ast.parse(m.group(1))
-        if cat == "advanced" and num >= 36:
-            assert rec["thumb_path"] and Path(rec["thumb_path"]).is_file()
+        tree = ast.parse(m.group(1))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.If, ast.IfExp)) and isinstance(node.test, ast.Compare):
+                if isinstance(node.test.left, ast.Constant):
+                    # A constant data type compared against a hard-coded name hid
+                    # copies of networkx demos even when the ASTs looked unique.
+                    assert any(isinstance(n, (ast.Name, ast.Call)) for n in ast.walk(node.test)), key
+        assert rec["thumb_path"] and Path(rec["thumb_path"]).is_file()
 
     # Check get_recipe.py CLI also resolves journal recipes
     proc = runtime.run_python_script(
@@ -75,3 +78,19 @@ def test_figure_template_retrieval_and_profiles():
     profiles = assets.list_docx_profiles()
     ids = {p["id"] for p in profiles}
     assert {"competition_zh", "competition_mcm", "stats_zh"}.issubset(ids)
+
+
+def test_every_gallery_recipe_has_independent_code():
+    assert gallery.browse("recipes")["total"] == 274
+    assert not assets._recipe_examples()
+    import hashlib
+    from PIL import Image
+    seen = {}
+    for key in gallery.by_id("recipes"):
+        path = paths.RECIPE_GALLERY_DIR / "thumb" / (key.replace(" #", "-") + ".webp")
+        with Image.open(path) as image:
+            digest = hashlib.sha256(image.convert("RGB").tobytes()).digest()
+        assert digest not in seen, (key, seen.get(digest))
+        seen[digest] = key
+    assert "shared_example" not in assets.get_recipe_code("journal", 42)
+    assert "shared_example" not in assets.get_recipe_code("journal", 79)

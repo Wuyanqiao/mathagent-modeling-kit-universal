@@ -9,11 +9,260 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, ai_refine, assets, config, dashboard, decisions, eval_judge, experiments, gates, installer, mechanism_overlay, modeling_kb, optional_figures, paths, pptx_export, progress, reviewer, runtime, setup_all, workspace
+from . import evidence, execution, interfaces, registry, visual
+from . import __version__, ai_refine, assets, config, decisions, eval_judge, experiments, figure_variants, gallery, gates, intake, installer, mechanism_overlay, modeling_kb, paths, pptx_export, progress, reviewer, runtime, setup_all, workspace
 
 
 def _print_json(data: Any) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _load_json_object_file(path_str: str, *, label: str = "JSON file") -> tuple[dict[str, Any] | None, str | None]:
+    """Read and validate a UTF-8 (with optional BOM) JSON object file or '-' stdin."""
+    raw_path = (path_str or "").strip()
+    if not raw_path:
+        return None, f"{label} path is empty."
+    if raw_path == "-":
+        try:
+            text = sys.stdin.read()
+        except OSError as exc:
+            return None, f"Failed to read {label} from stdin: {exc}"
+        source_desc = "stdin"
+    else:
+        p = Path(raw_path).expanduser()
+        if not p.exists():
+            return None, f"{label} not found: {p}"
+        if not p.is_file():
+            return None, f"{label} is not a file: {p}"
+        try:
+            text = p.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as exc:
+            return None, f"Failed to read {label} '{p}': {exc}"
+        source_desc = str(p)
+
+    if not text.strip():
+        return None, f"{label} is empty: {source_desc}"
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        return None, f"Invalid JSON in {label} '{source_desc}': {exc.msg} (line {exc.lineno}, col {exc.colno})"
+    if not isinstance(data, dict):
+        return None, f"{label} must contain a JSON object, got {type(data).__name__}: {source_desc}"
+    return data, None
+
+
+def _format_intake_checklist(intake_doc: dict[str, Any]) -> str:
+    """Render a readable, grouped startup intake checklist with all choices and confirmation guidance."""
+    def _fmt_val(val: Any) -> str:
+        if isinstance(val, (bool, list, dict, int, float)):
+            return json.dumps(val, ensure_ascii=False)
+        return str(val)
+
+    lines: list[str] = []
+    ready = bool(intake_doc.get("ready"))
+    confirmed = bool(intake_doc.get("confirmed"))
+    use_defaults = bool(intake_doc.get("use_defaults"))
+    lines.append(
+        f"Startup Intake Checklist (ready={'yes' if ready else 'no'}, "
+        f"confirmed={'yes' if confirmed else 'no'}, use_defaults={'yes' if use_defaults else 'no'})"
+    )
+
+    if intake_doc.get("summary"):
+        lines.append(f"  Summary  : {intake_doc['summary']}")
+
+    core_fields = intake_doc.get("core_required_fields") or []
+    if core_fields:
+        lines.append(
+            "  Core Req : "
+            + ", ".join(str(x) for x in core_fields)
+            + " (always required even when use_defaults=true)"
+        )
+
+    supplied = [str(x) for x in (intake_doc.get("supplied") or [])]
+    defaulted = [str(x) for x in (intake_doc.get("defaulted") or [])]
+    if supplied:
+        lines.append("  Supplied : " + ", ".join(supplied))
+    if defaulted:
+        lines.append("  Defaulted: " + ", ".join(defaulted))
+
+    missing = intake_doc.get("missing") or []
+    if missing:
+        lines.append("  Missing  : " + ", ".join(str(x) for x in missing))
+
+    errors = intake_doc.get("errors") or []
+    if errors:
+        lines.append("  Errors   :")
+        for err in errors:
+            if isinstance(err, dict):
+                fld = err.get("field") or err.get("key") or ""
+                code = err.get("code") or ""
+                msg = err.get("message") or err.get("error") or json.dumps(err, ensure_ascii=False)
+                code_s = f" [{code}]" if code else ""
+                prefix = f"{fld}{code_s}: " if fld else ""
+                lines.append(f"    - {prefix}{msg}")
+            else:
+                lines.append(f"    - {err}")
+
+    answers = intake_doc.get("answers") if isinstance(intake_doc.get("answers"), dict) else {}
+    supplied_set = set(supplied)
+    defaulted_set = set(defaulted)
+    questions = intake_doc.get("questions") or []
+
+    def _render_question(idx: int, q: Any) -> None:
+        if not isinstance(q, dict):
+            lines.append(f"  {idx}. {q}")
+            return
+        key = str(q.get("key") or q.get("id") or q.get("field") or f"item_{idx}")
+        label = str(q.get("label") or q.get("title") or "").strip()
+        prompt = str(q.get("prompt") or q.get("question") or "").strip()
+        req_when = str(q.get("required_when") or "").strip()
+        if q.get("required"):
+            req_tag = " [required]"
+        elif req_when:
+            req_tag = f" [required when {req_when}]"
+        else:
+            req_tag = ""
+        status = str(q.get("status") or "").strip()
+        status_tag = f" [{status}]" if status else ""
+
+        heading = label or prompt or key
+        lines.append(f"  {idx}. [{key}]{req_tag}{status_tag} {heading}")
+        if prompt and prompt != heading:
+            lines.append(f"     {prompt}")
+
+        raw_choices = q.get("choices") or q.get("options") or q.get("enum") or []
+        choice_labels = q.get("choice_labels") if isinstance(q.get("choice_labels"), dict) else {}
+        if raw_choices:
+            choice_entries: list[tuple[str, str]] = []
+            for c in raw_choices:
+                if isinstance(c, dict):
+                    val = c.get("value") if c.get("value") is not None else c.get("id", "")
+                    val_s = json.dumps(val, ensure_ascii=False) if isinstance(val, bool) else str(val)
+                    lbl = str(c.get("label") or c.get("name") or "").strip()
+                else:
+                    val_s = json.dumps(c, ensure_ascii=False) if isinstance(c, bool) else str(c)
+                    lbl = str(choice_labels.get(val_s) or choice_labels.get(str(c)) or "").strip()
+                choice_entries.append((val_s, lbl))
+
+            has_labels = any(lbl and lbl != val_s for val_s, lbl in choice_entries)
+            if has_labels or len(choice_entries) > 4:
+                lines.append(f"     Choices ({len(choice_entries)}):")
+                for val_s, lbl in choice_entries:
+                    if lbl and lbl != val_s:
+                        lines.append(f"       - {val_s}: {lbl}")
+                    else:
+                        lines.append(f"       - {val_s}")
+            else:
+                lines.append("     Choices: " + ", ".join(val_s for val_s, _ in choice_entries))
+
+            if key == "figure_palette":
+                lines.append("     CNS Shorthands: " + ", ".join(intake.CNS_PALETTE_SHORTHANDS))
+        elif choice_labels:
+            lines.append("     Accepted / Examples:")
+            for val_k, lbl in choice_labels.items():
+                lines.append(f"       - {val_k}: {lbl}")
+
+        if "default" in q and q["default"] not in (None, ""):
+            lines.append(f"     Default: {_fmt_val(q['default'])}")
+        elif q.get("required_without_default") and q.get("required"):
+            lines.append("     Default: (none — must be provided explicitly)")
+
+        cur_val = q.get("value") if "value" in q else answers.get(key)
+        if cur_val is not None and cur_val != "" and (cur_val != [] or key in supplied_set or key in defaulted_set):
+            lines.append(f"     Current: {_fmt_val(cur_val)}")
+
+        for dim, values in q.get("dimensions", {}).items():
+            lines.append(f"     {gallery.DIMENSIONS[dim][0]} ({dim})  {' / '.join(values)}")
+        if q.get("notes"):
+            lines.append(f"     Note   : {q['notes']}")
+
+    if questions:
+        groups = [g for g in (intake_doc.get("groups") or []) if isinstance(g, dict)]
+        q_by_key: dict[str, dict[str, Any]] = {}
+        for q in questions:
+            if isinstance(q, dict):
+                qk = q.get("key") or q.get("id") or q.get("field")
+                if qk is not None:
+                    q_by_key[str(qk)] = q
+
+        idx_counter = 0
+        if groups:
+            rendered_keys: set[str] = set()
+            for grp in groups:
+                g_title = str(grp.get("title") or grp.get("id") or "Group")
+                g_desc = str(grp.get("description") or "").strip()
+                g_keys = [str(k) for k in (grp.get("question_keys") or [])]
+                if not g_keys and grp.get("id"):
+                    gid = str(grp["id"])
+                    g_keys = [
+                        str(q.get("key"))
+                        for q in questions
+                        if isinstance(q, dict) and str(q.get("group") or "") == gid and q.get("key")
+                    ]
+                grp_questions = [q_by_key[k] for k in g_keys if k in q_by_key and k not in rendered_keys]
+                if not grp_questions:
+                    continue
+                lines.append("")
+                lines.append(f"== {g_title} ==")
+                if g_desc:
+                    lines.append(f"  {g_desc}")
+                for q in grp_questions:
+                    idx_counter += 1
+                    rendered_keys.add(str(q.get("key") or q.get("id") or q.get("field")))
+                    _render_question(idx_counter, q)
+
+            leftover = [
+                q for q in questions
+                if not isinstance(q, dict) or str(q.get("key") or q.get("id") or q.get("field") or "") not in rendered_keys
+            ]
+            if leftover:
+                lines.append("")
+                lines.append("== Additional Questions ==")
+                for q in leftover:
+                    idx_counter += 1
+                    _render_question(idx_counter, q)
+        else:
+            lines.append("")
+            lines.append("== Questions ==")
+            for q in questions:
+                idx_counter += 1
+                _render_question(idx_counter, q)
+
+    lines.append("")
+    lines.append("== Confirmation & Next Step ==")
+    next_step = str(
+        intake_doc.get("next_action")
+        or 'Confirm all answers with the user, set "confirmed": true ONLY after explicit confirmation, '
+        "and run `mma init <workspace> --intake <intake.json>`."
+    )
+    lines.append(f"  Next Step: {next_step}")
+    lines.append("  Confirmation Guide:")
+    lines.append(
+        "    1. Supply all core required fields explicitly: preset, title, problem_scope ('all' or e.g. '1,2'), "
+        "and data_source (local path, or 'pasted' / 'none' / 'workspace_data')."
+    )
+    lines.append(
+        "    2. Provide template_path for custom templates. When figure_variants > 1, "
+        "specify suffix-free figure stems in variant_targets (e.g. [\"fig_q1_result\"])."
+    )
+    lines.append(
+        '    3. Either answer every remaining option explicitly and set "confirmed": true, OR after reviewing the shown '
+        'recommended defaults above, explicitly set both "use_defaults": true and "confirmed": true.'
+    )
+    lines.append(
+        '    4. Set "confirmed": true ONLY after explicit user confirmation (partial replies never apply silent defaults; '
+        "never put API keys/secrets in intake — manage optional credentials separately via `mma config list`)."
+    )
+    lines.append(
+        "    5. Validate with `mma intake --answers <intake.json>`, then initialize with "
+        "`mma init <workspace> --intake <intake.json>`."
+    )
+    receipt = intake_doc.get("confirmation", {})
+    if receipt.get("ask_next"):
+        lines.append("本轮先确认  " + "、".join(receipt["ask_next"]))
+    for message in receipt.get("visual_warnings", []) + receipt.get("deferred_decisions", []):
+        lines.append(f"- {message}")
+    return "\n".join(lines)
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
@@ -149,43 +398,165 @@ def _cmd_presets(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_init(args: argparse.Namespace) -> int:
-    res = workspace.init_workspace(
-        Path(args.workspace),
-        preset=args.preset,
-        title=args.title or "",
-        copy_utils=not args.no_utils,
-        figure_style=args.figure_style,
-        diagram_engine=args.diagram_engine,
-        run_mode=args.run_mode,
-        preview_mode=args.preview_mode,
-        preview_port=args.preview_port,
-        subagent_mode=args.subagent_mode,
-        start_preview=args.start_preview,
-        data_source=args.data_source or "",
-        fast_mode=args.fast,
-        bigdata=args.bigdata,
-        problem_scope=args.problem_scope or "",
-        copy_data=not args.no_copy_data,
-    )
+def _cmd_capabilities(args):
+    result = interfaces.check() if args.check else registry.browse(
+        args.section,query=args.query,offset=args.offset,limit=args.limit)
+    if args.json or args.check or not result["ok"]:
+        _print_json(result)
+    else:
+        print(f"{result['section']} · 共 {result['total']} 项")
+        for row in result["items"]:
+            print(f"{row['id']}  {row['name']}  {row.get('total',row.get('description',''))}  {row['mcp']}")
+        if result["next_offset"] is not None:
+            print(f"下一页请加 --offset {result['next_offset']}")
+    return 0 if result["ok"] else 1
+
+
+def _cmd_workflow(args):
+    payload = {}
+    if args.payload:
+        payload, error = _load_json_object_file(args.payload,label="action payload")
+        if error:
+            _print_json({"ok":False, "error":error})
+            return 1
+    if args.command == "figure":
+        unknown = sorted(set(payload) - visual.INSPECT_SCHEMA["properties"].keys())
+        result = ({"ok": False, "error": "未知检查参数 " + ", ".join(unknown)}
+                  if unknown else visual.inspect_visual(**payload))
+    else:
+        result = interfaces.project_action(args.command, args.workspace, args.action, payload)
+    _print_json(result)
+    return 0 if result.get("ok") else 1
+
+
+def _cmd_intake(args: argparse.Namespace) -> int:
+    answers_data: dict[str, Any] | None = None
+    if args.answers:
+        answers_data, err = _load_json_object_file(args.answers, label="answers file")
+        if err:
+            payload = {
+                "ok": False,
+                "ready": False,
+                "error": err,
+                "intake": intake.describe_intake(None),
+            }
+            if args.json:
+                _print_json(payload)
+            else:
+                print(f"Error: {err}", file=sys.stderr)
+                print(_format_intake_checklist(payload["intake"]))
+            return 1
+
+    overrides = {k[7:]:v for k,v in vars(args).items() if k.startswith("answer_")}
+    if overrides:
+        answers_data = {**(answers_data or {}),**overrides}
+    res = intake.describe_intake(answers_data)
     if args.json:
         _print_json(res)
     else:
+        print(_format_intake_checklist(res))
+    return 0 if res.get("ok", True) else 1
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    intake_data: dict[str, Any] | None = None
+    if args.intake:
+        intake_data, err = _load_json_object_file(args.intake, label="intake file")
+        if err:
+            payload = {
+                "ok": False,
+                "error": err,
+                "intake": intake.describe_intake(None),
+            }
+            if args.json:
+                _print_json(payload)
+            else:
+                print(f"Error: {err}", file=sys.stderr)
+                print(_format_intake_checklist(payload["intake"]))
+            return 1
+
+    res = workspace.init_workspace(
+        Path(args.workspace),
+        intake=intake_data,
+        copy_utils=not args.no_utils,
+    )
+    if not res.get("ok"):
+        if not isinstance(res.get("intake"), dict):
+            res = {
+                **res,
+                "ok": False,
+                "intake": intake.describe_intake(intake_data),
+            }
+        if args.json:
+            _print_json(res)
+        else:
+            print(
+                f"Error: {res.get('error') or 'Workspace initialization blocked: incomplete or unconfirmed startup intake.'}",
+                file=sys.stderr,
+            )
+            print(_format_intake_checklist(res["intake"]))
+        return 1
+
+    if args.json:
+        _print_json(res)
+    else:
+        spec = res.get("spec") or {}
+        spec_intake = spec.get("intake") if isinstance(spec.get("intake"), dict) else {}
+        fig_types = spec.get("figure_types") or spec_intake.get("figure_types") or ["auto"]
+        fig_variants = spec.get("figure_variants") or spec_intake.get("figure_variants") or 1
+        variant_targets = spec.get("variant_targets") or spec_intake.get("variant_targets") or []
+        vt_str = f", targets={','.join(str(x) for x in variant_targets)}" if variant_targets else ""
         print(f"Initialized competition workspace: {res['workspace']}")
-        print(f"  Preset    : {res['preset']} ({res['spec']['name']})")
-        print(f"  Mode      : {res['spec']['output_mode']} ({res['spec']['language']}) | Run={args.run_mode} | Subagent={res['spec']['subagent_mode']} | Fast={args.fast}")
-        print(f"  Figures   : style={args.figure_style}, diagram={args.diagram_engine}, optional_pool=0..{res['spec'].get('optional_figure_budget', 5)}")
-        print(f"  Template  : {res['template_files_copied']} files copied")
-        print(f"  _utils    : {res['utils_files_copied']} helper files synced (+{res.get('html_templates_copied', 0)} HTML templates)")
+        print(f"  Preset    : {res['preset']} ({spec.get('name', '')})")
+        print(
+            f"  Mode      : {spec.get('output_mode', '')} ({spec.get('language', '')}) "
+            f"| Run={spec.get('run_mode', '')} | Subagent={spec.get('subagent_mode', '')} "
+            f"| Fast={bool(spec.get('fast_mode', False))} | BigData={bool(spec.get('bigdata', False))}"
+        )
+        print(
+            f"  Figures   : style={spec.get('figure_style', '')}, diagram={spec.get('diagram_engine', '')}, "
+            f"types={','.join(str(x) for x in fig_types)}, variants={fig_variants}{vt_str}"
+        )
+        print(f"  Template  : {res.get('template_files_copied', 0)} files copied")
+        print(f"  _utils    : {res.get('utils_files_copied', 0)} helper files synced (+{res.get('html_templates_copied', 0)} HTML templates)")
+        for note in res.get("gallery_migration", {}).get("guidance", []):
+            print(f"  图库升级    {note}")
         if res.get("data_files_copied"):
             print(f"  Data      : {res['data_files_copied']} files copied into data/")
-        print(f"  Guides    : {', '.join(res['guides_created'])}")
-        url = res.get("preview_url") or f"http://127.0.0.1:{res['spec'].get('preview_port', 18765)}/"
-        if res.get("preview") and res["preview"].get("url"):
-            print(f"  Preview   : {res['preview']['url']} (running silently in background; open manually anytime)")
-        else:
-            print(f"  Preview   : {url} (silent port configured; run `mma preview . --port {res['spec'].get('preview_port', 18765)} --background` to start)")
+        if res.get("guides_created"):
+            print(f"  Guides    : {', '.join(res['guides_created'])}")
     return 0
+
+
+def _cmd_figure_catalog(args: argparse.Namespace) -> int:
+    default_limit = 100 if args.section == "palettes" else 20
+    result = gallery.browse(args.section, query=args.query, category=args.category, fit=args.fit,
+                            group=args.group, palette=args.palette, engine=args.engine,
+                            limit=args.limit if args.limit is not None else default_limit, offset=args.offset)
+    if args.json:
+        _print_json(result)
+    elif not result["ok"]:
+        print(result["error"], file=sys.stderr)
+    else:
+        print(f"{args.section}  ·  {result['total']} 项" + (f"  ·  {result['field']}" if result["field"] else ""))
+        if result.get("guide_path"):
+            print(f"编号对照图  {result['guide_path']}")
+        if result.get("categories"):
+            print("全部分类  " + " · ".join(f"{c['name']} ({c['id']}, {c['total']})" for c in result["categories"]))
+        for item in result["items"]:
+            detail = item.get("total") or " ".join(item.get("colors", [])) or item.get("labels") or item.get("when") or item.get("note") or " / ".join(item.get("engines", []))
+            print(f"  {item['number']:>3}  {item['id']}  {item['name']}  {detail}")
+            if item.get("choices"):
+                print("       " + " / ".join(item["choices"]))
+            if item.get("shared_example"):
+                print(f"       共用基础示例 {item['shared_example']}，用实际数据适配所选细节。")
+            if item.get("thumb_path"):
+                print(f"       {item['thumb_path']}")
+        if result["next_offset"] is not None:
+            print(f"下一页沿用筛选条件，改用 --offset {result['next_offset']}")
+        if args.section == "overview":
+            print("展开目录用 mma figure catalog <目录名>。可加 --query 关键词、--limit 数量和 --json。")
+    return 0 if result["ok"] else 1
 
 
 def _cmd_recipe_search(args: argparse.Namespace) -> int:
@@ -193,15 +564,22 @@ def _cmd_recipe_search(args: argparse.Namespace) -> int:
         " ".join(args.query),
         category=args.category or "",
         fit=args.fit or "",
+        group=args.group,
+        workspace=Path(args.workspace),
         limit=args.limit,
         code_only=args.code_only,
     )
     if args.json:
         _print_json(res)
-        return 0
+        return 0 if res.get("ok", True) else 1
+    if not res.get("ok", True):
+        print(res.get("error", "Invalid gallery selection."), file=sys.stderr)
+        return 1
     print(f"Matched {res.get('total_matched', 0)} recipes (showing {res.get('returned', 0)}):")
     for it in res.get("items", []):
         flag = "code" if it["code_available"] else "thumb-only"
+        if it.get("shared_example"):
+            flag += ", 共用示例 " + it["shared_example"]
         print(f"  {it['recipe']:16s} [{it['fit']:6s}] ({flag}) {it['name']} / {it['en']} — {it['when']}")
     return 0
 
@@ -214,6 +592,8 @@ def _cmd_recipe_get(args: argparse.Namespace) -> int:
     if not res.get("ok"):
         print(f"Error: {res.get('error')}", file=sys.stderr)
         return 1
+    if res.get("example_note"):
+        print(res["example_note"])
     print(res["markdown"])
     return 0
 
@@ -224,11 +604,15 @@ def _cmd_figure_search(args: argparse.Namespace) -> int:
         scene=args.scene or "",
         category=args.category or "",
         palette=args.palette,
+        workspace=Path(args.workspace),
         limit=args.limit,
     )
     if args.json:
         _print_json(res)
-        return 0
+        return 0 if res.get("ok", True) else 1
+    if not res.get("ok", True):
+        print(res.get("error", "Invalid gallery selection."), file=sys.stderr)
+        return 1
     print(f"Matched {res.get('total_matched', 0)} diagram templates (showing {res.get('returned', 0)}):")
     for it in res.get("items", []):
         fmts = "/".join(x for x, ok in (("drawio", it["has_drawio"]), ("html", it["has_html"])) if ok)
@@ -237,10 +621,11 @@ def _cmd_figure_search(args: argparse.Namespace) -> int:
 
 
 def _cmd_figure_recommend(args: argparse.Namespace) -> int:
-    ws = Path(args.workspace) if args.workspace else None
+    ws = Path(args.workspace or ".").resolve()
     res = assets.plan_figure_pack(
         " ".join(args.query),
         task_type=args.task_type or "",
+        figure_name=args.figure_name,
         discipline=args.discipline or "",
         scene=args.scene or "",
         include_contact_sheet=bool(args.contact_sheet),
@@ -249,18 +634,34 @@ def _cmd_figure_recommend(args: argparse.Namespace) -> int:
     if args.json:
         _print_json(res)
         return 0 if res.get("ok") else 1
+    if not res.get("ok"):
+        print(res.get("error", "No compatible gallery selection."), file=sys.stderr)
+        return 1
     print(
         f"Figure Recommendation [{res['detected_task_type']} | {res['detected_discipline']}] "
         f"for: {res['query'] or '(general)'}"
     )
+    for warning in res.get("visual_check",{}).get("warnings",[]):
+        print("  绘图提示  " + str(warning))
+    if plan := res.get("rendering_plan"):
+        targets = ", ".join(plan.get("variant_targets") or [])
+        print(f"  Chart types       : {', '.join(plan['figure_types'])}")
+        print(f"  Versions per plot : {plan['figure_variants']} for {targets}, 1 elsewhere" if targets
+              else "  Versions per plot : 1")
+        print(f"  Diagram style     : {plan['diagram_style']}")
+        for key in ("figure_style_family", "figure_style_custom", "journal_profile", "figure_purposes",
+                    "figure_groups", "figure_recipes", "diagram_templates", "resolved_diagram_palette",
+                    "illustration_style", "reference_domain", "reference_ids"):
+            if plan.get(key):
+                print(f"  {key:20s} {plan[key]}")
     tb = res.get("triplet_blueprint", {})
-    print(f"  Triplet Composite : {tb.get('recommended_composite_recipe', '-')}")
+    print(f"  Triplet Composite : {tb.get('recommended_composite_recipe') or '-'}")
     for role, desc in (tb.get("roles") or {}).items():
         print(f"    [{role:8s}] {desc}")
     print(f"  Manifest Example  : {tb.get('manifest_hint', '')}")
     pal = res.get("recommended_palette")
     if pal:
-        print(f"  Audited Palette   : {pal['id']} ({' '.join(pal.get('colors', [])[:5])}) -> {pal['python_usage']}")
+        print(f"  Data Palette      : {pal['id']} ({' '.join(pal.get('colors', [])[:5])}) -> {pal['python_usage']}")
     print("  Top Recipes:")
     for it in res.get("recipes", []):
         print(f"    - {it['recipe']:16s} {it.get('name', '')}")
@@ -283,80 +684,66 @@ def _cmd_figure_get(args: argparse.Namespace) -> int:
     res = assets.get_figure_template(
         args.template_id,
         palette=args.palette,
+        workspace=Path(args.workspace),
         include_source=not args.no_source,
     )
     _print_json(res)
     return 0 if res.get("ok") else 1
 
 
-def _cmd_figure_pick_ab(args: argparse.Namespace) -> int:
-    res = dashboard.select_ab_candidate(Path(args.workspace), args.figure_name, args.choice)
+def _cmd_figure_list_variants(args: argparse.Namespace) -> int:
+    res = figure_variants.list_variants(Path(args.workspace))
     if args.json:
         _print_json(res)
-    elif res.get("ok"):
-        print(f"Selected {res['choice']} for {res['figure']} -> {', '.join(res['copied'])}")
-    else:
-        print(f"Error: {res.get('error')}", file=sys.stderr)
-    return 0 if res.get("ok") else 1
-
-
-def _cmd_figure_list_ab(args: argparse.Namespace) -> int:
-    res = dashboard.list_ab_candidates(Path(args.workspace))
-    if args.json:
-        _print_json(res)
+        return 0 if res.get("ok", True) else 1
+    if not res.get("ok", True):
+        print(f"Error: {res.get('error') or 'Failed to list figure variants'}", file=sys.stderr)
+        return 1
+    groups = res.get("groups") or res.get("figures") or res.get("items") or []
+    if not groups:
+        print("No figure variants found under figures/_variants/.")
         return 0
-    if not res["groups"]:
-        print("No A/B diagram candidates found under figures/_ab/.")
-        return 0
-    for g in res["groups"]:
-        sides = "/".join(sorted(g["candidates"].keys()))
-        sel = f" [selected={g['selected']}]" if g.get("selected") else " [pending]"
-        print(f"  {g['figure']} ({sides}){sel}")
+    for g in groups:
+        if not isinstance(g, dict):
+            print(f"  {g}")
+            continue
+        fig_name = g.get("figure") or g.get("figure_name") or g.get("name") or "?"
+        variants_map = g.get("variants") or g.get("candidates") or g.get("options") or {}
+        parts: list[str] = []
+        if isinstance(variants_map, dict):
+            def _vkey(k: Any) -> tuple[int, str]:
+                s = str(k)
+                return (0, f"{int(s):09d}") if s.isdigit() else (1, s)
+
+            for idx_key in sorted(variants_map.keys(), key=_vkey):
+                v = variants_map[idx_key]
+                lbl = (v.get("label") if isinstance(v, dict) else "") or ""
+                parts.append(f"{idx_key}:{lbl}" if lbl else str(idx_key))
+        elif isinstance(variants_map, list):
+            for v in variants_map:
+                if isinstance(v, dict):
+                    idx_key = v.get("index") or v.get("choice") or v.get("id") or "?"
+                    lbl = v.get("label") or ""
+                    parts.append(f"{idx_key}:{lbl}" if lbl else str(idx_key))
+                else:
+                    parts.append(str(v))
+        sel = g.get("selected")
+        sel_s = f" [selected={sel}]" if sel not in (None, "") else " [pending]"
+        print(f"  {fig_name} ({', '.join(parts)}){sel_s}")
     return 0
 
 
-def _cmd_figure_optional(args: argparse.Namespace) -> int:
-    ws = Path(args.workspace)
-    act = args.fig_action
-    if act == "list-optional":
-        res = optional_figures.list_optional_figures(ws)
-        if args.json:
-            _print_json(res)
-            return 0
-        print(f"Optional Figure Pool ({res['count']}/{res['max_optional']} | pending={res['pending_count']}, adopted={res['adopted_count']}):")
-        for it in res["items"]:
-            fmts = "/".join(sorted(it["files"].keys()))
-            print(f"  [{it['status']:8s}] {it['name']:24s} ({fmts}) — {it['title']} | 建议章节: {it['suggested_section']}")
-        if not res["items"]:
-            print("  (empty — place 1-5 bonus/alternative figures under figures/_optional/)")
-        return 0
-    if act == "register-optional":
-        res = optional_figures.register_optional_figure(
-            ws,
-            args.name,
-            title=args.title,
-            reason=args.reason,
-            suggested_section=args.suggested_section,
-            category=args.category,
-        )
-    elif act == "adopt-optional":
-        res = optional_figures.adopt_optional_figure(ws, args.name)
-    elif act == "reject-optional":
-        res = optional_figures.reject_optional_figure(ws, args.name)
-    else:
-        return 1
+def _cmd_figure_pick_variant(args: argparse.Namespace) -> int:
+    res = figure_variants.select_variant(Path(args.workspace), args.figure_name, str(args.index).strip())
     if args.json:
         _print_json(res)
     elif res.get("ok"):
-        if act == "adopt-optional":
-            print(f"Adopted optional figure '{res['name']}' -> {', '.join(res['copied'])}")
-            print(f"  LaTeX    : {res['latex_snippet']}")
-            print(f"  Markdown : {res['markdown_snippet']}")
-            print(f"  Next     : {res['next_step']}")
-        elif act == "reject-optional":
-            print(f"Marked optional figure '{res['name']}' as rejected.")
-        else:
-            print(f"Registered optional figure '{res['name']}' ({res['total_optional']}/{res['max_optional']}).")
+        fig = res.get("figure") or res.get("figure_name") or args.figure_name
+        chosen = res.get("choice") or res.get("index") or args.index
+        label = res.get("label") or ""
+        label_s = f" ({label})" if label else ""
+        copied = res.get("copied") or []
+        print(f"Selected variant {chosen}{label_s} for {fig} -> {', '.join(copied)}")
     else:
         print(f"Error: {res.get('error')}", file=sys.stderr)
     return 0 if res.get("ok") else 1
@@ -717,9 +1104,12 @@ def _cmd_figure_gen_image(args: argparse.Namespace) -> int:
     ap.add_argument("--workspace", default=".")
     ap.add_argument("--auto-refine", action="store_true")
     known, rest = ap.parse_known_args(raw)
+    if reason := config.service_restriction("image", Path(known.workspace)):
+        _print_json({"ok": False, "error": reason})
+        return 1
     res = ai_refine.run_scored_refine(
         known.prompt,
-        Path(known.output),
+        Path(known.workspace) / known.output,
         doc_type=known.doc_type,
         max_retries=known.max_retries,
         lang=known.lang,
@@ -776,10 +1166,13 @@ def _cmd_figure_grid_overlay(args: argparse.Namespace) -> int:
 
 def _cmd_figure_build_3d_overlay(args: argparse.Namespace) -> int:
     spec_p = Path(args.spec_json).expanduser().resolve()
-    if not spec_p.is_file():
-        print(f"Error: spec JSON not found: {spec_p}", file=sys.stderr)
+    spec, err = _load_json_object_file(str(spec_p), label="spec JSON")
+    if err or spec is None:
+        if args.json:
+            _print_json({"ok": False, "error": err})
+        else:
+            print(f"Error: {err}", file=sys.stderr)
         return 1
-    spec = json.loads(spec_p.read_text(encoding="utf-8"))
     out_html = Path(args.output) if args.output else spec_p.with_suffix(".html")
     res = mechanism_overlay.build_3d_mechanism_html(
         spec,
@@ -870,10 +1263,10 @@ def _cmd_ref_candidates(args: argparse.Namespace) -> int:
     if args.json:
         _print_json(res)
     else:
-        print(res["stdout"])
-        if res["stderr"]:
-            print(res["stderr"], file=sys.stderr)
-    return 0 if res["ok"] else res["returncode"] or 1
+        print(res.get("stdout", ""))
+        if res.get("stderr") or res.get("error"):
+            print(res.get("stderr") or res.get("error"), file=sys.stderr)
+    return 0 if res["ok"] else res.get("returncode") or 1
 
 
 def _cmd_ref_use(args: argparse.Namespace) -> int:
@@ -954,6 +1347,13 @@ def _cmd_passthrough(script_path: Path, passthrough_args: list[str], cwd: Path |
     if not script_path.is_file():
         print(f"Error: script not found: {script_path}", file=sys.stderr)
         return 1
+    if script_path.name in {"scholar_fetch.py", "arxiv_fetch.py", "gpt_image.py",
+                            "data_fig_vision_check.py", "drawio_vision_check.py", "tikz_vision_check.py"}:
+        # These tools need the project's consent even when invoked from another directory.
+        parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+        parser.add_argument("--workspace", type=Path)
+        opts, passthrough_args = parser.parse_known_args(passthrough_args)
+        cwd = opts.workspace or cwd
     proc = runtime.run_python_script(script_path, passthrough_args, cwd=cwd, capture=False)
     return proc.returncode
 
@@ -972,6 +1372,9 @@ def _cmd_compile(args: argparse.Namespace) -> int:
             print(f"Error: {out['error']}", file=sys.stderr)
         else:
             print(f"Compile {'SUCCESS' if ok else 'FAILED'} ({out.get('engine')}): {out.get('pdf') or out.get('main_tex')}")
+            for repair in out.get("package_repairs", []):
+                status = "resolved" if repair["resolved"] else repair.get("error", "unresolved")
+                print(f"{repair['manager']} {repair['file']}  {status}")
             if not ok and out.get("tail_log"):
                 print(out["tail_log"])
     return 0 if ok else 1
@@ -1046,15 +1449,17 @@ def _cmd_review(args: argparse.Namespace) -> int:
     if args.review_action == "start":
         res = reviewer.start_review_async(
             prompt,
+            workspace=Path(args.workspace),
             system=args.system or "",
             thread_file=args.thread_file or "",
             review_doc=args.review_doc or "",
             timeout=args.timeout,
         )
         _print_json(res)
-        return 0
+        return 0 if res["ok"] else 1
     res = reviewer.run_review_sync(
         prompt,
+        workspace=Path(args.workspace),
         system=args.system or "",
         thread_file=args.thread_file or "",
         review_doc=args.review_doc or "",
@@ -1080,6 +1485,14 @@ def _cmd_install_skills(args: argparse.Namespace) -> int:
         print(f"{mode}Installed {res['skill_count']} skills to {res['dest']}")
         print(f"  Packs : {', '.join(res['packs'])}")
         print(f"  Skills: {', '.join(res['skills'])}")
+        for item in res["migrated"]:
+            print(f"  Legacy registration  {item['original']} -> {item['backup']}")
+        for path in res["preserved"]:
+            print(f"  Preserved custom skill  {path}")
+        if res.get("backups"):
+            print(f"  Backups ({len(res['backups'])} unowned existing skill(s) preserved):")
+            for bk in res["backups"]:
+                print(f"    - {bk['skill']}: {bk['original']} -> {bk['backup']}")
     return 0
 
 
@@ -1109,7 +1522,27 @@ def _cmd_setup(args: argparse.Namespace) -> int:
                 elif "mcp_profiles" in info:
                     ok_n = sum(1 for x in info["mcp_profiles"] if x["mcp_configured"])
                     mcp_str = f" | MCP={ok_n}/{len(info['mcp_profiles'])} profiles"
-                print(f"  {nm:18s}: skills={info['skills_installed']}{mcp_str}")
+                own_str = (
+                    f" (owned={info['skills_owned']})"
+                    if info.get("skills_owned") and info["skills_owned"] != info["skills_installed"]
+                    else ""
+                )
+                print(f"  {nm:18s}: skills={info['skills_installed']}{own_str} "
+                      f"| SKILL.md current={info['skills_current']}{mcp_str}")
+                for field, label in (("skills_drifted", "Different (older or locally edited)"),
+                                     ("skills_unreadable", "Unreadable"), ("skills_missing", "Missing")):
+                    if info[field]:
+                        print(f"    {label}  {', '.join(info[field])}")
+                if upgrade := info.get("skills_upgrade"):
+                    print(f"    Skills directory  {info['skills_dir']}")
+                    print(f"    Inspect pack scope  {upgrade['dry_run']}")
+                    if upgrade["replace_without_backup"] or upgrade["automatic_backup"]:
+                        print(f"    {upgrade['guidance']}")
+                    if upgrade["replace_without_backup"]:
+                        print(f"    Replace without backup  {', '.join(upgrade['replace_without_backup'])}")
+                    if upgrade["automatic_backup"]:
+                        print(f"    Auto-backup in {upgrade['backup_dir']}  {', '.join(upgrade['automatic_backup'])}")
+                    print(f"    Install after review  {upgrade['install']}")
         return 0
 
     res = setup_all.run_universal_setup(
@@ -1159,43 +1592,6 @@ def _cmd_progress(args: argparse.Namespace) -> int:
         _print_json({"ok": True, "overall_percent": snap["overall_percent"], "current_stage": snap["current_stage"]})
     else:
         print(progress.render_terminal_status(ws))
-    return 0
-
-
-def _resolve_workspace_port(ws: Path, explicit_port: int | None) -> int:
-    if explicit_port and 1024 <= int(explicit_port) <= 65535:
-        return int(explicit_port)
-    spec_p = ws / ".mh" / "writing_spec.json"
-    if spec_p.is_file():
-        try:
-            sp = json.loads(spec_p.read_text(encoding="utf-8"))
-            p = int(sp.get("preview_port") or 0)
-            if 1024 <= p <= 65535:
-                return p
-        except Exception:
-            pass
-    return config.default_preview_port()
-
-
-def _cmd_preview(args: argparse.Namespace) -> int:
-    ws = Path(args.workspace).resolve()
-    if args.stop:
-        info = dashboard.stop_dashboard(ws)
-        if args.json:
-            _print_json(info)
-        else:
-            print(f"LIVE PREVIEW {'STOPPED' if info.get('stopped') else 'NOT RUNNING'} (port={info.get('port') or '-'})")
-        return 0
-    port = _resolve_workspace_port(ws, args.port)
-    if args.background:
-        info = dashboard.launch_dashboard_background(ws, port=port, open_browser=bool(args.open))
-        if args.json:
-            _print_json(info)
-        else:
-            tag = "REUSED" if info.get("reused") else "STARTED"
-            print(f"LIVE PREVIEW {tag}: {info['url']} (pid={info['pid']})")
-        return 0
-    dashboard.serve_dashboard(ws, port=port, open_browser=bool(args.open))
     return 0
 
 
@@ -1255,23 +1651,36 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=_cmd_presets)
 
+    # intake
+    sp_in = sub.add_parser("intake", help="Inspect or validate the startup intake checklist (no side effects)")
+    sp_in.add_argument("--answers", default="", help="Optional path to a partial or full intake JSON file (or '-' for stdin)")
+    sp_in.add_argument("--json", action="store_true")
+    interfaces.add_intake_flags(sp_in)
+    sp_in.set_defaults(func=_cmd_intake)
+    sp_registry = sub.add_parser("capabilities",help="Read the local capability registry and verify reachability")
+    sp_registry.add_argument("section",nargs="?",choices=["overview",*registry.SECTIONS],default="overview")
+    sp_registry.add_argument("--query",default="")
+    sp_registry.add_argument("--offset",type=int,default=0)
+    sp_registry.add_argument("--limit",type=int,default=20)
+    sp_registry.add_argument("--check",action="store_true")
+    sp_registry.add_argument("--json",action="store_true")
+    sp_registry.set_defaults(func=_cmd_capabilities)
+    for command, module in (("workflow",execution),("evidence",evidence)):
+        sp_task = sub.add_parser(command,help=module.__doc__.splitlines()[0])
+        sp_task.add_argument("action",choices=module.ACTIONS)
+        sp_task.add_argument("--workspace",default=".")
+        sp_task.add_argument("--payload",help="Action payload JSON file, '-' reads stdin")
+        sp_task.add_argument("--json",action="store_true",help="Always returns structured JSON")
+        sp_task.set_defaults(func=_cmd_workflow)
+
     # init
-    sp = sub.add_parser("init", help="Initialize a mathematical modeling competition workspace")
+    sp = sub.add_parser("init", help="Initialize a mathematical modeling competition workspace from a confirmed startup intake JSON")
     sp.add_argument("workspace", help="Target project directory")
-    sp.add_argument("--preset", default="cumcm", choices=sorted(workspace.PRESETS.keys()))
-    sp.add_argument("--title", default="", help="Competition problem title or short topic")
-    sp.add_argument("--figure-style", default="academic", choices=("academic", "nature"))
-    sp.add_argument("--diagram-engine", default="html", choices=("html", "drawio", "tikz", "ai-schematic"))
-    sp.add_argument("--run-mode", default="auto", choices=("auto", "checkpoint"))
-    sp.add_argument("--subagent-mode", default="auto", choices=("off", "auto", "parallel"), help="Cross-host subagent parallelism mode")
-    sp.add_argument("--preview-port", type=int, default=None, help="Fixed local preview gallery port (default: 18765; silent, never auto-pops browser)")
-    sp.add_argument("--start-preview", action="store_true", help="Bind silent background preview gallery on --preview-port immediately (never opens browser)")
-    sp.add_argument("--preview-mode", default="silent", choices=("silent", "now", "on_artifact"), help=argparse.SUPPRESS)
-    sp.add_argument("--data-source", default="", help="Path to problem statement / dataset folder (auto-copied into data/)")
-    sp.add_argument("--fast", action="store_true", help="Enable fast draft mode (stored in .mh/writing_spec.json)")
-    sp.add_argument("--bigdata", action="store_true", help="Enable big-data competition contract mode")
-    sp.add_argument("--problem-scope", default="", help="Optional comma-separated subproblem IDs to solve, e.g. 1,2")
-    sp.add_argument("--no-copy-data", action="store_true", help="Record --data-source without copying files into data/")
+    sp.add_argument(
+        "--intake",
+        default="",
+        help="Path to user-confirmed startup intake JSON file (confirmed=true; or '-' for stdin). Omit to display the startup checklist without creating files.",
+    )
     sp.add_argument("--no-utils", action="store_true", help="Do not copy _utils/_templates helper scripts into workspace")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=_cmd_init)
@@ -1283,6 +1692,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rs.add_argument("query", nargs="*")
     sp_rs.add_argument("--category", default="")
     sp_rs.add_argument("--fit", default="")
+    sp_rs.add_argument("--group", default="")
+    sp_rs.add_argument("--workspace", default=".")
     sp_rs.add_argument("--code-only", action="store_true", help="Only show recipes with runnable Python code")
     sp_rs.add_argument("--limit", type=int, default=12)
     sp_rs.add_argument("--json", action="store_true")
@@ -1295,13 +1706,30 @@ def build_parser() -> argparse.ArgumentParser:
     sp_rg.set_defaults(func=_cmd_recipe_get)
 
     # figure
-    sp_fig = sub.add_parser("figure", help="Search diagram templates, export DrawIO, or generate AI schematics")
+    sp_fig = sub.add_parser("figure", help="Search diagram templates, plan figures, manage figure variants, export DrawIO/PPTX, or generate AI schematics")
     fig_sub = sp_fig.add_subparsers(dest="fig_action", required=True)
+    sp_inspect = fig_sub.add_parser("inspect",help="Inspect local palette, reference image or chart suitability")
+    sp_inspect.add_argument("--payload",required=True,help="JSON file or '-' for stdin")
+    sp_inspect.add_argument("--json",action="store_true")
+    sp_inspect.set_defaults(func=_cmd_workflow)
+    catalog = fig_sub.add_parser("catalog", help="Browse all local visual options and sample images before work")
+    catalog.add_argument("section", nargs="?", default="overview", choices=["overview", *gallery.SECTIONS])
+    for flag in ("query", "category", "fit", "group"):
+        catalog.add_argument("--" + flag, default="")
+    catalog.add_argument("--palette", default="ink", choices=list(gallery.diagram_palettes()))
+    catalog.add_argument("--engine", default="", choices=["html", "drawio", "image"],
+                         help="Templates only: require HTML, editable DrawIO or existing illustration examples")
+    catalog.add_argument("--limit", type=int, help="Rows per page, 1–100 (20, or 100 for palettes)")
+    catalog.add_argument("--offset", type=int, default=0)
+    catalog.add_argument("--json", action="store_true")
+    catalog.set_defaults(func=_cmd_figure_catalog)
+
     sp_fs = fig_sub.add_parser("search", help="Search 188 curated diagram templates")
     sp_fs.add_argument("query", nargs="*")
     sp_fs.add_argument("--scene", default="", help="e.g. 国赛, 美赛, 华为杯, 统计建模, MathorCup")
     sp_fs.add_argument("--category", default="")
-    sp_fs.add_argument("--palette", default="ink")
+    sp_fs.add_argument("--palette", default="auto")
+    sp_fs.add_argument("--workspace", default=".")
     sp_fs.add_argument("--limit", type=int, default=12)
     sp_fs.add_argument("--json", action="store_true")
     sp_fs.set_defaults(func=_cmd_figure_search)
@@ -1313,12 +1741,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp_frec.add_argument("--scene", default="", help="Contest scene, e.g. 国赛, 美赛, 华为杯")
     sp_frec.add_argument("--contact-sheet", action="store_true", help="Also attempt to stitch a 3x2 CNS visual contact sheet")
     sp_frec.add_argument("--workspace", default="")
+    sp_frec.add_argument("--figure-name", default="", help="Confirmed target figure stem")
     sp_frec.add_argument("--json", action="store_true")
     sp_frec.set_defaults(func=_cmd_figure_recommend)
 
     sp_fg = fig_sub.add_parser("get", help="Get diagram template source (.drawio/.html) and preview PNG")
     sp_fg.add_argument("template_id")
-    sp_fg.add_argument("--palette", default="ink")
+    sp_fg.add_argument("--palette", default="auto")
+    sp_fg.add_argument("--workspace", default=".")
     sp_fg.add_argument("--no-source", action="store_true")
     sp_fg.set_defaults(func=_cmd_figure_get)
 
@@ -1355,44 +1785,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp_f3d.add_argument("--json", action="store_true")
     sp_f3d.set_defaults(func=_cmd_figure_build_3d_overlay)
 
-    sp_flab = fig_sub.add_parser("list-ab", help="List A/B dual-candidate architecture figures under figures/_ab/")
-    sp_flab.add_argument("--workspace", default=".")
-    sp_flab.add_argument("--json", action="store_true")
-    sp_flab.set_defaults(func=_cmd_figure_list_ab)
+    sp_flv = fig_sub.add_parser("list-variants", help="List multi-type figure variants under figures/_variants/")
+    sp_flv.add_argument("--workspace", default=".")
+    sp_flv.add_argument("--json", action="store_true")
+    sp_flv.set_defaults(func=_cmd_figure_list_variants)
 
-    sp_fpab = fig_sub.add_parser("pick-ab", help="Adopt A or B candidate from figures/_ab/<fig>/ into figures/<fig>.*")
-    sp_fpab.add_argument("figure_name")
-    sp_fpab.add_argument("choice", choices=("A", "B", "a", "b"))
-    sp_fpab.add_argument("--workspace", default=".")
-    sp_fpab.add_argument("--json", action="store_true")
-    sp_fpab.set_defaults(func=_cmd_figure_pick_ab)
-
-    sp_flo = fig_sub.add_parser("list-optional", help="List optional/bonus figures in figures/_optional/ (n <= m <= n+5)")
-    sp_flo.add_argument("--workspace", default=".")
-    sp_flo.add_argument("--json", action="store_true")
-    sp_flo.set_defaults(func=_cmd_figure_optional)
-
-    sp_fro = fig_sub.add_parser("register-optional", help="Register metadata for an optional figure in figures/_optional/ (max 5)")
-    sp_fro.add_argument("name", help="Figure stem without extension, e.g. fig_opt_sensitivity_3d")
-    sp_fro.add_argument("--title", default="")
-    sp_fro.add_argument("--reason", default="")
-    sp_fro.add_argument("--suggested-section", default="")
-    sp_fro.add_argument("--category", default="bonus")
-    sp_fro.add_argument("--workspace", default=".")
-    sp_fro.add_argument("--json", action="store_true")
-    sp_fro.set_defaults(func=_cmd_figure_optional)
-
-    sp_fao = fig_sub.add_parser("adopt-optional", help="Adopt an optional figure from figures/_optional/ into core figures/ for paper inclusion")
-    sp_fao.add_argument("name")
-    sp_fao.add_argument("--workspace", default=".")
-    sp_fao.add_argument("--json", action="store_true")
-    sp_fao.set_defaults(func=_cmd_figure_optional)
-
-    sp_fjo = fig_sub.add_parser("reject-optional", help="Mark an optional figure as not selected (withdraws promoted copy if adopted)")
-    sp_fjo.add_argument("name")
-    sp_fjo.add_argument("--workspace", default=".")
-    sp_fjo.add_argument("--json", action="store_true")
-    sp_fjo.set_defaults(func=_cmd_figure_optional)
+    sp_fpv = fig_sub.add_parser("pick-variant", help="Promote chosen variant index from figures/_variants/<figure>/<index>.* into figures/<figure>.*")
+    sp_fpv.add_argument("figure_name", help="Target figure stem without extension, e.g. fig_q1_result")
+    sp_fpv.add_argument("index", help="1-based variant index to promote, e.g. 1, 2, 3")
+    sp_fpv.add_argument("--workspace", default=".")
+    sp_fpv.add_argument("--json", action="store_true")
+    sp_fpv.set_defaults(func=_cmd_figure_pick_variant)
 
     sp_gi = fig_sub.add_parser("gen-image", help="Run gpt_image.py (supports --auto-refine --doc-type competition|journal|thesis|report|slides|draft --max-retries 2)")
     sp_gi.add_argument("extra_args", nargs=argparse.REMAINDER)
@@ -1522,6 +1925,7 @@ def build_parser() -> argparse.ArgumentParser:
         sr.add_argument("--system", default="")
         sr.add_argument("--thread-file", default="")
         sr.add_argument("--review-doc", default="")
+        sr.add_argument("--workspace", default=".", help="Project directory for service permissions")
         sr.add_argument("--timeout", type=int, default=None)
         sr.add_argument("--json", action="store_true")
         sr.set_defaults(func=_cmd_review)
@@ -1530,8 +1934,8 @@ def build_parser() -> argparse.ArgumentParser:
     srs.set_defaults(func=_cmd_review)
 
     # gate
-    sp_g = sub.add_parser("gate", help="Run stage quality gate (modeling/code/figures/writing/compile/all)")
-    sp_g.add_argument("stage", choices=("modeling", "code", "figures", "writing", "compile", "all"))
+    sp_g = sub.add_parser("gate", help="Run stage quality gate (analysis/modeling/code/figures/writing/compile/all)")
+    sp_g.add_argument("stage", choices=("analysis", "modeling", "code", "figures", "writing", "compile", "all"))
     sp_g.add_argument("--workspace", default=".")
     sp_g.add_argument("--json", action="store_true")
     sp_g.set_defaults(func=_cmd_gate)
@@ -1741,7 +2145,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # setup (one-command universal installer)
     sp_st = sub.add_parser("setup", help="One-command setup: offline/Unix runtime + global CLI + all local Agents (Claude/Codex/DSH/Antigravity/Cursor)")
-    sp_st.add_argument("--check", action="store_true", help="Inspect current installation status across all agents")
+    sp_st.add_argument("--check", action="store_true", help="Check agent setup and compare installed SKILL.md files without updating them")
     sp_st.add_argument("--uninstall", action="store_true", help="Cleanly remove installed skills & MCP entries from all agents")
     sp_st.add_argument("--dry-run", action="store_true")
     sp_st.add_argument("--with-texlive", action="store_true", help="Also force-extract bundled TeX Live even if host xelatex exists")
@@ -1757,7 +2161,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_py.add_argument("extra_args", nargs=argparse.REMAINDER)
     sp_py.set_defaults(func=lambda a: runtime.run_python_args(a.extra_args))
 
-    # status & progress & preview
+    # status & progress
     sp_sta = sub.add_parser("status", help="Show live 6-stage progress bar, metrics, and artifact snapshot in terminal")
     sp_sta.add_argument("workspace", nargs="?", default=".")
     sp_sta.add_argument("--json", action="store_true")
@@ -1765,7 +2169,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_pr = sub.add_parser("progress", help="Update or inspect live 6-stage competition progress")
     pr_sub = sp_pr.add_subparsers(dest="prog_action", required=True)
-    sp_prs = pr_sub.add_parser("set", help="Set stage status (updates PROGRESS.md and Web preview immediately)")
+    sp_prs = pr_sub.add_parser("set", help="Set stage status (updates PROGRESS.md and .mh/progress.json)")
     sp_prs.add_argument("stage", choices=progress.STAGE_IDS)
     sp_prs.add_argument("status", choices=("pending", "running", "passed", "done", "failed", "skipped"))
     sp_prs.add_argument("--workspace", default=".")
@@ -1777,15 +2181,6 @@ def build_parser() -> argparse.ArgumentParser:
     sp_prsh.add_argument("workspace", nargs="?", default=".")
     sp_prsh.add_argument("--json", action="store_true")
     sp_prsh.set_defaults(func=_cmd_progress)
-
-    sp_pv = sub.add_parser("preview", help="Start, reuse, or stop the local zero-dependency minimalist deliverables preview gallery")
-    sp_pv.add_argument("workspace", nargs="?", default=".")
-    sp_pv.add_argument("--port", type=int, default=None, help="Local port (defaults to workspace setting or 18765)")
-    sp_pv.add_argument("--open", action="store_true", help="Explicitly open default browser (off by default)")
-    sp_pv.add_argument("--background", action="store_true", help="Start silently in background (reuses running instance) and print URL")
-    sp_pv.add_argument("--stop", action="store_true", help="Stop any running preview server for this workspace")
-    sp_pv.add_argument("--json", action="store_true")
-    sp_pv.set_defaults(func=_cmd_preview)
 
     # mcp stdio server
     sp_mcp = sub.add_parser("mcp", help="Run lightweight stdio MCP server")

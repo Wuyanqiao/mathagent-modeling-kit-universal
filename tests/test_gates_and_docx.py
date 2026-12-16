@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
-KIT_ROOT = Path(__file__).resolve().parents[1]
-if str(KIT_ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "src"))
+TESTS_DIR = Path(__file__).resolve().parent
+KIT_ROOT = TESTS_DIR.parent
+for _p in (str(KIT_ROOT / "src"), str(TESTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from mathagent_kit import gates, runtime, workspace  # noqa: E402
+from kit_test_support import init_confirmed_workspace  # noqa: E402
+from mathagent_kit import gates, runtime  # noqa: E402
 
 
 def _make_sample_png(dest: Path) -> None:
@@ -24,7 +26,7 @@ def _make_sample_png(dest: Path) -> None:
 
 def test_code_gate_hard_blocks_bare_read_excel(tmp_path: Path):
     ws = tmp_path / "gate_code_ws"
-    workspace.init_workspace(ws, preset="cumcm", copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False)
     (ws / "code" / "solve_q1.py").write_text(
         "import pandas as pd\ndf = pd.read_excel('data/a.xlsx')\n",
         encoding="utf-8",
@@ -47,7 +49,7 @@ def test_code_gate_hard_blocks_bare_read_excel(tmp_path: Path):
 
 def test_docx_export_with_math_table_image_and_compile_gate(tmp_path: Path):
     ws = tmp_path / "docx_ws"
-    workspace.init_workspace(ws, preset="cumcm-docx", title="测试论文", copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm-docx", title="测试论文", copy_utils=False)
     _make_sample_png(ws / "figures" / "fig_demo.png")
 
     md = """# 基于多目标优化的调度模型研究
@@ -105,7 +107,7 @@ $$
 
 def test_latex_writing_gate_passes_proper_args(tmp_path: Path):
     ws = tmp_path / "tex_ws"
-    workspace.init_workspace(ws, preset="cumcm", copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False)
     res = gates.run_gate("writing", ws)
     # modeling_tex_policy must NOT crash with argparse usage error (returncode 2 from argparse)
     mtp = next(c for c in res["checks"] if c["name"] == "modeling_tex_policy")

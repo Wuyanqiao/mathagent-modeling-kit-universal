@@ -84,7 +84,7 @@
 \titlespacing{\subsubsection}{2em}{0pt}{0pt}
 % 第四级标题 ①②③（宋体小四）：\ssection{标题}
 % 带圈数字按中文字符排（用宋体字形），否则会落到西文字体里缺字。
-\xeCJKsetcharclass{"2460}{"2473}{1}
+\xeCJKDeclareCharClass{CJK}{"2460->"2473}
 \newcounter{ssection}[subsubsection]
 \renewcommand{\thessection}{{\songti\symbol{\numexpr"245F+\value{ssection}\relax}}}
 \newcommand{\ssection}[1]{%

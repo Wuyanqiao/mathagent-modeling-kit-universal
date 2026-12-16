@@ -1,7 +1,8 @@
-"""Unified stage-based quality gates (modeling / code / figures / writing / compile / all)."""
+"""Unified stage-based quality gates (analysis / modeling / code / figures / writing / compile / all)."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -9,7 +10,135 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from . import dashboard, decisions, optional_figures, paths, progress, runtime
+from . import decisions, figure_variants, paths, progress, runtime
+
+_FIGURE_MANIFEST_MOD: Any | None = None
+_FORMAL_RENDERED_EXTS: tuple[str, ...] = (".pdf", ".png", ".svg", ".webp", ".jpg", ".jpeg")
+
+
+def _load_figure_manifest_module() -> Any | None:
+    global _FIGURE_MANIFEST_MOD
+    if _FIGURE_MANIFEST_MOD is not None:
+        return _FIGURE_MANIFEST_MOD
+    script = paths.VENDOR_SCRIPTS_DIR / "figure_manifest.py"
+    if not script.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("_mma_figure_manifest", str(script))
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _FIGURE_MANIFEST_MOD = mod
+    return mod
+
+
+def _read_planned_manifest(ws: Path) -> tuple[bool, list[str]]:
+    mod = _load_figure_manifest_module()
+    if mod is None or not hasattr(mod, "read_manifest"):
+        return False, []
+    found, data_figs, drawio_figs = mod.read_manifest(ws)
+    return bool(found), list(dict.fromkeys(list(data_figs) + list(drawio_figs)))
+
+
+def _list_formal_rendered_stems(fig_dir: Path) -> list[str]:
+    """Return sorted unique formal rendered figure stems directly under figures/ (PDF+PNG counted once)."""
+    if not fig_dir.is_dir():
+        return []
+    stems: set[str] = set()
+    for p in fig_dir.iterdir():
+        if not p.is_file() or p.name.startswith((".", "_")):
+            continue
+        if p.suffix.lower() not in _FORMAL_RENDERED_EXTS:
+            continue
+        if p.stem.endswith(("_grid", "_raw")):
+            continue
+        stems.add(p.stem)
+    return sorted(stems)
+
+
+def _check_planned_core_renders(ws: Path) -> dict[str, Any]:
+    """Verify every figure planned in FIGURE_MANIFEST has a rendered file directly under figures/."""
+    found, planned = _read_planned_manifest(ws)
+    if not found or not planned:
+        return {
+            "name": "planned_core_figures",
+            "status": "skipped",
+            "reason": "No FIGURE_MANIFEST found.",
+        }
+    fig_dir = ws / "figures"
+    missing_core: list[str] = []
+    for name in planned:
+        if not any((fig_dir / f"{name}{ext}").is_file() for ext in _FORMAL_RENDERED_EXTS):
+            missing_core.append(name)
+    rendered_core = len(planned) - len(missing_core)
+    if missing_core:
+        return {
+            "name": "planned_core_figures",
+            "status": "fail",
+            "planned_count": len(planned),
+            "rendered_count": rendered_core,
+            "missing_core": missing_core,
+            "reason": f"Missing {len(missing_core)} planned core figure render(s) in figures/: {', '.join(missing_core[:8])}",
+        }
+    return {
+        "name": "planned_core_figures",
+        "status": "pass",
+        "planned_count": len(planned),
+        "rendered_count": rendered_core,
+        "missing_core": [],
+    }
+
+
+def _check_figure_variants(ws: Path) -> dict[str, Any]:
+    """Enforce explicit opt-in, structural integrity, and completed selection for figures/_variants/."""
+    report = figure_variants.list_variants(ws)
+    has_any = bool(
+        report["opt_in"]
+        or report["config_errors"]
+        or report["groups"]
+        or report["malformed_entries"]
+    )
+    if not has_any:
+        return {
+            "name": "figure_variants",
+            "status": "skipped",
+            "reason": "No multi-variant figure comparison configured or present.",
+        }
+
+    unauthorized = list(report["unauthorized_groups"])
+    incomplete = [
+        g["figure"]
+        for g in report["groups"]
+        if g["authorized"] and (not g["exists"] or not g["valid"])
+    ]
+    stale = list(report["stale_figures"])
+    pending = [
+        g["figure"]
+        for g in report["groups"]
+        if g["authorized"] and g["valid"] and g["selected"] is None
+    ]
+
+    all_issues: list[str] = list(report["issues"])
+    unselected_only = [f for f in pending if f not in stale]
+    if unselected_only:
+        all_issues.append(
+            f"Pending figure variant choice(s) awaiting selection before final writing: {', '.join(unselected_only[:8])}"
+        )
+
+    passed = len(all_issues) == 0
+    return {
+        "name": "figure_variants",
+        "status": "pass" if passed else "fail",
+        "opt_in": report["opt_in"],
+        "expected_variants": report["figure_variants"],
+        "variant_targets": report["variant_targets"],
+        "unauthorized_groups": unauthorized,
+        "incomplete_groups": incomplete,
+        "stale_figures": stale,
+        "pending_figures": pending,
+        "issues": all_issues,
+        "reason": "; ".join(all_issues[:6]) if all_issues else "",
+    }
 
 
 def _detect_spec(ws: Path) -> dict[str, Any]:
@@ -255,6 +384,28 @@ def _compute_next_actions(
             priority="high" if claim_chk.get("status") == "fail" else "medium",
         )
 
+    analysis_doc_chk = by_name.get("problem_analysis_doc") or by_name.get("topic_plan_doc")
+    if analysis_doc_chk and analysis_doc_chk.get("status") == "fail":
+        expected_doc = "TOPIC_PLAN.md" if analysis_doc_chk.get("name") == "topic_plan_doc" else "PROBLEM_ANALYSIS.md"
+        _add(
+            "complete_analysis_doc",
+            f"Analysis stage document missing ({expected_doc}); complete problem decomposition / topic planning before modeling.",
+            "mma progress set analysis running --workspace .",
+            "report_progress",
+            priority="high",
+        )
+
+    planned_chk = by_name.get("planned_core_figures")
+    if planned_chk and planned_chk.get("status") == "fail":
+        missing_core = planned_chk.get("missing_core") or []
+        _add(
+            "render_missing_core_figures",
+            f"Missing planned core figure render(s) in figures/: {', '.join(missing_core[:6])}. Render each planned figure or promote chosen variants.",
+            'mma figure recommend "<subproblem topic>"',
+            "plan_figure_pack",
+            priority="high",
+        )
+
     try:
         dec = decisions.list_decisions(ws)
         if dec.get("pending_count", 0) > 0:
@@ -269,36 +420,39 @@ def _compute_next_actions(
     except Exception:
         pass
 
+    try:
+        vrep = figure_variants.list_variants(ws)
+        struct_issues: list[str] = list(vrep.get("config_errors") or []) + list(vrep.get("malformed_entries") or [])
+        for g in vrep.get("groups") or []:
+            if not g.get("authorized") or not g.get("exists") or not g.get("valid"):
+                struct_issues.extend(g.get("errors") or [])
+        if struct_issues:
+            _add(
+                "fix_figure_variants",
+                f"Figure variant validation failed ({'; '.join(struct_issues[:3])}). Inspect via `mma figure list-variants --workspace .` and keep only confirmed variant_targets with exact distinct labeled types.",
+                "mma figure list-variants --workspace .",
+                "select_figure_variant",
+                priority="high",
+            )
+        pending_or_stale = [
+            g["figure"]
+            for g in (vrep.get("groups") or [])
+            if g.get("authorized") and g.get("valid") and g.get("selected") is None
+        ]
+        if pending_or_stale:
+            first_fig = pending_or_stale[0]
+            _add(
+                "select_figure_variant",
+                f"Pending/stale figure variant choice(s) awaiting user selection before final writing: {', '.join(pending_or_stale[:4])}. List with `mma figure list-variants --workspace .` and adopt one index.",
+                f"mma figure pick-variant {first_fig} <index> --workspace .",
+                "select_figure_variant",
+                priority="high",
+            )
+    except Exception:
+        pass
+
     fig_dir = ws / "figures"
     if fig_dir.is_dir():
-        try:
-            opt = optional_figures.list_optional_figures(ws)
-            if opt.get("pending_count", 0) > 0:
-                pending_names = [it["name"] for it in opt["items"] if it["status"] == "pending"][:5]
-                _add(
-                    "ask_user_optional_figures",
-                    f"{opt['pending_count']} optional bonus figure(s) ready in figures/_optional/ ({', '.join(pending_names)}); invite user to inspect in preview gallery and ask which ones to adopt into the paper.",
-                    "mma figure list-optional --workspace .",
-                    "manage_optional_figures",
-                    priority="medium",
-                )
-        except Exception:
-            pass
-        try:
-            ab = dashboard.list_ab_candidates(ws)
-            pending_ab = [g["figure"] for g in ab.get("groups", []) if not g.get("selected")]
-            if pending_ab:
-                first_fig = pending_ab[0]
-                _add(
-                    "select_ab_figure",
-                    f"Pending A/B architecture candidates awaiting selection: {', '.join(pending_ab[:4])}.",
-                    f"mma figure pick-ab {first_fig} A --workspace .",
-                    "select_ab_figure",
-                    priority="high",
-                )
-        except Exception:
-            pass
-
         if stage in ("figures", "compile", "all"):
             htmls_no_pptx = [
                 hf for hf in sorted(fig_dir.glob("fig_*.html"))
@@ -323,27 +477,11 @@ def _compute_next_actions(
             priority="medium",
         )
 
-    if passed:
-        try:
-            srv_info = progress.get_active_preview_server(ws) if hasattr(progress, "get_active_preview_server") else None
-            if not srv_info:
-                prev_json = ws / ".mh" / "preview_server.json"
-                if not prev_json.is_file():
-                    _add(
-                        "start_live_preview",
-                        f"Stage '{stage}' passed; bind the silent deliverables preview gallery on the configured local port if not yet running.",
-                        "mma preview . --background",
-                        "start_live_preview",
-                        priority="low",
-                    )
-        except Exception:
-            pass
-
     return actions
 
 
-def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
-    ws = workspace.resolve()
+def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
+    ws = Path(workspace).resolve()
     spec = _detect_spec(ws)
     mode = spec.get("output_mode", "latex")
     preset = str(spec.get("preset", "")).lower()
@@ -353,17 +491,25 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     S = paths.VENDOR_SCRIPTS_DIR
     T = paths.VENDOR_TOOLS_DIR
-    html_pdf_check = paths.SKILLS_DIR / "pack-modeling-figures" / "paper-figure-html" / "tools" / "html_pdf_check.py"
+    html_pdf_check = paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "paper-figure-html" / "tools" / "html_pdf_check.py"
 
-    stages = ["modeling", "code", "figures", "writing", "compile"] if stage == "all" else [stage]
+    stages = list(progress.STAGE_IDS) if stage == "all" else [stage]
 
     for st in stages:
-        if st == "modeling":
+        if st == "analysis":
             if is_stats:
                 checks.append(_check_exists("topic_plan_doc", ws / "TOPIC_PLAN.md"))
-                checks.append(_run_script_check("stats_coherence_plan", S / "stats_coherence_check.py", ["--stage", "plan"], ws, advisory=False, skip_codes=(2,)))
             else:
                 checks.append(_check_exists("problem_analysis_doc", ws / "PROBLEM_ANALYSIS.md"))
+
+        elif st == "modeling":
+            if is_stats:
+                if "analysis" not in stages:
+                    checks.append(_check_exists("topic_plan_doc", ws / "TOPIC_PLAN.md"))
+                checks.append(_run_script_check("stats_coherence_plan", S / "stats_coherence_check.py", ["--stage", "plan"], ws, advisory=False, skip_codes=(2,)))
+            else:
+                if "analysis" not in stages:
+                    checks.append(_check_exists("problem_analysis_doc", ws / "PROBLEM_ANALYSIS.md"))
                 checks.append(_check_exists("modeling_report_doc", ws / "MODELING_REPORT.md"))
                 if (ws / "CAPABILITY_CHECKLIST.json").is_file():
                     checks.append(_run_script_check("capability_check", S / "capability_check.py", [], ws, advisory=False, skip_codes=(2,)))
@@ -396,15 +542,17 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
         elif st == "figures":
             fig_dir = ws / "figures"
             checks.append(_check_exists("figures_dir", fig_dir))
+            checks.append(_check_figure_variants(ws))
+            checks.append(_check_planned_core_renders(ws))
             if fig_dir.is_dir():
-                figs = list(fig_dir.glob("*.png")) + list(fig_dir.glob("*.pdf"))
+                formal_stems = _list_formal_rendered_stems(fig_dir)
                 checks.append({
                     "name": "rendered_figures_present",
-                    "status": "pass" if figs else "fail",
-                    "count": len(figs),
+                    "status": "pass" if formal_stems else "fail",
+                    "count": len(formal_stems),
+                    "stems": formal_stems,
                 })
                 checks.append(_run_script_check("figure_manifest", S / "figure_manifest.py", ["--root", "."], ws, advisory=False, skip_codes=(2,)))
-                checks.append(_run_script_check("figure_optional_pool", S / "figure_optional_pool_check.py", ["--root", "."], ws, advisory=False, skip_codes=(2,)))
                 checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "figures"], ws, advisory=False, skip_codes=(2,)))
                 checks.append(_run_script_check("figure_pdf_quality_check", S / "figure_pdf_quality_check.py", ["figures"], ws, advisory=False, skip_codes=(2,)))
                 checks.append(_run_script_check("palette_audit", S / "palette_audit.py", ["--workspace", ".", "--fail-on", "background"], ws, advisory=False, skip_codes=(2,)))
@@ -420,6 +568,9 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
                             checks.append(_run_script_check(f"html_pdf_check:{pdf_pair.name}", html_pdf_check, [str(pdf_pair)], ws, advisory=False, skip_codes=(2,)))
 
         elif st == "writing":
+            if "figures" not in stages:
+                checks.append(_check_figure_variants(ws))
+                checks.append(_check_planned_core_renders(ws))
             if mode == "docx" or ((ws / "paper" / "main.md").is_file() and not (ws / "paper" / "main.tex").is_file()):
                 main_md = ws / "paper" / "main.md"
                 checks.append(_check_exists("paper_main_md", main_md))
@@ -446,6 +597,9 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
                     checks.append(_run_script_check("abstract_emphasis_check", S / "abstract_emphasis_check.py", ["paper", "--source-format", "latex"], ws, advisory=True, skip_codes=(2,)))
 
         elif st == "compile":
+            if "figures" not in stages and "writing" not in stages:
+                checks.append(_check_figure_variants(ws))
+                checks.append(_check_planned_core_renders(ws))
             if mode == "docx" or ((ws / "paper" / "main.md").is_file() and not (ws / "paper" / "main.tex").is_file()):
                 main_docx = ws / "paper" / "main.docx"
                 checks.append(_check_exists("paper_main_docx", main_docx))
@@ -465,7 +619,7 @@ def run_gate(stage: str, workspace: Path) -> dict[str, Any]:
             checks.append(_run_script_check("claim_trace_check", S / "claim_trace_check.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
             checks.append(_run_script_check("delivery_audit", S / "delivery_audit.py", [], ws, advisory=False, skip_codes=(2,)))
         else:
-            raise ValueError(f"Unknown gate stage: {stage}. Valid: modeling, code, figures, writing, compile, all")
+            raise ValueError(f"Unknown gate stage: {stage}. Valid: {', '.join(progress.STAGE_IDS)}, all")
 
     hard_fails = [c for c in checks if c.get("status") == "fail"]
     warns = [c for c in checks if c.get("status") == "warn"]

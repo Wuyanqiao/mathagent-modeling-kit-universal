@@ -1,0 +1,134 @@
+# MathAgent 2.0 能力目录
+
+本页由登记表生成。使用 `mma capabilities <目录>` 查参数与来源，使用 `mma capabilities --check` 检查覆盖范围。
+
+| 目录 | 能力 | 条目 | CLI | MCP |
+|---|---|---:|---|---|
+| startup | 启动选择 | 74 | `mma intake` | `get_startup_checklist` |
+| contests | 赛制与模板 | 23 | `mma presets` | `get_contest_spec` |
+| modeling | 建模方法 | 96 | `mma model` | `recommend_modeling_methods` |
+| algorithms | 算法与求解器 | 32 | `mma model algo-spec` | `recommend_modeling_methods` |
+| figures | 图库与出版 | 12 | `mma figure catalog` | `browse_figure_gallery` |
+| writing | 写作与审稿 | 9 | `mma evidence review` | `manage_evidence` |
+| services | 外部服务 | 4 | `mma config list` | `get_credential_guide` |
+| routes | 按需任务指南 | 8 | `mma capabilities routes` | `browse_capabilities` |
+| skills | 跨宿主技能 | 1 | `mma setup --check` | `get_startup_checklist` |
+| workflow | 执行与交付 | 11 | `mma workflow` | `manage_execution` |
+
+## 1. 赛题与规则
+
+赛别、年份、题目和问题范围，展示对应规则。
+
+- **交互方式** `control_mode`　recommended、grouped、expert、history。先选择参与程度。推荐项需要确认，任何一组都可展开或返回修改。
+- **竞赛年份** `contest_year`　string。采用预设标注的规则版本，或给出年份。超出收录范围需另核原文。
+- **竞赛与成稿预设 / Contest Preset** `preset`　cumcm、cumcm-docx、mcm、mcm-docx、huawei、huawei-docx、mathorcup、mathorcup-docx、mathorcup-bigdata、apmcm、apmcm-docx、apmcm-zh、stats、stats-docx、shuweibei、diangongbei、wuyi、changsanjiao、dongsansheng、huashubei、huazhong、default-zh、default-en。请选择本次任务的竞赛与成稿格式预设（共 23 套 2025–2026 官方规则预设，决定语言、LaTeX/Word 及官方页数/字符/匿名/AI声明红线）。
+- **赛题或项目标题 / Problem or Project Title** `title`　string。请提供本次赛题简名或项目标题（例如 '2025国赛A题：光伏储能优化调度' 或 'MCM 2026 Problem C'）。
+- **求解子问题范围 / Problem Scope** `problem_scope`　string。需要求解哪些子问题？全题填 'all'，部分题填逗号分隔的正整数编号（如 '1,2' 或 'q1,q2'）。
+
+## 2. 数据与授权
+
+来源、清洗、缺失值和补充数据权限。
+
+- **数据清洗** `cleaning_policy`　traceable、inspect_only、provided。保留原始文件，如何记录异常和清洗？
+- **缺失值** `missing_policy`　diagnose、keep、drop、impute。数据核查后按何种原则处理缺失？
+- **外部数据** `additional_data`　provided_only、ask、public。是否允许补充数据？仍需遵守比赛和来源限制。
+- **赛题与附件数据位置 / Problem & Data Location** `data_source`　string。请提供赛题文档与附件数据的本地文件/目录路径，或显式说明：'pasted'（在对话中直接粘贴题面/数据）、'none'（无外部数据文件）、'workspace_data'（文件已在工作区 data/ 中）。
+- **附件数据复制策略 / Data Copy Policy** `data_copy_policy`　copy_to_data、reference_only。当 data_source 为本地路径时，如何处理原始附件？
+- **统计数据不足时的处理 / Missing Statistical Data** `stats_data_fallback`　provided_only、public_only、simulation_only、public_then_simulation。统计建模任务缺少可用数据时，允许查找公开数据或以模拟数据演示方法吗？
+
+## 3. 建模与验证
+
+方法与算法、候选模型、风险和验证计划。
+
+- **建模复杂度** `model_depth`　compact、balanced、advanced。希望如何权衡推导难度与验证成本？
+- **指定方法** `method_ids`　string_list。可按领域查看全部方法卡，留空由数据与假设决定。
+- **指定算法** `algorithm_ids`　string_list。选择可调用的算法实现，留空按任务推荐。
+- **建模方法路线偏好 / Modeling Method Preference** `model_preference`　auto_hmml、interpretable_first、optimization_first、ml_hybrid、statistical_causal、classic、mechanistic、innovation、ensemble、efficient。请选择建模选型优先级（均基于 96 套 HMML-Lite 方法卡与 32 个已验证纯 Python 算法）。
+- **基线与改进对比策略 / Baseline & Arena Strategy** `baseline_strategy`　strict_arena、multi_candidate_arena。请选择每问 Baseline→Improved 实验对比强度。
+- **风险探测与数学合理性校验 / Risk Probe & Math Sanity** `risk_and_sanity`　strict_both、strict_with_critic。请选择编码前的风险探测与数学校验策略。
+- **模型验证方案 / Validation Plan** `validation_plan`　cv_and_diagnostics、comprehensive、mechanistic_conservation。请选择求解与验证阶段重点执行的检验组合。
+- **灵敏度与稳健性分析 / Sensitivity & Robustness** `sensitivity_mode`　oat_and_l4、global_sobol_mc。请选择灵敏度分析深度（L4 假定参数均须覆盖扰动扫描）。
+- **关键建模决策确认点 / Human Gate Decision Checkpoints** `decision_checkpoints`　key_decisions、every_stage、milestone_summary。请选择 Human Gate（DECISION_LOG.md）的确认节奏。
+
+## 4. 资源与协作
+
+截止时间、预算、并发和子代理。
+
+- **交付时间** `deadline`　string。填写包含时区的 ISO 时间，如 2027-09-01T20:00+08:00，留空则未设定。
+- **总耗时预算** `budget_minutes`　integer。允许多少分钟？0 表示未另设上限。
+- **并发上限** `max_parallel`　integer。最多允许同时执行多少项任务？关闭子代理时实际为 1。
+- **计算预算** `compute_budget`　economy、balanced、full。在授权范围内如何安排计算费用与可选实验？
+- **流水线执行节奏 / Execution Run Mode** `run_mode`　auto、checkpoint。请选择六阶段流水线的推进方式。
+- **子代理并行模式 / Subagent Parallelism Mode** `subagent_mode`　off、auto、parallel。请选择宿主原生子代理的并发策略。
+- **快速出稿模式 / Fast Mode** `fast_mode`　False、True。是否开启快速模式（精简次要消融轮次以加速出稿，仍保留核心赛制与质量门禁）？
+- **大数据专项模式 / Big-Data Mode** `bigdata`　False、True。是否启用大数据专项处理（分块/流式读取、内存控制与显式抽样披露）？
+
+## 5. 数据图
+
+先看离线版式和色卡，再按图确认用途、图型和数量。
+
+- **未指定图型数** `default_variants`　integer。未点名的图始终只出一种，比较方案在逐图计划中指定。
+- **逐图计划** `figures`　object。每个目标图可单独指定总数、图型、来源、表达目的和论文位置。空对象沿用统一配置。
+- **数据图视觉风格 / Data Figure Style** `figure_style`　academic、clean_open、soft_grid、framed_journal、minimal_bare、bold_edge、crisp_dark、nature。先看编号样图，选一种版式或让系统自动匹配。选择具体版式后无需重复选择版式族。
+- **图表证据链角色 / Figure Evidence Roles** `figure_roles`　triplet_required、triplet_plus_eda。请选择每问核心图表的证据链角色配置。
+- **期望数据图类型列表 / Requested Chart Types** `figure_types`　string_list。请指定期望使用的具体数据图类型列表（如 ['折线图', '热力图', '帕累托前沿图']），或填 ['auto'] 由系统从 274 套配方自动匹配。
+- **指定目标图的对比图型总数 / Distinct Chart Types per Variant Target** `figure_variants`　integer。每张目标图需要几种图型供挑选？默认只出一种。选择 3 种，就只生成 3 种，其中 1 种入稿。
+- **需生成多图型对比的目标图名 / Variant Target Figure Stems** `variant_targets`　string_list。哪些图需要比较几种画法？可直接说“第 1 问结果图”等，由 Agent 映射为无后缀图名并回显确认。只出一种时留空 []。
+- **图表配色方案 / Figure Color Palette** `figure_palette`　auto_cns、soft、tableau、npg、nejm、science、colorblind、journal、elegant、nature、okabe_ito、tol_muted、tol_vibrant、nord、morandi、sunburst、ocean、coral、spring、retro、dutch_field、wine、pastel、earth_forest、teal_orange、candy、sage_rose、plum_gold、cobalt_coral、moss_clay、flamingo、desert、peacock、aurora、vivid_bold、mint_lav、cns_nature_2025_pmc11711098、cns_nature_2025_pmc12119340、cns_nature_2025_pmc12222024、cns_nature_2025_pmc12727508、cns_science_2026_pmc13322399、cns_science_2025_pmc12288761、cns_science_2025_pmc13698566、cns_cell_2025_pmc12340670、cns_cell_2025_pmc12790861、cns_cell_2024_pmc10965243、cns_bio_med、cns_phys_eng、cns_energy_env、cns_mat_chem、cns_ai_comp、cns_inter_soc、cns_nature_flagship、cns_science_flagship、cns_cell_flagship、random、custom。先展示全部编号色卡，每行三套。可按编号、名称、色值指定，也可选择自动或随机。
+- **图内标注语言 / Figure Label Language** `figure_language`　follow_preset、zh、en。请选择坐标轴、图例与图内标注语言。
+- **图表版式与面板组织 / Figure Layout & Panels** `figure_layout`　single_and_multipanel、multipanel_first、single_panel_only、twocolumn_aware。请选择单图与多面板组合图（GridSpec a/b/c）的版式偏好。
+- **构图参考与模板库 / Composition Reference & Contact Sheets** `figure_reference`　offline_gallery、cns_contact_sheet、none。请选择绘图时的离线模板缩略图与 CNS 构图参考策略。
+- **图表导出格式 / Figure Export Format** `figure_format`　preset_auto、pdf_and_png、png_only、svg_and_pdf。请选择图表导出文件格式。
+- **标准学术版式** `figure_style_family`　auto、clean_open、soft_grid、framed_journal、minimal_bare、bold_edge、crisp_dark。选择具体版式，或按工作区自动匹配。
+- **高级版式** `figure_style_custom`　object。需要微调边框、网格、线宽、字号、图例或背景吗？空对象沿用已选择的版式。Nature 只开放网格和线宽。
+- **自定义色值** `figure_colors`　string_list。按顺序提供至少两个不同的 #RRGGBB 颜色。
+- **出版方与栏宽** `journal_profile`　preset_auto、nature_single、nature_one_and_half_min、nature_one_and_half_max、nature_full、science_single、science_double、science_full、cell_single、cell_one_and_half、cell_full、plos_minimum、plos_text_column、plos_full、elsevier_minimum、elsevier_single、elsevier_one_and_half、elsevier_full、ieee_single、ieee_full、bmc_half、bmc_full、acs_single、acs_full。采用赛制默认宽度，还是指定出版方和具体栏宽？
+- **数据表达目的** `figure_purposes`　比大小、看分布、看关系、看分群、看趋势、看构成、看地理、看模型效果、看效应和检验、其他。希望说明哪些关系或结论？可多选，空列表表示自动匹配。
+- **图型组** `figure_groups`　string_list。需要优先采用哪些图型组？可按表达目的浏览，空列表表示自动匹配。
+- **具体绘图配方** `figure_recipes`　string_list。需要指定哪些配方？可浏览样图后按编号选。选配方不增加出图数量。空列表表示自动匹配。
+- **构图参考来源** `reference_domain`　auto、ai、cns。优先从哪个图库查找构图参考？
+- **指定构图参考** `reference_ids`　string_list。可从 AI 顶会图例和 CNS 图注索引逐条指定参考。空列表为自动匹配，浏览索引不会下载图片。
+
+## 6. 图示与插画
+
+流程图、机制图、模板、3D 和 PPTX。
+
+- **流程/架构图引擎 / Diagram Engine** `diagram_engine`　html、drawio、tikz、ai-schematic。请选择技术路线图、算法流程图与系统架构图的默认绘制引擎。
+- **流程图与架构图风格 / Diagram Style** `diagram_style`　warm_brown、indigo、mono。技术路线图、流程图和架构图采用哪种风格？这项选择独立于数据图色板。
+- **逐问流程图 / Per-Problem Flowcharts** `flow_per_problem`　False、True。除了整体技术路线图，还需要为求解范围内的每一问分别绘制流程图吗？
+- **同步导出原生可编辑 PPTX / Export Editable PPTX** `editable_pptx`　False、True。是否将 HTML 架构图/流程图/3D 叠加图额外导出为原生可编辑 PowerPoint（.pptx）？
+- **3D 分层可编辑机制图 / Layered 3D Mechanism Diagrams** `figure_3d_mode`　off、layered_overlay。是否启用分层可编辑 3D 科研机制图工作流（网格标尺锚点 + 矢量叠加层）？
+- **图示模板配色** `diagram_palette`　auto、ink、blue、mist、print。图示模板要使用哪套配色？可独立于数据图设置。
+- **流程图与架构图模板** `diagram_templates`　string_list。要指定哪些模板？可看样图后多选，空列表表示自动。
+- **科研插画画法** `illustration_style`　auto、rich、clean、journal、inkline、flatshape、technical。如需插画，偏好哪种画法？选择画法不会授予外部生图权限。
+
+## 7. 论文写作
+
+语言随赛制，确认模板、结构、论述风格和引用。
+
+- **论文风格** `writing_style`　preset、zh_contest、mcm_report、derivation、data、engineering、concise、detailed、reference。选择与比赛要求相容的组织和表达方式。
+- **结构参考** `writing_reference`　string。指定本地 PDF、DOCX、Markdown、TXT 或 TeX 范文。只参考结构，不复制内容。
+- **论文章节** `paper_sections`　string_list。是否指定自定义章节顺序？空列表随赛制规划，保留所有必需章节。
+- **引用样式** `citation_style`　preset、numeric、author_year。在模板允许的范围内选择引用样式。
+- **论文模板来源 / Paper Template Source** `template_mode`　preset、custom_latex、custom_docx。请选择论文排版模板来源。
+- **自定义模板路径 / Template File** `template_path`　string。选择自定义模板时，请给出本地 LaTeX 主文件 .tex 或 Word 模板 .docx / .dotx 的路径。内置模板无需填写。
+- **统计建模英文摘要 / English Abstract** `stats_en_abstract`　False、True。统计建模论文是否同时提供英文摘要和关键词？
+
+## 8. 服务、验收与交付
+
+外部服务逐项授权，确认审稿、编译、追溯和交付物。
+
+- **目标交付物清单 / Target Deliverables** `deliverables`　paper、code、figures、tables、slides_pptx、submission_data、support_zip。请选择除官方赛制强制交付物外需重点产出的交付内容（多选）。
+- **赛制合规校验级别 / Official Submission Compliance** `submission_check`　official_strict、official_plus_support_zip。请选择提交合规核查范围（官方页数/字符/匿名/AI 声明红线始终强制生效）。
+- **真实文献检索模式 / Real Literature & BibTeX Mode** `literature_mode`　free_public、aminer_if_configured、offline_provided。请选择参考文献检索来源（严禁编造文献或假 DOI）。
+- **外部 AI 生图开关 / External AI Schematic Opt-In** `ai_diagram_opt_in`　offline_vector、external_if_configured。是否允许在概念示意图/3D 无字底图环节调用外部 [image] 模型？
+- **图表视觉质检方式 / Figure Vision QC Mode** `vision_qc_mode`　host_and_deterministic、external_if_configured、deterministic_only。请选择出图后的视觉质量检查方式。
+- **论文终审方式 / Paper Review Mode** `reviewer_mode`　host_self_review、external_if_configured。请选择成稿后的批判性审稿方式。
+- **质量门禁与评审级别 / Quality Gate & Judge Mode** `qa_gate_mode`　strict_stage_gates、strict_plus_eval_judge。请选择阶段质量门禁与综合评分运行策略。
+- **全链路修改牵连审计 / Change-Impact Audit** `impact_audit`　snapshot_and_check、continuous_strict。请选择修改参数/模型/代码/图表后的全链路牵连同步策略。
+- **论文数字溯源与参数分级 / Claim Trace & L1–L4 Audit** `claim_trace`　strict_l1_l4、strict_plus_deliverables_audit。请选择实验台账与论文断言双向溯源核验级别。
+- **编译与成稿交付方式 / Compile & Export Mode** `compile_mode`　preset_auto、compile_and_compliance。请选择论文编译/导出与终检方式。
+
+## 技能入口
+
+- [math-modeling-orchestrator](skills/pack-modeling-core/math-modeling-orchestrator/SKILL.md)

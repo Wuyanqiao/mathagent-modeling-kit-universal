@@ -37,6 +37,7 @@ def resolve_reviewer_timeout(explicit_timeout: int | None = None) -> int:
 def run_review_sync(
     prompt: str,
     *,
+    workspace: Path | None = None,
     system: str = "",
     thread_file: str = "",
     review_doc: str = "",
@@ -51,7 +52,7 @@ def run_review_sync(
         args += ["--thread-file", thread_file]
     if review_doc:
         args += ["--review-doc", review_doc]
-    proc = runtime.run_python_script(script, args, capture=True, timeout=eff_timeout + 30)
+    proc = runtime.run_python_script(script, args, cwd=workspace, capture=True, timeout=eff_timeout + 30)
     return {
         "ok": proc.returncode == 0,
         "returncode": proc.returncode,
@@ -64,12 +65,16 @@ def run_review_sync(
 def start_review_async(
     prompt: str,
     *,
+    workspace: Path | None = None,
     system: str = "",
     thread_file: str = "",
     review_doc: str = "",
     timeout: int | None = None,
 ) -> dict[str, Any]:
     """Launch an independent background reviewer process using runtime Python and return a pollable job_id."""
+    workspace = (workspace or Path.cwd()).resolve()
+    if reason := config.service_restriction("reviewer", workspace):
+        return {"ok": False, "error": reason}
     eff_timeout = resolve_reviewer_timeout(timeout)
     py_exe = runtime.select_python(prefer_runtime=True)
 
@@ -126,10 +131,11 @@ meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="u
     }
     meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    env = config.build_tool_env()
+    env = config.build_tool_env(workspace=workspace)
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     subprocess.Popen(
         [py_exe, "-X", "utf8", str(runner_script)],
+        cwd=workspace,
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

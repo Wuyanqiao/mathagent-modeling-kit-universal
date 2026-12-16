@@ -10,6 +10,7 @@ Strict isolation guarantees:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tomllib
@@ -80,18 +81,6 @@ def mask_secret(val: str) -> str:
     return f"{val[:4]}...{val[-2:]}"
 
 
-def default_preview_port(cfg: dict[str, Any] | None = None) -> int:
-    cfg = cfg if cfg is not None else load_config()
-    raw = os.environ.get("MATHAGENT_PREVIEW_PORT") or _cfg_get(cfg, "defaults", "preview_port", "18765")
-    try:
-        port = int(raw)
-        if 1024 <= port <= 65535:
-            return port
-    except (TypeError, ValueError):
-        pass
-    return 18765
-
-
 def credential_catalog(cfg: dict[str, Any] | None = None, env: dict[str, str] | None = None) -> dict[str, Any]:
     """Return structured '账号密码本' listing every optional external credential and its offline fallback."""
     cfg = cfg if cfg is not None else load_config()
@@ -120,7 +109,7 @@ def credential_catalog(cfg: dict[str, Any] | None = None, env: dict[str, str] | 
             "api_key_masked": mask_secret(img_key),
             "required_fields": ["base_url", "api_key", "model", "protocol (auto|openai-images|gemini|openai-chat)"],
             "used_by": ["mma figure gen-image", "paper-3d-clean-base 3D 机制底图", "AI 概念示意图"],
-            "fallback_when_skipped": "自动改用离线 274 套 Matplotlib + 188 套 HTML/DrawIO + TikZ 矢量制图，零报错不阻塞。",
+            "fallback_when_skipped": "可使用本地 274 套 Matplotlib 配方、188 套 HTML/DrawIO 模板或 TikZ 矢量制图。",
         },
         {
             "section": "vision",
@@ -226,6 +215,59 @@ def save_credential_section(
 
     target.write_text(text, encoding="utf-8")
     return {"ok": True, "config_file": str(target), "section": sec, "updated_keys": sorted(values.keys())}
+
+
+# Each service is independently opt-in, even when keys are present on the host.
+_SERVICE_CHOICES = {
+    "image": ("ai_diagram_opt_in", "external_if_configured", "GPT_IMAGE_API_KEY"),
+    "vision": ("vision_qc_mode", "external_if_configured", "EDITOR_AI_API_KEY"),
+    "reviewer": ("reviewer_mode", "external_if_configured", "OPENAI_API_KEY"),
+    "scholar": ("literature_mode", "aminer_if_configured", "AMINER_API_KEY"),
+}
+
+
+def project_spec(workspace: Path | None = None) -> dict[str, Any] | None:
+    """Use the closest project's consent. Standalone tools keep their existing settings."""
+    start = (workspace or Path.cwd()).resolve()
+    for folder in (start, *start.parents):
+        path = folder / ".mh" / "writing_spec.json"
+        if not path.is_file():
+            continue
+        try:
+            spec = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (ValueError, OSError):
+            return {}
+        if not isinstance(spec, dict):
+            return {}
+        if "intake" not in spec:
+            return None  # Legacy projects had no intake.
+        answers = spec["intake"]
+        return spec if isinstance(answers, dict) and answers.get("confirmed") is True else {}
+    return None
+
+
+def project_choices(workspace: Path | None = None) -> dict[str, Any] | None:
+    spec = project_spec(workspace)
+    return spec.get("intake", {}) if spec is not None else None
+
+
+def service_restriction(service: str, workspace: Path | None = None) -> str | None:
+    choices = project_choices(workspace)
+    if choices is None:
+        return None
+    if service == "literature":
+        if choices.get("literature_mode") in ("free_public", "aminer_if_configured"):
+            return None
+        return "当前项目仅使用本地文献。请使用用户提供的文献和 BibTeX。"
+    key, enabled, _ = _SERVICE_CHOICES[service]
+    if choices.get(key) == enabled:
+        return None
+    return {
+        "vision": "当前项目未启用外部看图。请按已确认的视觉质检方式执行本地检查。",
+        "image": "当前项目未启用外部生图。请使用本地矢量绘图。",
+        "reviewer": "当前项目未启用外部审稿。请使用宿主自审。",
+        "scholar": "当前项目未启用 AMiner。请按已确认的文献来源执行检索。",
+    }[service]
 
 
 def build_tool_env(
@@ -368,4 +410,10 @@ def build_tool_env(
 
     if extra:
         env.update(extra)
+    if workspace is not None:
+        choices = project_choices(workspace)
+        if choices is not None:
+            for field, allowed, secret in _SERVICE_CHOICES.values():
+                if choices.get(field) != allowed:
+                    env.pop(secret, None)
     return env

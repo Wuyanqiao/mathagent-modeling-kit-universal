@@ -15,17 +15,14 @@ import shutil
 import sys
 from pathlib import Path
 
-KIT_ROOT = Path(__file__).resolve().parents[1]
-if str(KIT_ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "src"))
+TESTS_DIR = Path(__file__).resolve().parent
+KIT_ROOT = TESTS_DIR.parent
+for _p in (str(KIT_ROOT / "src"), str(TESTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from mathagent_kit import assets, cli, gates, mcp_server, mechanism_overlay, paths, runtime, workspace  # noqa: E402
-
-
-def _rpc(method: str, params: dict | None = None, req_id: int = 1) -> dict:
-    resp = mcp_server.handle_message({"jsonrpc": "2.0", "id": req_id, "method": method, "params": params or {}})
-    assert resp is not None and "error" not in resp, resp
-    return resp["result"]
+from kit_test_support import init_confirmed_workspace, rpc_call as _rpc, write_json  # noqa: E402
+from mathagent_kit import assets, cli, gates, mechanism_overlay, paths, runtime  # noqa: E402
 
 
 def _make_sample_png(path: Path, size: tuple[int, int] = (960, 540), color: tuple[int, int, int] = (232, 244, 236)) -> Path:
@@ -138,7 +135,7 @@ def test_plan_figure_pack_router_and_cli(capsys):
 
 def test_triplet_gate_modeling_warn_and_figures_hard_fail(tmp_path: Path):
     ws = tmp_path / "ws_triplet"
-    workspace.init_workspace(ws, preset="cumcm", title="三件套门禁测试", preview_mode="on_artifact")
+    init_confirmed_workspace(ws, preset="cumcm", title="三件套门禁测试")
 
     # 1. Incomplete manifest: Q1 only has [RESULT] (missing COMPARE and VALIDATE)
     (ws / "PROBLEM_ANALYSIS.md").write_text(
@@ -190,32 +187,51 @@ def test_discoverability_skills_agents_next_actions_and_doctor(tmp_path: Path):
     assert rep["capabilities"]["pptx_exporter"]["ready"] is True
     assert rep["active_packages"]["pptx"] is True
 
-    # 2. Gate next_actions surfaces pending A/B & HTML without PPTX
+    # 2. Gate next_actions surfaces pending on-request variants & HTML without PPTX (and NO obsolete server/A-B/bonus-pool actions)
     ws = tmp_path / "ws_disc"
-    workspace.init_workspace(ws, preset="cumcm", title="发现性测试", preview_mode="on_artifact")
-    _make_sample_png(ws / "figures" / "_ab" / "fig_roadmap" / "A.png")
-    _make_sample_png(ws / "figures" / "_ab" / "fig_roadmap" / "B.png")
+    init_confirmed_workspace(
+        ws,
+        preset="cumcm",
+        title="发现性测试",
+        figure_types=["折线图", "热力图"],
+        figure_variants=2,
+        variant_targets=["fig_q1_result"],
+    )
+    vdir = ws / "figures" / "_variants" / "fig_q1_result"
+    _make_sample_png(vdir / "1.png")
+    _make_sample_png(vdir / "2.png")
+    write_json(vdir / "meta.json", {"1": {"label": "折线图"}, "2": {"label": "热力图"}})
     (ws / "figures" / "fig_roadmap.html").write_text("<div class='fig'>roadmap</div>", encoding="utf-8")
     _make_sample_png(ws / "figures" / "fig_demo.png")
     g = gates.run_gate("figures", ws)
     act_ids = {a["id"] for a in g.get("next_actions", [])}
-    assert "select_ab_figure" in act_ids
+    assert "select_figure_variant" in act_ids
     assert "export_editable_pptx" in act_ids
-    assert "start_live_preview" in act_ids
+    assert "select_ab_figure" not in act_ids
+    assert "start_live_preview" not in act_ids
+    assert "ask_user_optional_figures" not in act_ids
     for act in g.get("next_actions", []):
         assert {"priority", "tool", "command", "reason", "cli", "mcp_tool"}.issubset(act.keys())
 
-    # 3. Ensure skills, generated AGENTS.md, and README expose every new capability
+    # 3. Ensure skills, generated AGENTS.md, and README expose current capabilities without obsolete server/pool/A-B commands
     orch = (paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "SKILL.md").read_text(encoding="utf-8")
-    prob = (paths.SKILLS_DIR / "pack-modeling-core" / "comp-prob-analysis" / "SKILL.md").read_text(encoding="utf-8")
-    pfig = (paths.SKILLS_DIR / "pack-modeling-figures" / "paper-figure" / "SKILL.md").read_text(encoding="utf-8")
-    nfig = (paths.SKILLS_DIR / "pack-modeling-figures" / "nature-figure" / "SKILL.md").read_text(encoding="utf-8")
-    phtml = (paths.SKILLS_DIR / "pack-modeling-figures" / "paper-figure-html" / "SKILL.md").read_text(encoding="utf-8")
+    orch += (paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "references/full-workflow.md").read_text(encoding="utf-8")
+    prob = (paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "comp-prob-analysis" / "GUIDE.md").read_text(encoding="utf-8")
+    pfig = (paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "paper-figure" / "GUIDE.md").read_text(encoding="utf-8")
+    nfig = (paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "nature-figure" / "GUIDE.md").read_text(encoding="utf-8")
+    phtml = (paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "paper-figure-html" / "GUIDE.md").read_text(encoding="utf-8")
     agents_md = (ws / "AGENTS.md").read_text(encoding="utf-8")
     readme = (KIT_ROOT / "README.md").read_text(encoding="utf-8")
 
-    for kw in ("plan_figure_pack", "mma figure recommend", "search_cns_references", "export_figure_pptx", "select_ab_figure", "build_3d_mechanism_overlay", "figure_evidence_triplet_check", "RESULT", "COMPARE", "VALIDATE"):
+    for kw in (
+        "get_startup_checklist", "plan_figure_pack", "mma figure recommend", "search_cns_references",
+        "export_figure_pptx", "select_figure_variant", "build_3d_mechanism_overlay",
+        "figure_evidence_triplet_check", "RESULT", "COMPARE", "VALIDATE",
+    ):
         assert kw in orch, f"Missing '{kw}' in math-modeling-orchestrator/SKILL.md"
+    for obsolete_kw in ("start_live_preview", "manage_optional_figures", "select_ab_figure"):
+        assert obsolete_kw not in orch, f"Obsolete '{obsolete_kw}' still in math-modeling-orchestrator/SKILL.md"
+        assert obsolete_kw not in readme, f"Obsolete '{obsolete_kw}' still in README.md"
     for kw in ("plan_figure_pack", "RESULT", "COMPARE", "VALIDATE", "EXEMPT_TRIPLET"):
         assert kw in prob, f"Missing '{kw}' in comp-prob-analysis/SKILL.md"
     for kw in ("allow_nonzero_bar_baseline", "palette_audit", "plan_figure_pack", "RESULT", "COMPARE", "VALIDATE"):
@@ -224,9 +240,11 @@ def test_discoverability_skills_agents_next_actions_and_doctor(tmp_path: Path):
         assert kw in nfig, f"Missing '{kw}' in nature-figure/SKILL.md"
     for kw in ("paper-3d-clean-base", "prepare_3d_grid_overlay", "build_3d_mechanism_overlay", "export_figure_pptx", "--mh-primary"):
         assert kw in phtml, f"Missing '{kw}' in paper-figure-html/SKILL.md"
-    for kw in ("mma figure recommend", "mma cns search", "export-pptx", "pick-ab", "grid-overlay", "build-3d-overlay", "--auto-refine"):
+    for kw in ("mma intake", "mma figure recommend", "mma cns search", "export-pptx", "list-variants", "pick-variant", "grid-overlay", "build-3d-overlay"):
         assert kw in agents_md, f"Missing '{kw}' in generated AGENTS.md"
-    for kw in ("274", "25", "plan_figure_pack", "build_3d_mechanism_overlay"):
+    for obsolete_cli in ("mma preview", "pick-ab", "list-optional"):
+        assert obsolete_cli not in agents_md, f"Obsolete '{obsolete_cli}' still in generated AGENTS.md"
+    for kw in ("274", "plan_figure_pack", "build_3d_mechanism_overlay", "get_startup_checklist", "select_figure_variant"):
         assert kw in readme, f"Missing '{kw}' in README.md"
 
 
@@ -306,7 +324,7 @@ def test_layered_3d_mechanism_end_to_end_pdf_and_pptx(tmp_path: Path):
     assert bp["pptx_text_coverage"] >= 0.95
 
     # 4. Run html_pdf_check.py on the generated vector-annotated PDF
-    html_check = paths.SKILLS_DIR / "pack-modeling-figures" / "paper-figure-html" / "tools" / "html_pdf_check.py"
+    html_check = paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "paper-figure-html" / "tools" / "html_pdf_check.py"
     chk_proc = runtime.run_python_script(html_check, [bp["output_pdf"]], cwd=ws, capture=True, timeout=60)
     assert chk_proc.returncode == 0, chk_proc.stdout + chk_proc.stderr
 

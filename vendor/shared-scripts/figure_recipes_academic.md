@@ -362,7 +362,6 @@ save_fig(fig, 'figures/fig_attention.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-import matplotlib.colors as mcolors
 from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, _lighten
 setup_style()
 
@@ -370,43 +369,26 @@ datasets = ['CIFAR-10', 'CIFAR-100', 'ImageNet', 'STL-10']
 methods = ['Ours', 'ViT', 'ResNet', 'DeiT']
 scores = np.array([[95.2, 78.3, 82.1, 93.5], [93.1, 75.8, 80.5, 91.2],
                     [91.5, 73.2, 79.8, 89.8], [92.8, 76.1, 81.2, 90.5]])
-stds = np.random.uniform(0.3, 0.8, scores.shape)
-
-fig, ax = plt.subplots(figsize=(9, 5))
+stds = np.random.default_rng(2031).uniform(0.3, 0.8, scores.shape)
+fig, ax = plt.subplots(figsize=(9, 5.8))
 x = np.arange(len(datasets))
-width = 0.18
-
-# Heatmap-style coloring: normalize scores per dataset
-for j in range(len(datasets)):
-    col_min, col_max = scores[:, j].min() - 2, scores[:, j].max() + 2
-    cmap = plt.cm.YlGn
-    norm = plt.Normalize(col_min, col_max)
-    ranks = np.argsort(np.argsort(-scores[:, j])) + 1  # 1 = best
-
-    for i, method in enumerate(methods):
-        offset = (i - len(methods) / 2 + 0.5) * width
-        color = cmap(norm(scores[i, j]))
-        bar = ax.bar(x[j] + offset, scores[i, j], width, yerr=stds[i, j], capsize=3,
-                      color=_lighten(color, 0.35), edgecolor=color, linewidth=1.0,
-                      error_kw={'elinewidth': 0.8, 'capthick': 0.6})
-
-        # Rank number on top
-        rank = ranks[i]
-        is_best = rank == 1
-        ax.text(x[j] + offset, scores[i, j] + stds[i, j] + 0.4,
-                f'{"★" if is_best else ""}{scores[i, j]:.1f}',
-                ha='center', fontsize=7, fontweight='bold' if is_best else 'normal',
-                color=COLORS['down'] if is_best else COLORS['text'])
-
-# Method legend (manual)
+width = .19
+rank = np.argsort(np.argsort(-scores, axis=0), axis=0) + 1
 for i, method in enumerate(methods):
-    ax.bar([], [], color=_lighten(PALETTE[i], 0.4), label=method, edgecolor=PALETTE[i], linewidth=1.2)
+    center = x + (i - 1.5) * width
+    best = rank[i] == 1
+    ax.bar(center, scores[i], width, yerr=stds[i], capsize=2, color=_lighten(PALETTE[i], .30),
+           edgecolor=PALETTE[i], linewidth=np.where(best, 1.8, .7), label=method,
+           error_kw={'elinewidth': .8})
+    for j in np.flatnonzero(best):
+        ax.text(center[j], scores[i,j]+stds[i,j]+4, f'★ {scores[i,j]:.1f}', ha='center',
+                va='bottom', fontsize=9, fontweight='bold', color=COLORS['text'])
 
 ax.set_xticks(x)
 ax.set_xticklabels(datasets, fontsize=10)
 ax.set_ylabel('Accuracy (%)', fontsize=11)
-ax.legend(frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=9, ncol=len(methods))
-ax.set_ylim(68, 100)
+ax.legend(loc="lower center", bbox_to_anchor=(.5,1), ncol=len(methods), frameon=False)
+ax.set_ylim(0, 114)
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 ax.grid(axis='y', alpha=0.15, linestyle='--')
@@ -609,76 +591,68 @@ save_fig(fig, 'figures/fig_raincloud.pdf')
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.collections import LineCollection
-from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, _lighten
+from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS
 setup_style()
 
-x = np.linspace(-2, 2, 80)
-y = np.linspace(-2, 2, 80)
-X, Y = np.meshgrid(x, y)
-Z = 0.5 * (X ** 2 + Y ** 2) - 0.3 * np.cos(2 * np.pi * X) * np.cos(2 * np.pi * Y) + 1
+def loss(x, y):
+    return 0.5 * (x*x + y*y) - 0.3 * np.cos(2*np.pi*x) * np.cos(2*np.pi*y) + 1
 
-fig = plt.figure(figsize=(8, 6))
-ax = fig.add_subplot(111, projection='3d')
-surf = ax.plot_surface(X, Y, Z, cmap='coolwarm', alpha=0.65, edgecolor='none',
-                       antialiased=True, rstride=2, cstride=2)
+def gradient(x, y):
+    u, v = 2*np.pi*x, 2*np.pi*y
+    return np.array([x + 0.6*np.pi*np.sin(u)*np.cos(v),
+                     y + 0.6*np.pi*np.cos(u)*np.sin(v)])
 
-# Contour projection on floor
-ax.contour(X, Y, Z, zdir='z', offset=Z.min() - 0.5, cmap='coolwarm', alpha=0.3, levels=15)
+axis = np.linspace(-2, 2, 101)
+X, Y = np.meshgrid(axis, axis)
+Z = loss(X, Y)
+fig = plt.figure(figsize=(7.2, 5.4))
+ax = fig.add_axes([0.01, 0.10, 0.79, 0.89], projection="3d", computed_zorder=False)
+surf = ax.plot_surface(X, Y, Z, cmap="coolwarm", alpha=0.78, edgecolor="none",
+                       antialiased=False, rstride=1, cstride=1, zorder=1)
+floor = Z.min() - 1.9
+ax.contour(X, Y, Z, zdir="z", offset=floor, cmap="coolwarm", levels=13, linewidths=0.9, zorder=0)
+ax.set_zlim(floor, Z.max())
+ax.set_zticks([0, 2, 4])
+ax.set_xticks([-2, -1, 0, 1, 2])
+ax.set_yticks([-2, -1, 0, 1, 2])
 
-# Optimization trajectory (simulated SGD path)
-np.random.seed(42)
-traj_x = [1.8]
-traj_y = [1.5]
-lr = 0.05
-for step in range(60):
-    gx = traj_x[-1] - 0.3 * 2 * np.pi * np.sin(2 * np.pi * traj_x[-1]) * np.cos(2 * np.pi * traj_y[-1])
-    gy = traj_y[-1] - 0.3 * 2 * np.pi * np.cos(2 * np.pi * traj_x[-1]) * np.sin(2 * np.pi * traj_y[-1])
-    nx = traj_x[-1] - lr * gx + np.random.normal(0, 0.02)
-    ny = traj_y[-1] - lr * gy + np.random.normal(0, 0.02)
-    traj_x.append(np.clip(nx, -2, 2))
-    traj_y.append(np.clip(ny, -2, 2))
+# A deterministic simulated SGD trace, colored from early (red) to late (blue).
+rng = np.random.default_rng(42)
+trace = [np.array([1.94, -1.58])]
+for step in range(35):
+    grad = gradient(*trace[-1]) + rng.normal(0, 0.13, size=2)
+    trace.append(np.clip(trace[-1] - 0.08 * grad, -2, 2))
+tx, ty = np.array(trace).T
+tz = loss(tx, ty)
+for i in range(len(tx) - 1):
+    ax.plot(tx[i:i+2], ty[i:i+2], tz[i:i+2], color=plt.cm.coolwarm(1-i/(len(tx)-2)),
+            lw=2.5, zorder=4)
+for i, label, mark, c in [(0, "Start", "^", "#A52E2D"), (-1, "End", "o", "#253A72")]:
+    ax.scatter(tx[i], ty[i], tz[i], s=68, marker=mark, color=c,
+               edgecolor="white", zorder=5, label=label)
+ax.scatter(0, 0, loss(0, 0), color=COLORS["text"], s=140, marker="*",
+           edgecolor="white", zorder=5, label="Global min")
 
-traj_x = np.array(traj_x)
-traj_y = np.array(traj_y)
-traj_z = 0.5 * (traj_x ** 2 + traj_y ** 2) - 0.3 * np.cos(2 * np.pi * traj_x) * np.cos(
-    2 * np.pi * traj_y) + 1 + 0.05
-
-# Gradient-colored trajectory (red→blue)
-for k in range(len(traj_x) - 1):
-    frac = k / (len(traj_x) - 1)
-    color = plt.cm.coolwarm(1 - frac)  # red (early) → blue (late)
-    ax.plot(traj_x[k:k + 2], traj_y[k:k + 2], traj_z[k:k + 2],
-            color=color, linewidth=1.5, alpha=0.8)
-
-# Start and end markers
-ax.scatter([traj_x[0]], [traj_y[0]], [traj_z[0]], color=COLORS['down'], s=80,
-           marker='^', edgecolor='white', linewidth=1, zorder=6, label='Start')
-ax.scatter([traj_x[-1]], [traj_y[-1]], [traj_z[-1]], color=COLORS['up'], s=80,
-           marker='*', edgecolor='white', linewidth=1, zorder=6, label='End')
-
-# Global minimum
-ax.scatter([0], [0], [Z.min()], color=COLORS['down'], s=120, marker='*',
-           edgecolor='white', zorder=5, label='Global Min')
-
-# Saddle point annotations
-saddle_pts = [(-1, 0), (0, -1), (1, 0)]
-for sx, sy in saddle_pts:
-    sz = 0.5 * (sx ** 2 + sy ** 2) - 0.3 * np.cos(2 * np.pi * sx) * np.cos(2 * np.pi * sy) + 1
-    ax.scatter([sx], [sy], [sz], color=PALETTE[2], s=40, marker='o',
-               edgecolor='white', zorder=5)
-    ax.text(sx, sy, sz + 0.15, 'saddle', fontsize=6, color=COLORS['ref_line'], ha='center')
-
-ax.set_xlabel('θ₁', fontsize=10, labelpad=6)
-ax.set_ylabel('θ₂', fontsize=10, labelpad=6)
-ax.set_zlabel('Loss', fontsize=10, labelpad=6)
-ax.view_init(elev=30, azim=135)
-ax.tick_params(labelsize=8)
-fig.colorbar(surf, shrink=0.4, aspect=15, pad=0.12)
-fig.tight_layout()
-# 3D 轴的整个投影框都算数据区：图例挂到画布右上角（色条上方的空白），不放进轴内
-fig.legend(fontsize=8, loc='upper right', bbox_to_anchor=(0.995, 0.995), frameon=False)
-save_fig(fig, 'figures/fig_loss_landscape.pdf')
+# At y=0 solve dL/dx=0 in (0.5, 0.75). The Hessian has opposite signs
+# along x and y at this root. Reflection and coordinate swaps preserve L.
+lo, hi = 0.5, 0.75
+for _ in range(48):
+    mid = (lo + hi) / 2
+    if gradient(mid, 0)[0] > 0:
+        lo = mid
+    else:
+        hi = mid
+sx, sy = np.array([mid, -mid, 0, 0]), np.array([0, 0, mid, -mid])
+ax.scatter(sx, sy, loss(sx, sy), s=46, marker="D", color="#FFCD44", depthshade=False,
+           edgecolor=COLORS["text"], linewidth=0.8, zorder=5, label="Saddle")
+ax.set_xlabel(r"$\theta_1$", labelpad=3)
+ax.set_ylabel(r"$\theta_2$", labelpad=3)
+ax.set_zlabel("Loss", labelpad=3)
+ax.view_init(elev=39, azim=27)
+cax = fig.add_axes([0.85, 0.25, 0.026, 0.56])
+fig.colorbar(surf, cax=cax, ticks=[1, 2, 3, 4, 5])
+fig.legend(loc="lower center", ncols=4, frameon=False, handletextpad=0.2, columnspacing=1.1)
+save_fig(fig, "figures/fig_loss_landscape.pdf")
 ```
 
 ---

@@ -1,45 +1,51 @@
-"""Comprehensive end-to-end V3 upgrade regression tests covering all 9 user requirements:
+"""Comprehensive end-to-end V3 upgrade regression tests covering core kit contracts:
 
 1. Full-chain change-impact ripple audit & cross-artifact consistency (broken refs, orphan core figs, Abstract-vs-Body sync)
 2. Unified optional credential book (~/.mathagent/config.toml) with strict role isolation & zero-block graceful skip
 3. Complete 100% `ma` -> `mma` migration (old launchers removed, zero stale `ma` CLI leftovers)
 4. Enriched 23 competition presets with 2025-2026 official rules & hard compliance gate
-5. Minimalist dual-theme deliverables gallery (light/dark themes, /api/download, /api/download-bundle ZIP, silent fixed port)
+5. Confirmed startup intake & cross-host subagent mode (`off | auto | parallel`) with no HTTP server/port or popups
 6. 3-protocol image generation engine (`openai-images`, `gemini`, `openai-chat`, `auto`) + guardrails & offline QC
-7. Elastic optional figure pool (`n <= m <= n+5`) under `figures/_optional/` + adoption/rejection API & budget gate
+7. Local on-request multi-type figure variants under `figures/_variants/` (no default unsolicited bonus pool)
 8. Hardened Tier-A quality gates (honesty_code_check, claim_code_check --strict, change_impact_audit, contest compliance)
-9. User-selectable cross-host subagent mode (`off | auto | parallel`) & silent preview port propagation
 """
 
 from __future__ import annotations
 
-import io
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import threading
-import urllib.request
-import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
-KIT_ROOT = Path(__file__).resolve().parents[1]
-if str(KIT_ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "src"))
-if str(KIT_ROOT / "vendor" / "shared-scripts") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "vendor" / "shared-scripts"))
-if str(KIT_ROOT / "vendor" / "tools") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "vendor" / "tools"))
+TESTS_DIR = Path(__file__).resolve().parent
+KIT_ROOT = TESTS_DIR.parent
+for _p in (
+    str(KIT_ROOT / "src"),
+    str(KIT_ROOT / "vendor" / "shared-scripts"),
+    str(KIT_ROOT / "vendor" / "tools"),
+    str(TESTS_DIR),
+):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import change_impact_audit  # noqa: E402
 import contest_preset_compliance_check  # noqa: E402
-import figure_optional_pool_check  # noqa: E402
 import gpt_image  # noqa: E402
-from mathagent_kit import config, dashboard, gates, mcp_server, optional_figures, paths, workspace  # noqa: E402
+from kit_test_support import (  # noqa: E402
+    init_confirmed_workspace,
+    make_confirmed_intake,
+    make_input_dir,
+    rpc_call as _rpc,
+    write_json,
+)
+from mathagent_kit import cli, config, figure_variants, gates, intake, paths, workspace  # noqa: E402
 
 
 def _make_png(dest: Path, width: int = 800, height: int = 500, *, blank: bool = False) -> None:
@@ -71,12 +77,6 @@ def _make_pdf(dest: Path, page_texts: list[str]) -> None:
     doc.close()
 
 
-def _rpc(method: str, params: dict | None = None) -> dict:
-    resp = mcp_server.handle_message({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
-    assert resp is not None and "error" not in resp, resp
-    return resp["result"]
-
-
 # ---------------------------------------------------------------------------
 # 1. Complete `ma` -> `mma` rename verification
 # ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ def test_complete_mma_migration_and_zero_old_ma_launchers():
     # Static sweep across kit source/skills/docs/tests (pruning runtime/assets)
     skip_dirs = {"runtime", ".git", "__pycache__", ".pytest_cache", "assets", "docx-cn-engine", "node_modules"}
     stale_re = re.compile(
-        r"(?:`ma (?:init|doctor|gate|python|preview|progress|status|recipe|figure|cns|ref|scholar|arxiv|docx|compile|vision|review|script|setup|install-skills|mcp-config|presets|runtime)\b"
+        r"(?:`ma (?:intake|init|doctor|gate|python|preview|progress|status|recipe|figure|cns|ref|scholar|arxiv|docx|compile|vision|review|script|setup|install-skills|mcp-config|presets|runtime)\b"
         r"|\bma\.cmd\b|\bma\.sh\b|\bma_entry\.py\b)"
     )
     hits: list[str] = []
@@ -288,7 +288,7 @@ def test_23_official_presets_and_compliance_gate(tmp_path: Path):
 
     # MCM: 25 body pages + 2 trailing 'Report on Use of AI' pages = 27 total -> PASS (exempt!)
     ws_mcm = tmp_path / "mcm_ok"
-    workspace.init_workspace(ws_mcm, preset="mcm", copy_utils=False)
+    init_confirmed_workspace(ws_mcm, preset="mcm", copy_utils=False)
     mcm_pages = [f"Summary Sheet Page {i}" if i == 1 else f"Section body page {i}" for i in range(1, 26)]
     mcm_pages += ["Report on Use of AI\nTool 1: Python", "Report on Use of AI continued"]
     _make_pdf(ws_mcm / "paper" / "main.pdf", mcm_pages)
@@ -303,7 +303,7 @@ def test_23_official_presets_and_compliance_gate(tmp_path: Path):
 
     # CUMCM: electronic PDF page 1 contains Commitment Sheet -> FAIL
     ws_cumcm = tmp_path / "cumcm_cover"
-    workspace.init_workspace(ws_cumcm, preset="cumcm", copy_utils=False)
+    init_confirmed_workspace(ws_cumcm, preset="cumcm", copy_utils=False)
     _make_pdf(ws_cumcm / "paper" / "main.pdf", ["承诺书\n赛区评阅编号", "正文内容"])
     res_cumcm = contest_preset_compliance_check.check_compliance(ws_cumcm)
     assert res_cumcm["status"] == "fail"
@@ -311,7 +311,7 @@ def test_23_official_presets_and_compliance_gate(tmp_path: Path):
 
     # Huawei Cup: missing mandatory AI usage disclosure -> FAIL
     ws_hw = tmp_path / "huawei_ai"
-    workspace.init_workspace(ws_hw, preset="huawei", copy_utils=False)
+    init_confirmed_workspace(ws_hw, preset="huawei", copy_utils=False)
     _make_pdf(ws_hw / "paper" / "main.pdf", ["摘要内容", "一、问题分析与模型求解"])
     res_hw = contest_preset_compliance_check.check_compliance(ws_hw)
     assert res_hw["status"] == "fail"
@@ -319,7 +319,7 @@ def test_23_official_presets_and_compliance_gate(tmp_path: Path):
 
     # Stats Modeling: > 16,000 characters -> FAIL
     ws_st = tmp_path / "stats_len"
-    workspace.init_workspace(ws_st, preset="stats", copy_utils=False)
+    init_confirmed_workspace(ws_st, preset="stats", copy_utils=False)
     block = ("Statistical modeling empirical analysis word count test. " * 60)
     _make_pdf(ws_st / "paper" / "main.pdf", [block for _ in range(6)])
     res_st = contest_preset_compliance_check.check_compliance(ws_st)
@@ -328,7 +328,7 @@ def test_23_official_presets_and_compliance_gate(tmp_path: Path):
 
     # Anonymity leak detection -> FAIL
     ws_anon = tmp_path / "anon_leak"
-    workspace.init_workspace(ws_anon, preset="cumcm", copy_utils=False)
+    init_confirmed_workspace(ws_anon, preset="cumcm", copy_utils=False)
     _make_pdf(ws_anon / "paper" / "main.pdf", ["摘要：本模型来自清华大学建模队", "一、问题重述"])
     res_anon = contest_preset_compliance_check.check_compliance(ws_anon)
     assert res_anon["status"] == "fail"
@@ -342,7 +342,7 @@ def test_23_official_presets_and_compliance_gate(tmp_path: Path):
 
 def test_change_impact_ripple_and_hard_consistency(tmp_path: Path):
     ws = tmp_path / "impact_ws"
-    workspace.init_workspace(ws, preset="cumcm-docx", copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm-docx", copy_utils=False)
     _make_png(ws / "figures" / "fig_main.png")
     (ws / "code" / "problem1.py").write_text("x = 94.25\n", encoding="utf-8")
     (ws / "paper" / "main.md").write_text(
@@ -387,127 +387,149 @@ def test_change_impact_ripple_and_hard_consistency(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# 6. Elastic Optional Figure Pool (n <= m <= n+5)
+# 6. No Unsolicited Bonus Pool & Local On-Request Multi-Type Variants
 # ---------------------------------------------------------------------------
 
 
-def test_elastic_optional_figure_pool_and_budget_gate(tmp_path: Path):
-    ws = tmp_path / "opt_ws"
-    workspace.init_workspace(ws, preset="cumcm", copy_utils=False)
-    (ws / "PROBLEM_ANALYSIS.md").write_text(
-        "# 赛题分析\n<!-- BEGIN FIGURE_MANIFEST -->\n**数据图**\n- fig_q1_result\n<!-- END FIGURE_MANIFEST -->\n",
-        encoding="utf-8",
+def test_no_bonus_pool_and_on_request_multi_type_variants_workflow(tmp_path: Path, capsys):
+    # Default confirmed workspace (figure_variants=1) must NOT create _optional/_ab or unsolicited candidates
+    ws_default = tmp_path / "default_ws"
+    init_confirmed_workspace(ws_default, preset="cumcm", copy_utils=False)
+    assert not (ws_default / "figures" / "_optional").exists()
+    assert not (ws_default / "figures" / "_ab").exists()
+    spec_def = json.loads((ws_default / ".mh" / "writing_spec.json").read_text(encoding="utf-8"))
+    assert spec_def["figure_variants"] == 1
+    assert spec_def["figure_types"] == ["auto"]
+    assert spec_def["variant_targets"] == []
+    assert "optional_figure_budget" not in spec_def
+    assert figure_variants.list_variants(ws_default)["count"] == 0
+
+    _make_png(ws_default / "figures" / "fig_q1_result.png")
+    fg_def = gates.run_gate("figures", ws_default)
+    assert "figure_optional_pool" not in {c["name"] for c in fg_def["checks"]}
+    assert "ask_user_optional_figures" not in {a["id"] for a in fg_def.get("next_actions", [])}
+
+    # No fixed upper cap on figure_variants when explicitly confirmed with variant_targets
+    high_var_intake = make_confirmed_intake(
+        tmp_path,
+        preset="cumcm",
+        title="多图型无上限校验",
+        figure_types=["折线图", "热力图", "箱线图", "小提琴图", "雷达图", "桑基图"],
+        figure_variants=6,
+        variant_targets=["fig_q1_result"],
+        confirmed=True,
     )
-    _make_png(ws / "figures" / "fig_q1_result.png")
+    desc_high = intake.describe_intake(high_var_intake)
+    assert desc_high["ok"] is True and desc_high["ready"] is True
+    assert desc_high["answers"]["figure_variants"] == 6
 
-    # Register & add 5 optional figures (max allowed)
-    for i in range(1, 6):
-        name = f"fig_opt_{i}"
-        _make_png(ws / "figures" / "_optional" / f"{name}.png")
-        r = optional_figures.register_optional_figure(ws, name, title=f"备选图 {i}", reason="补充视角", suggested_section="第 4 节")
-        assert r["ok"] is True
-
-    # 6th optional registration must fail
-    r6 = optional_figures.register_optional_figure(ws, "fig_opt_6", title="越界备选图")
-    assert r6["ok"] is False
-
-    # Budget gate passes for n=1, m=6 (n <= m <= n+5)
-    ev_ok = figure_optional_pool_check.evaluate(ws)
-    assert ev_ok["status"] == "pass"
-    assert ev_ok["planned_core_n"] == 1 and ev_ok["total_m"] == 6
-
-    # Adding an unregistered 6th file on disk causes budget gate HARD FAIL (m > n+5)
-    _make_png(ws / "figures" / "_optional" / "fig_opt_overflow.png")
-    ev_over = figure_optional_pool_check.evaluate(ws)
-    assert ev_over["status"] == "fail"
-    (ws / "figures" / "_optional" / "fig_opt_overflow.png").unlink()
-
-    # Adopt fig_opt_1 -> promoted to figures/fig_opt_1.png with LaTeX & Markdown snippets
-    ad = optional_figures.adopt_optional_figure(ws, "fig_opt_1")
-    assert ad["ok"] is True
-    assert (ws / "figures" / "fig_opt_1.png").is_file()
-    assert "fig_opt_1.png" in ad["markdown_snippet"]
-
-    # Reject withdraws promoted copy cleanly
-    rj = optional_figures.reject_optional_figure(ws, "fig_opt_1")
-    assert rj["ok"] is True
-    assert not (ws / "figures" / "fig_opt_1.png").exists()
-
-
-# ---------------------------------------------------------------------------
-# 7. Minimalist Dual-Theme Preview Gallery, Downloads, Bundle & Silent Port
-# ---------------------------------------------------------------------------
-
-
-def test_minimalist_dashboard_themes_downloads_optional_and_silent_port(tmp_path: Path):
-    ws = tmp_path / "dash_v3"
-    init_res = workspace.init_workspace(
+    # Deliberately requested 3 distinct chart types for fig_q1_result
+    ws = tmp_path / "variants_3_ws"
+    init_confirmed_workspace(
         ws,
-        preset="cumcm-docx",
-        title="双主题展示台测试",
-        preview_port=19876,
-        subagent_mode="parallel",
+        preset="cumcm",
+        title="三图型按需对比测试",
+        figure_types=["折线图", "热力图", "小提琴图"],
+        figure_variants=3,
+        variant_targets=["fig_q1_result"],
         copy_utils=False,
     )
-    assert init_res["spec"]["preview_port"] == 19876
-    assert init_res["spec"]["subagent_mode"] == "parallel"
-    assert init_res["spec"]["auto_open_preview_on_artifact"] is False
-    assert init_res["preview_url"] == "http://127.0.0.1:19876/"
+    (ws / "PROBLEM_ANALYSIS.md").write_text(
+        "# 赛题分析\n<!-- BEGIN FIGURE_MANIFEST -->\n**数据图**\n- fig_q1_result [EXEMPT_TRIPLET] — 主结果\n<!-- END FIGURE_MANIFEST -->\n",
+        encoding="utf-8",
+    )
 
-    _make_png(ws / "figures" / "fig_core.png")
-    _make_png(ws / "figures" / "_optional" / "fig_bonus_1.png")
-    optional_figures.register_optional_figure(ws, "fig_bonus_1", title="补充敏感性曲面", reason="展示全局鲁棒性")
-    (ws / "paper" / "main.md").write_text("# 演示论文\n\n内容测试 $x^2+y^2=1$。\n", encoding="utf-8")
+    vdir = ws / "figures" / "_variants" / "fig_q1_result"
+    _make_png(vdir / "1.png", 640, 400)
+    _make_png(vdir / "2.png", 680, 420)
+    (vdir / "2.pdf").write_bytes(b"%PDF-1.4\n% variant 2 pdf\n")
+    _make_png(vdir / "3.png", 720, 440)
+    v3_bytes = (vdir / "3.png").read_bytes()
+    write_json(vdir / "meta.json", {"1": {"label": "折线图"}, "2": {"label": "热力图"}, "3": {"label": "小提琴图"}})
 
-    server_ref: dict = {}
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), dashboard._make_handler(ws, server_ref))
-    server_ref["server"] = srv
-    port = srv.server_address[1]
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
-    try:
-        base = f"http://127.0.0.1:{port}"
-        # 1. HTML has dual theme support, theme toggle, bundle download, and optional pool UI
-        html_txt = urllib.request.urlopen(f"{base}/", timeout=3).read().decode("utf-8")
-        assert '[data-theme="dark"]' in html_txt
-        assert '[data-theme="light"]' in html_txt
-        assert "mma_preview_theme" in html_txt
-        assert "/api/download-bundle" in html_txt
-        assert "/api/optional-select" in html_txt
+    # Before selection, figures gate blocks pending variant selection and surfaces select_figure_variant
+    fg_pending = gates.run_gate("figures", ws)
+    fv_chk = next(c for c in fg_pending["checks"] if c["name"] == "figure_variants")
+    assert fv_chk["status"] == "fail"
+    assert "select_figure_variant" in {a["id"] for a in fg_pending["next_actions"]}
 
-        # 2. /api/download serves Content-Disposition: attachment with exact bytes
-        with urllib.request.urlopen(f"{base}/api/download?path=paper/main.md", timeout=3) as resp:
-            cd = resp.headers.get("Content-Disposition", "")
-            assert "attachment" in cd.lower()
-            assert "main.md" in cd
-            assert "演示论文" in resp.read().decode("utf-8")
+    # Pick variant 3 via CLI -> promotes to figures/fig_q1_result.png and satisfies figure_variants gate
+    assert cli.main(["figure", "pick-variant", "fig_q1_result", "3", "--workspace", str(ws), "--json"]) == 0
+    pick_res = json.loads(capsys.readouterr().out)
+    assert pick_res["ok"] is True and pick_res["choice"] == 3 and pick_res["label"] == "小提琴图"
+    assert hashlib.sha256((ws / "figures" / "fig_q1_result.png").read_bytes()).hexdigest() == hashlib.sha256(v3_bytes).hexdigest()
 
-        # 3. /api/download-bundle returns valid ZIP containing paper, core figure & optional figure
-        with urllib.request.urlopen(f"{base}/api/download-bundle", timeout=5) as resp:
-            assert resp.headers.get("Content-Type") == "application/zip"
-            zbytes = resp.read()
-        with zipfile.ZipFile(io.BytesIO(zbytes), "r") as zf:
-            names = set(zf.namelist())
-            assert "paper/main.md" in names
-            assert "figures/fig_core.png" in names
-            assert "figures/_optional/fig_bonus_1.png" in names
+    lv_after = figure_variants.list_variants(ws)
+    assert lv_after["selected_count"] == 1 and lv_after["pending_count"] == 0
+    assert lv_after["groups"][0]["selected"] == 3
+    fg_done = gates.run_gate("figures", ws)
+    fv_done = next(c for c in fg_done["checks"] if c["name"] == "figure_variants")
+    assert fv_done["status"] == "pass"
 
-        # 4. /api/optional-figures & POST /api/optional-select adopt cleanly
-        opt_data = json.loads(urllib.request.urlopen(f"{base}/api/optional-figures", timeout=3).read().decode("utf-8"))
-        assert opt_data["count"] == 1
-        req = urllib.request.Request(
-            f"{base}/api/optional-select",
-            data=json.dumps({"name": "fig_bonus_1", "action": "adopt"}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        sel = json.loads(urllib.request.urlopen(req, timeout=3).read().decode("utf-8"))
-        assert sel["ok"] is True
-        assert (ws / "figures" / "fig_bonus_1.png").is_file()
-    finally:
-        srv.shutdown()
-        srv.server_close()
-        t.join(timeout=2)
+
+# ---------------------------------------------------------------------------
+# 7. Confirmed Intake, Subagent Mode & Zero Server/Port Propagation
+# ---------------------------------------------------------------------------
+
+
+def test_confirmed_intake_subagent_and_no_server_or_port_propagation(tmp_path: Path, capsys):
+    input_dir = make_input_dir(tmp_path, "v3_input")
+    payload = make_confirmed_intake(
+        preset="cumcm-docx",
+        title="确认表单与并行模式传播测试",
+        data_source=input_dir,
+        problem_scope="1,2",
+        figure_style="nature",
+        diagram_engine="html",
+        run_mode="checkpoint",
+        subagent_mode="parallel",
+        fast_mode=False,
+        figure_types=["帕累托前沿图", "灵敏度龙卷风图"],
+        figure_variants=2,
+        variant_targets=["fig_q1_pareto"],
+        confirmed=True,
+    )
+
+    # CLI end-to-end init from confirmed intake JSON
+    ws_cli = tmp_path / "v3_cli_ws"
+    intake_file = write_json(tmp_path / "v3_confirmed.json", payload)
+    assert cli.main(["init", str(ws_cli), "--intake", str(intake_file), "--no-utils", "--json"]) == 0
+    cli_res = json.loads(capsys.readouterr().out)
+    assert cli_res["ok"] is True
+
+    # MCP end-to-end init from the same confirmed intake object
+    ws_mcp = tmp_path / "v3_mcp_ws"
+    r_mcp = _rpc("tools/call", {"name": "init_workspace", "arguments": {"workspace": str(ws_mcp), "intake": payload, "copy_utils": False}})
+    assert r_mcp["isError"] is False, r_mcp
+    mcp_res = json.loads(r_mcp["content"][0]["text"])
+    assert mcp_res["ok"] is True
+
+    for ws_dir, init_res in ((ws_cli, cli_res), (ws_mcp, mcp_res)):
+        spec = init_res["spec"]
+        assert spec["subagent_mode"] == "parallel"
+        assert spec["figure_style"] == "nature"
+        assert spec["diagram_engine"] == "html"
+        assert spec["run_mode"] == "checkpoint"
+        assert spec["problem_scope"] == "1,2"
+        assert spec["figure_types"] == ["帕累托前沿图", "灵敏度龙卷风图"]
+        assert spec["figure_variants"] == 2
+        assert spec["variant_targets"] == ["fig_q1_pareto"]
+        assert spec["intake"]["confirmed"] is True
+        assert (ws_dir / "paper" / "main.md").is_file()
+        assert (ws_dir / "PROGRESS.md").is_file()
+        assert not (ws_dir / ".mh" / "preview_server.json").exists()
+        for removed in ("preview_port", "preview_url", "preview_mode", "auto_open_preview_on_artifact", "optional_figure_budget", "ab_diagram_mode"):
+            assert removed not in spec
+        assert "preview_url" not in init_res and "preview" not in init_res
+
+    # Verify MCP server exposes zero HTTP preview / bonus-pool / A-B tools, and CLI drops `preview`
+    tool_names = {t["name"] for t in _rpc("tools/list")["tools"]}
+    assert "start_live_preview" not in tool_names
+    assert "manage_optional_figures" not in tool_names
+    assert "select_ab_figure" not in tool_names
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["preview", "."])
+    capsys.readouterr()
 
 
 # ---------------------------------------------------------------------------
@@ -517,7 +539,7 @@ def test_minimalist_dashboard_themes_downloads_optional_and_silent_port(tmp_path
 
 def test_tier_a_hardened_gates_block_dishonesty_and_claim_mismatch(tmp_path: Path):
     ws = tmp_path / "hard_gates_ws"
-    workspace.init_workspace(ws, preset="cumcm", copy_utils=False)
+    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False)
     _make_png(ws / "figures" / "fig_bar.png")
     (ws / "code" / "gen_fig_bar.py").write_text(
         "import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.bar([1, 2], [90, 95])\nax.set_ylim(85, 100)\n",

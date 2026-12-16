@@ -943,7 +943,10 @@ def check_directory(
     textwidth_in, textheight_in, textwidth_source = _paper_text_area(paper_dir)
     layout = _paper_layout(paper_dir)
     colfrac = _column_fraction(layout, textwidth_in)
-    paths = sorted(fig_dir.rglob("*.pdf"))
+    # Keep draft comparisons out of final-paper checks. They can be inspected
+    # separately by pointing the checker at a candidate folder.
+    paths = sorted(p for p in fig_dir.rglob("*.pdf")
+                   if "_variants" not in p.relative_to(fig_dir).parts[:-1])
     if referenced_only and paper_dir is not None and (paper_dir / "main.tex").is_file():
         if "__dynamic__" in includes:
             warnings.append("存在动态图片路径，无法精确选择引用图，保留全图检查范围")

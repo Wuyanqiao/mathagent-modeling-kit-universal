@@ -82,9 +82,9 @@ def _detect_n_subproblems(analysis_path: Path):
 def _scope_numbers(analysis_path: Path) -> list:
     """用户定的「只做哪几问」（CLAUDE.md 里后台写的 <!-- MH_PROBLEM_SCOPE=1,3 -->，原题编号）。没有标记 = 全部问题。"""
     for claude_md in (analysis_path.parent / "CLAUDE.md", Path("CLAUDE.md")):
-        m = re.search(r"<!--\s*MH_PROBLEM_SCOPE=(\d{1,2}(?:,\d{1,2})*)\s*-->", _read(claude_md)[:400_000])
+        m = re.search(r"<!--\s*MH_PROBLEM_SCOPE=([qQ]?\d+(?:,[qQ]?\d+)*)\s*-->", _read(claude_md)[:400_000])
         if m:
-            return sorted({int(x) for x in m.group(1).split(",") if 0 < int(x) <= 20})
+            return sorted({int(x.lstrip("qQ")) for x in m.group(1).split(",")} - {0})
     return []
 
 

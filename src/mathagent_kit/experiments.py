@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,7 +16,29 @@ from typing import Any
 from . import progress
 
 _VALID_ROLES = ("baseline", "candidate", "improved", "final", "ablation", "sensitivity")
+_ALTERNATIVE_ROLES = ("candidate", "improved", "final")
+_ARENA_ROLES = ("baseline", *_ALTERNATIVE_ROLES)
 _SUB_RE = re.compile(r"^(?:q|p|rq|s)?(\d+)$", re.I)
+
+
+def _is_finite_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
+
+
+def _arena_path(ws: Path, sub: str) -> Path:
+    sub_num = re.sub(r"^q", "", sub)
+    return ws.resolve() / "figures" / f"problem_{sub_num}_arena.json"
+
+
+def _read_arena(ws: Path, sub: str) -> dict[str, Any] | None:
+    ap = _arena_path(ws, sub)
+    if not ap.is_file():
+        return None
+    try:
+        obj = json.loads(ap.read_text(encoding="utf-8"))
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
 
 
 def _norm_sub(subproblem: str) -> str:
@@ -107,8 +130,17 @@ def log_experiment(
         return {"ok": False, "error": "`metrics` must be a non-empty JSON object of quantitative metrics"}
 
     entries = _read_entries(ws)
-    existing_sub_n = sum(1 for e in entries if e.get("subproblem") == sub)
-    rid = run_id.strip() or f"{sub}_{role}_{existing_sub_n + 1:03d}"
+    existing_ids = {str(e.get("run_id") or "").strip() for e in entries if e.get("run_id")}
+    explicit_rid = (run_id or "").strip()
+    if explicit_rid:
+        if explicit_rid in existing_ids:
+            return {"ok": False, "error": f"Duplicate run_id '{explicit_rid}' already exists in EXPERIMENT_LEDGER.jsonl"}
+        rid = explicit_rid
+    else:
+        seq = sum(1 for e in entries if e.get("subproblem") == sub) + 1
+        while f"{sub}_{role}_{seq:03d}" in existing_ids:
+            seq += 1
+        rid = f"{sub}_{role}_{seq:03d}"
 
     code_p = (ws / code_file) if code_file and not Path(code_file).is_absolute() else (Path(code_file) if code_file else None)
     data_p = (ws / data_file) if data_file and not Path(data_file).is_absolute() else (Path(data_file) if data_file else None)
@@ -131,10 +163,14 @@ def log_experiment(
         "notes": notes.strip(),
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    try:
+        line = json.dumps(record, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "error": f"Invalid experiment record: {exc}"}
     lp = _ledger_path(ws)
     lp.parent.mkdir(parents=True, exist_ok=True)
     with lp.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        fh.write(line + "\n")
 
     entries.append(record)
     _write_summary(ws, entries)
@@ -165,24 +201,42 @@ def list_experiments(ws: Path, *, subproblem: str = "", role: str = "") -> dict[
     }
 
 
-def compare_subproblem(ws: Path, subproblem: str, *, primary_metric: str = "", lower_is_better: bool = True) -> dict[str, Any]:
-    """Compare all candidate/improved/final runs for a subproblem against its Baseline run."""
+def _feasible_baseline(runs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for run in reversed(runs):
+        if run.get("model_role") == "baseline" and run.get("constraints_ok", True) is True:
+            return run
+    return None
+
+
+def compare_subproblem(
+    ws: Path,
+    subproblem: str,
+    *,
+    primary_metric: str = "",
+    lower_is_better: bool | None = True,
+) -> dict[str, Any]:
+    """Compare all candidate/improved/final runs for a subproblem against its feasible Baseline run."""
     ws = ws.resolve()
     sub = _norm_sub(subproblem)
     runs = [e for e in _read_entries(ws) if e.get("subproblem") == sub]
     if not runs:
         return {"ok": False, "error": f"No experiment runs logged for subproblem '{sub}'"}
 
-    baselines = [r for r in runs if r.get("model_role") == "baseline"]
-    base = baselines[-1] if baselines else runs[0]
+    if len({r.get("run_id") for r in runs}) != len(runs):
+        return {"ok": False, "error": f"Duplicate run_id in subproblem '{sub}'"}
+    base = _feasible_baseline(runs)
+    if base is None:
+        return {"ok": False, "error": f"No feasible baseline run (constraints_ok=True) logged for subproblem '{sub}'"}
     base_metrics = base.get("metrics") or {}
 
+    arena_runs = [r for r in runs if str(r.get("model_role") or "").strip().lower() in _ARENA_ROLES]
     comparisons: list[dict[str, Any]] = []
-    for r in runs:
+    for r in arena_runs:
+        role_norm = str(r.get("model_role") or "").strip().lower()
         m = r.get("metrics") or {}
         deltas: dict[str, Any] = {}
         for k, v in m.items():
-            if isinstance(v, (int, float)) and isinstance(base_metrics.get(k), (int, float)):
+            if _is_finite_number(v) and _is_finite_number(base_metrics.get(k)):
                 bv = float(base_metrics[k])
                 diff = float(v) - bv
                 pct = (diff / abs(bv) * 100.0) if abs(bv) > 1e-12 else None
@@ -194,53 +248,100 @@ def compare_subproblem(ws: Path, subproblem: str, *, primary_metric: str = "", l
                 }
         comparisons.append({
             "run_id": r["run_id"],
-            "model_role": r["model_role"],
+            "model_role": role_norm,
             "method_id": r["method_id"],
-            "constraints_ok": r.get("constraints_ok", True),
+            "constraints_ok": bool(r.get("constraints_ok", True)),
             "metrics": m,
             "deltas_vs_baseline": deltas,
         })
 
-    # Suggest best feasible run if primary_metric is given (or first numeric metric)
-    metric_key = primary_metric or next((k for k, v in base_metrics.items() if isinstance(v, (int, float))), "")
+    # Recommend winner only by comparing feasible alternatives against the feasible baseline
+    metric_key = (primary_metric or "").strip() or next(
+        (k for k, v in base_metrics.items() if _is_finite_number(v)),
+        "",
+    )
     best_run_id = None
-    if metric_key:
-        feasible = [c for c in comparisons if c["constraints_ok"] and isinstance(c["metrics"].get(metric_key), (int, float))]
-        if feasible:
-            feasible.sort(key=lambda c: float(c["metrics"][metric_key]) * (1.0 if lower_is_better else -1.0))
-            best_run_id = feasible[0]["run_id"]
+    if not metric_key or not _is_finite_number(base_metrics.get(metric_key)):
+        return {"ok": False, "error": f"Missing numeric baseline metric '{metric_key}' for '{sub}'"}
+    if lower_is_better is not None:
+        feasible_alternatives = [
+            c for c in comparisons
+            if c["model_role"] in _ALTERNATIVE_ROLES
+            and c["constraints_ok"]
+            and _is_finite_number(c["metrics"].get(metric_key))
+        ]
+        if feasible_alternatives:
+            choose = min if lower_is_better else max
+            winner = choose([base, *feasible_alternatives], key=lambda c: c["metrics"][metric_key])
+            best_run_id = winner["run_id"]
 
     arena = {
         "ok": True,
         "subproblem": sub,
         "baseline_run_id": base["run_id"],
-        "has_explicit_baseline": bool(baselines),
+        "has_explicit_baseline": True,
         "primary_metric": metric_key,
         "lower_is_better": lower_is_better,
         "recommended_winner": best_run_id,
         "comparisons": comparisons,
     }
-    sub_num = re.sub(r"^q", "", sub)
-    arena_p = ws / "figures" / f"problem_{sub_num}_arena.json"
+    arena_p = _arena_path(ws, sub)
     arena_p.parent.mkdir(parents=True, exist_ok=True)
     arena_p.write_text(json.dumps(arena, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     arena["arena_json"] = str(arena_p)
     return arena
 
 
-def promote_experiment(ws: Path, run_id: str, *, notes: str = "") -> dict[str, Any]:
+def promote_experiment(
+    ws: Path,
+    run_id: str,
+    *,
+    notes: str = "",
+    primary_metric: str | None = None,
+    lower_is_better: bool | None = None,
+) -> dict[str, Any]:
     """Promote an existing feasible candidate/improved run as the official `final` run for its subproblem."""
     ws = ws.resolve()
+    rid = (run_id or "").strip()
+    if not rid:
+        return {"ok": False, "error": "run_id is required"}
     entries = _read_entries(ws)
-    target = next((e for e in reversed(entries) if e.get("run_id") == run_id), None)
-    if target is None:
-        return {"ok": False, "error": f"run_id '{run_id}' not found in EXPERIMENT_LEDGER.jsonl"}
-    if not target.get("constraints_ok", True):
-        return {"ok": False, "error": f"Cannot promote '{run_id}': constraints_ok is False (max_violation={target.get('max_violation')})"}
+    matches = [e for e in entries if str(e.get("run_id") or "").strip() == rid]
+    if not matches:
+        return {"ok": False, "error": f"run_id '{rid}' not found in EXPERIMENT_LEDGER.jsonl"}
+    if len(matches) > 1:
+        return {"ok": False, "error": f"Duplicate run_id '{rid}' found in EXPERIMENT_LEDGER.jsonl; cannot promote ambiguously"}
+    target = matches[0]
+    if target.get("model_role") not in ("candidate", "improved"):
+        return {"ok": False, "error": "Only candidate and improved runs can be promoted"}
+    if target.get("constraints_ok", True) is not True:
+        return {"ok": False, "error": f"Cannot promote '{rid}': constraints_ok is False (max_violation={target.get('max_violation')})"}
+
+    sub = _norm_sub(str(target.get("subproblem") or "q1"))
+    runs = [e for e in entries if e.get("subproblem") == sub]
+    if len({r.get("run_id") for r in runs}) != len(runs):
+        return {"ok": False, "error": f"Duplicate run_id in subproblem '{sub}'"}
+    base = _feasible_baseline(runs)
+    if base is None:
+        return {"ok": False, "error": f"No feasible baseline run logged for subproblem '{sub}'"}
+    prev_arena = _read_arena(ws, sub) or {}
+    shared_metrics = [
+        k for k, value in (base.get("metrics") or {}).items()
+        if _is_finite_number(value) and _is_finite_number((target.get("metrics") or {}).get(k))
+    ]
+    if not shared_metrics:
+        return {"ok": False, "error": "Baseline and selected run share no numeric metric"}
+    eff_primary = primary_metric or prev_arena.get("primary_metric") or shared_metrics[0]
+    if eff_primary not in shared_metrics:
+        return {"ok": False, "error": f"Both runs need a numeric '{eff_primary}' metric"}
+    eff_lower = lower_is_better
+    if eff_lower is None and prev_arena.get("primary_metric") == eff_primary:
+        if isinstance(prev_arena.get("lower_is_better"), bool):
+            eff_lower = prev_arena["lower_is_better"]
 
     promoted = log_experiment(
         ws,
-        str(target["subproblem"]),
+        sub,
         "final",
         str(target["method_id"]),
         dict(target["metrics"]),
@@ -250,14 +351,23 @@ def promote_experiment(ws: Path, run_id: str, *, notes: str = "") -> dict[str, A
         constraints_ok=True,
         max_violation=float(target.get("max_violation") or 0.0),
         runtime_sec=target.get("runtime_sec"),
-        notes=notes or f"Promoted from {run_id}",
+        notes=notes or f"Promoted from {rid}",
         artifacts=list(target.get("artifacts") or []),
-        run_id=f"{target['subproblem']}_final_from_{run_id}",
+        run_id=f"{sub}_final_from_{rid}",
     )
-    arena = compare_subproblem(ws, str(target["subproblem"]))
+    if not promoted.get("ok"):
+        return {
+            "ok": False,
+            "error": promoted.get("error", f"Failed to promote '{rid}'"),
+            "promoted_from": rid,
+        }
+
+    arena = compare_subproblem(ws, sub, primary_metric=eff_primary, lower_is_better=eff_lower)
+    if not arena.get("ok"):
+        arena.setdefault("arena_json", None)
     return {
-        "ok": bool(promoted.get("ok")),
-        "promoted_from": run_id,
+        "ok": True,
+        "promoted_from": rid,
         "final_entry": promoted.get("entry"),
         "arena": arena,
     }

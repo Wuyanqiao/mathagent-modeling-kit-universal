@@ -1,13 +1,10 @@
 # 美赛（MCM/ICM）论文图规程：总览图 + 流程/原理图 + 机制示意图 + 背景图
 
-> 仅当 CLAUDE.md 有精确一行 `- template: comp_mcm` 时调用，其他赛项不读本文件。两步各读各的节：
-> - **流程图步骤 paper-figure-html 的 Step 0.5（最先做，画任何 HTML 之前）**：0 节、1 节、2 节、3.1 节、4 节——GPT Image 出的图全在这一步。
-> - **数据图步骤 paper-figure 的 Step 1.5**：0 节、1.2 节的 token 块、3 节（机制示意图，程序画）。流程图引擎选了 DrawIO 时（DrawIO 步骤不做 AI 图），3.1 节的背景图也在这一步做。
->
-> 目标：图要像 O 奖论文和顶刊里人画的图——不像 AI 插画，也不像同一个模板刻出来的。
-> 原则：每张图按自己方法的逻辑选版式（第 2 节版式库）；造型由本篇"版式风格"统一，同一篇一致、不同论文各不相同；
-> 文字和关系都核对过才采用，不过关才退回，由流程图步骤接着画 HTML 版。
-> ⛔ **美赛的总览图、流程图、原理图一律先用 GPT Image 画**。时间紧、步骤多、觉得"可选"都不是跳过或退回的理由；退回只能写 0 节表里的原因代码，`_mcm_ai/status.py` 不收别的原因。每张候选图都必须登记（采用或退回 + 原因），流程图步骤的质量门和后台完成检查都按登记核对，缺登记这一步不算完成。
+参与美赛建模时先读取 `.mh/writing_spec.json` 的已确认计划。按用户指定的引擎、模板和数量绘图，保留手选构图与版式。仅当用户明确要求使用 AI 插画并允许相应外部调用时，才对获授权的图执行下面的生图步骤。任何外部视觉核对还需独立授权。用户选择本地绘制或没有授权时，按所选引擎直接绘制，无须创建 AI 账本、生成试图或登记退回。密钥存在不代表用户同意。
+
+- 总览图、流程图、原理图和背景图按第 1、2、3.1 节处理。数据图和程序绘制的机制示意图按第 3 节处理。
+- 外部调用限于已确认范围。表中的退回方式也需符合已选引擎。以下次数是单张图修正错误的上限，仍受已确认的预算约束，不增加用户未选的候选图。
+- 图中标签和关系核对通过后方可采用。每张获授权的 AI 图在第 0 节登记实际结果。
 
 | 图 | 怎么画 | 不合格或不可用时 |
 |---|---|---|
@@ -193,36 +190,24 @@ PY
 
 先读最终版 `MODELING_REPORT.md`（模型名、关键公式）和 `PROBLEM_ANALYSIS.md`（题目的各个问题）。内容只能取自这两份文件，不能凭空添加。
 
-再取本篇的视觉 token 并生成本篇版式风格。种子与 paper-figure-html Step 1 相同，所以同一篇和流程图一致，不同论文配色、骨架、造型各不相同。同一篇不管在哪一步、跑几次，结果都一样（种子和配色是固定的）：数据图步骤画机制图前跑一次，流程图步骤 Step 0.5 开头再跑一次，第 1、2、3 节都用它的结果：
+在已确认的工作区根目录执行以下命令。它仅在本地生成本篇插画的风格文件，读取用户选择的画法和配色，无须密钥。用户已选定模板或布局时优先保留该选择。自动模式可参考 TOPO 提示。
 
 ```bash
-# (头部 0 节那几行)
-WFID=$(basename "$PWD"); SEED=$(printf '%s' "$WFID" | cksum | cut -d' ' -f1)
-FAM=$(grep -oE 'MH_DIAGRAM_STYLE=[0-2R]' CLAUDE.md 2>/dev/null | head -1 | cut -d= -f2)
-ACC=$("$PYTHON" _utils/plot_utils.py --paper-accent 2>/dev/null | tail -1); [ -n "$ACC" ] || ACC='{}'
-case "${FAM:-2}" in
-  0) PALETTE='["#A37043", "#F7F2ED"]'; FAMN="A 朴素暖棕" ;;
-  1) PALETTE='["#435CA3", "#EDF0F7"]'; FAMN="B 现代靛蓝" ;;
-  R) PALETTE=$(printf '%s' "$ACC" | "$PYTHON" -c "import json,sys; d=json.loads(sys.stdin.read()); print(json.dumps([d['accent'], d['tint']]) if d.get('accent') else '\"mono\"')" 2>/dev/null)
-     [ -n "$PALETTE" ] || PALETTE='"mono"'; FAMN="随机·跟随本篇数据图主色" ;;
-  *) PALETTE='"mono"'; FAMN="C 纯黑白" ;;
-esac
-TOPO=$(( (SEED / 73) % 5 ))
-LOOK=$(grep -oE 'MH_AI_FIG_LOOK=(rich|clean)' CLAUDE.md 2>/dev/null | head -1 | cut -d= -f2)
-echo "AI_FIG_TOKENS family=$FAMN palette=$PALETTE TOPO=$TOPO look=${LOOK:-rich}"
-"$PYTHON" "$GI" --house-style-init _mcm_ai/house_style.json --seed "$SEED" --palette "$PALETTE" --accent "$ACC" --look "${LOOK:-rich}"
+# 使用第 0 节选定的 Python
+mma figure gen-image --workspace . --house-style-init _mcm_ai/house_style.json
+"$PYTHON" - <<'PY'
+import json
+from pathlib import Path
+house = json.loads(Path("_mcm_ai/house_style.json").read_text(encoding="utf-8"))
+colors = house["palette"]
+palette = "mono" if colors["mode"] == "mono" else [colors["accent"], colors["accent_tint"]]
+print("PALETTE", json.dumps(palette), "TOPO", (house["seed"] // 73) % 5, "LOOK", house["look"])
+PY
 ```
 
-本篇已经用某份版式风格成功出过 AI 图时（账本里有记录），再跑这一块会保留原来那份、多打印一行 `HOUSE_STYLE_KEPT`，同一篇前后保持一套画法（软件中途升级也不混用新旧画法）；改了画法、黑白/彩色或配色族才换新。
-
-- **配色**：规格里写 `"palette": <上面打印的 PALETTE，原样>`。
-  - 它和本篇流程图是同一风格族：A 暖棕、B 靛蓝、C 黑白；色值就是 paper-figure-html 的 `--accent` / `--accent-bg`。
-  - 随机模式（`MH_DIAGRAM_STYLE=R`，美赛默认）：强调色取本篇数据图主色的色相，再按同一公式归一化。不同论文颜色不同，同一篇和数据图同色系。
-  - 副色（`HOUSE_STYLE` 行的 `secondary`）取自本篇数据图配色，只在图里有"对照的另一类"时用。
-  - 丰满画法（`look=rich`）的配色结构取自画廊高分图和 PaperBanana 的 NeurIPS 2025 方法图风格指南（10-15 提取）：**很淡的多色分区底 + 中高饱和的功能色 + 高饱和只给结果**。生图工具在 PALETTE 的色相上把主色加深加饱和（三档按种子，和流程图同色相），副色、第三色同理；`HOUSE_STYLE` 行的 `highlight` 是点睛色，只给最终输出或关键结果；`zones` 是本篇分组底色（工具按分组依次上色，或按 `zone_style=dashed` 改成白底 + 彩色虚线框），description 里不用写分组底色。
-  - description 里**不写任何颜色词和色值**（pale blue、orange 之类），只写"the accent colour""the secondary colour""the third colour""the highlight colour""gray"，具体颜色由版式风格控制。简洁画法（`look=clean`）和黑白配色（PALETTE 为 `"mono"`）也照这样写，工具会把这几个词换成对应的颜色或灰度。
-- **版式风格**：`HOUSE_STYLE` 那一行就是本篇的造型（画法 look、面板标号写法、分隔、圆角、箭头、线宽、填充、字体、墨色、配色、版式偏好顺序）。`look` 是用户新建任务时选的画法：`rich` 丰满（默认），`clean` 简洁线稿；写规格时按它写（见 2.2 节③）。它由生图工具自动并进提示词，description 里**不要再写**圆角、阴影、字体、线宽这类造型词。
-  - 只有一件事要你照做：`multi_panel` 构图的面板标题按 `panel_label` 的格式写进 strings（其余构图不带字母），例如 `"(a) {title}"` 就写 `"(a) Measured tread"`，`"A  {title}"` 就写 `"A  Measured tread"`。
+- **配色**按打印的 PALETTE 填写。下文示例色值仅适用于匹配的项目。保留本篇的 `colour_plan`，描述中用颜色的用途标注重点，不另行指定色值。
+- **画法**可选 `rich` 丰满、`clean` 简洁、`journal` 期刊扁平、`inkline` 线描点彩、`flatshape` 块面剪影和 `technical` 工程线图。只有选择 `auto` 才由种子确定画法。工具自动把风格写入提示词。如工作区旧风格与新选择不符，重新执行上面的离线初始化。
+- 多面板构图仅用于已允许组合图的任务，标题格式按已选风格填写。
 - **布局**：按 `TOPO` 选（同 paper-figure-html《拓扑轴》）。内容不合适就按最后一列退回；实际用的布局写进规格的 `"layout"` 字段（如 `"TOPO=1 泳道"`、`"TOPO=3→2 无真实分支"`，工具不读它，只留档）。
 
 | TOPO | 布局 | 内容不合适时 |
@@ -367,7 +352,7 @@ grep -q '流程图/架构图引擎 = HTML' CLAUDE.md 2>/dev/null || echo "NO_IMA
   - 分几组，每组有没有不带字母的小标题；
   - 每组里画什么对象或小图，具体到形状和相对位置；
   - 每根箭头从哪到哪、什么意思：实线是主流程，虚线是反馈或拟合。
-- **`look=rich`（丰满，默认）**——顶刊主图的做法（10-15 逐张看画廊 40 张高分图 + 量化 1633 张同类图：画廊图的文字标签约是我们以前的 2.5 倍、独立部件约多一倍，**丰满靠内容，不靠装饰**）：
+- **`look=rich`（丰满）**——顶刊主图的做法（10-15 逐张看画廊 40 张高分图 + 量化 1633 张同类图：画廊图的文字标签约是我们以前的 2.5 倍、独立部件约多一倍，**丰满靠内容，不靠装饰**）：
   - 每个分组放 2–5 个带标签的子项（变量、步骤、子模块），不要一个大框配一句话。
   - 每个分组至少一样具体东西：题目里真实对象的小插画，或与模型对应的数据/结构小图形——矩阵格、一行小色块（状态向量、序列）、几张错开叠放的薄片（多个样本/情景/时间步）、圆柱（数据库、库存）、分布曲线、小网络、地图轮廓、热力图块。
   - 主线箭头写上流过的量（符号或 ≤3 词）；汇合处可以写运算符号（⊕、×、Σ）。
@@ -387,6 +372,8 @@ grep -q '流程图/架构图引擎 = HTML' CLAUDE.md 2>/dev/null || echo "NO_IMA
 - 少用跨分组的长连线（出图模型常把它画成两头箭头）：能用"同一颜色对应"或"相邻两组之间一根短箭头"表达的，就不要用长连线。
 
 流程/原理图**不写** `target_aspect`：保持出图的原始横幅比例（实测多在 2:1–2.8:1，偶尔 1.5:1），出图工具会自动裁掉四周白边；补白成 2:1 会在上下留大片空白（写了也会被忽略）。
+
+- 其余画法同样遵循已确认的 `look`。期刊扁平强调分组和简洁标注，线描点彩用局部颜色指示重点，块面剪影突出轮廓，工程线图突出部件和连接。文字与几何关系均以题目和模型为准。
 
 **④ 写 `"strings"`**：图里出现的全部文字，与 description 逐条一致。全英文，最多 35 条（`look=rich` 时一般 20–30 条：画廊高分图的文字量约是我们以前的 2.5 倍，丰满要靠标签和子项；但每多一条就多一处可能写错，超过 30 条宁可拆图或删次要标签，10-10 实测 29 条的图头一次全没过核对），每条不超过 8 个词；只有 `multi_panel` 的面板标题按 `panel_label` 格式带标号，其余构图的小标题不带字母；公式从 MODELING_REPORT.md 抄成纯文本 Unicode（不要加帽子、波浪等容易画错的修饰，非加不可的写在 strings 里原样保留）；下标只用一个字母或数字，规则同 1.2 节。
 
@@ -530,7 +517,7 @@ fig.savefig('figures/<图名>.pdf'); fig.savefig('figures/<图名>.png', dpi=300
 ```
 
 - **几何必须和模型一致**：标签指的部位、箭头方向、形状比例，都要能在 MODELING_REPORT.md 里找到依据。画完用 Read 看一遍 PNG，确认没有文字重叠、引线指错。
-- **可选的 AI 重绘**（只在 `GPT_IMAGE_API_KEY` 不是以 `mxtp_` / `mxcp_` 开头时尝试）：
+- **可选的 AI 重绘**（仅在用户已授权该图的外部重绘且 `GPT_IMAGE_API_KEY` 不是以 `mxtp_` / `mxcp_` 开头时尝试）：
   1. 写 `_mcm_ai/spec_<图名>.json`（`"kind": "schematic"`，strings 与线框上的文字逐字一致）；
   2. 运行 `"$PYTHON" "$GI" --spec _mcm_ai/spec_<图名>.json --reference figures/<图名>.png --output _mcm_ai/cand_<图名>.png --quality high --ledger _mcm_ai/AI_IMAGE_LEDGER.jsonl`；
   3. 按 1.3 节核对；

@@ -2,7 +2,7 @@
 
 Auto-detects and configures (with backup & idempotent merge):
 - Claude Code  (~/.claude/skills/ + ~/.claude.json)
-- Codex        (~/.codex/skills/ + ~/.codex/config.toml)
+- Codex        (~/.agents/skills/ + ~/.codex/config.toml)
 - DSH          (~/.dsh/skills/ + ~/.dsh/profiles/*/cordis.patch.yml)
 - Antigravity  (~/.gemini/config/skills/ + ~/.gemini/config/mcp_config.json)
 - Cursor       (~/.cursor/skills-cursor/ + ~/.cursor/mcp.json)
@@ -126,7 +126,7 @@ def _discover_host_pythons() -> list[str]:
         except OSError:
             return
         low = rp.lower()
-        if low.startswith(rt_root) or low in seen or not _safe_is_file(Path(rp)):
+        if low.startswith(rt_root) or "\\windowsapps\\" in low or low in seen or not _safe_is_file(Path(rp)):
             return
         seen.add(low)
         found.append(rp)
@@ -273,6 +273,12 @@ def _replace_marked_block(path: Path, new_block: str, *, remove: bool = False, d
     txt = path.read_text(encoding="utf-8", errors="replace")
     pat = re.compile(rf"\n?{re.escape(BEGIN_MARKER)}[\s\S]*?{re.escape(END_MARKER)}\n?", re.M)
     cleaned = pat.sub("\n", txt).rstrip()
+    # Recover cleanly if external YAML tools stripped the BEGIN comment while leaving our DSH entry.
+    orphan_dsh_pat = re.compile(
+        rf"\n?- insert:\s*\n\s+- id: mathagent-modeling-mcp\b[\s\S]*?(?=\n(?:-\s|\Z|{re.escape(END_MARKER)}))(?:\n?{re.escape(END_MARKER)})?",
+        re.M,
+    )
+    cleaned = orphan_dsh_pat.sub("", cleaned).rstrip()
 
     if remove:
         path.write_text(cleaned + "\n", encoding="utf-8")
@@ -301,7 +307,7 @@ def _dsh_yaml_block(py: Path, env: dict[str, str]) -> str:
     env_lines = "\n".join(f"          {k}: '{v}'" for k, v in env.items())
     return (
         f"{BEGIN_MARKER}\n"
-        "# MathAgent Modeling Kit — 18 high-cohesion modeling/figure/gate/compile/preview MCP tools\n"
+        "# MathAgent Modeling Kit — modeling/figure/gate/compile MCP tools\n"
         "- insert:\n"
         "    - id: mathagent-modeling-mcp\n"
         "      name: '@deepseek-ai/dsh-mcp-client'\n"
@@ -322,17 +328,7 @@ def _dsh_yaml_block(py: Path, env: dict[str, str]) -> str:
 
 
 def _remove_installed_skills(dest_dir: Path, *, dry_run: bool = False) -> int:
-    if not dest_dir.is_dir():
-        return 0
-    names = [p.parent.name for p in paths.SKILLS_DIR.glob("*/*/SKILL.md")]
-    removed = 0
-    for nm in names:
-        t = dest_dir / nm
-        if t.is_dir():
-            removed += 1
-            if not dry_run:
-                shutil.rmtree(t)
-    return removed
+    return installer.uninstall_skills(dest_dir, dry_run=dry_run)["removed_count"]
 
 
 def _safe_is_dir(p: Path) -> bool:
@@ -352,11 +348,19 @@ def _safe_is_file(p: Path) -> bool:
 def detect_agents() -> dict[str, dict[str, Any]]:
     home = Path.home()
     dsh_profiles = []
-    if _safe_is_dir(home / ".dsh" / "profiles"):
-        for prof in ("desktop", "web", "tui", "headless"):
-            pf = home / ".dsh" / "profiles" / prof / "cordis.patch.yml"
+    dsh_prof_root = home / ".dsh" / "profiles"
+    if _safe_is_dir(dsh_prof_root):
+        seen_profs: set[str] = set()
+        for prof in ("desktop", "web", "tui", "headless", "acp"):
+            pf = dsh_prof_root / prof / "cordis.patch.yml"
             if _safe_is_file(pf):
                 dsh_profiles.append(pf)
+                seen_profs.add(prof)
+        for pdir in sorted(dsh_prof_root.iterdir()):
+            if pdir.is_dir() and pdir.name not in seen_profs:
+                pf = pdir / "cordis.patch.yml"
+                if _safe_is_file(pf):
+                    dsh_profiles.append(pf)
     return {
         "claude": {
             "detected": _safe_is_dir(home / ".claude") or _safe_is_file(home / ".claude.json"),
@@ -390,10 +394,71 @@ def detect_agents() -> dict[str, dict[str, Any]]:
     }
 
 
+def _check_skill_content(agent: str, dest: Path, skills: list[tuple[str, Path]]) -> dict[str, Any]:
+    """Compare SKILL.md, independent of the ownership marker and release number."""
+    missing, drifted, unreadable = [], [], []
+    owned, present, affected = set(), set(), set()
+    installed = 0
+    for pack, source in skills:
+        name = source.name
+        target = dest / name
+        document = target / "SKILL.md"
+        if target.exists() or target.is_symlink():
+            present.add(name)
+            if installer.is_owned_skill_dir(target, expected_skill=name):
+                owned.add(name)
+        if not _safe_is_file(document):
+            missing.append(name)
+        else:
+            installed += 1
+            try:
+                # Text mode normalizes CRLF/LF. A UTF-8 BOM alone is not a local edit.
+                if document.read_text(encoding="utf-8-sig") == (source / "SKILL.md").read_text(encoding="utf-8-sig"):
+                    required = [*source.rglob("GUIDE.md"), *source.glob("references/full-workflow.md")]
+                    if all((target/p.relative_to(source)).is_file() and
+                           (target/p.relative_to(source)).read_text(encoding="utf-8-sig") ==
+                           p.read_text(encoding="utf-8-sig") for p in required):
+                        continue
+            except (OSError, UnicodeError):
+                unreadable.append(name)
+            else:
+                drifted.append(name)
+        affected.add(pack)
+
+    total = len(skills)
+    result = {
+        "skills_installed": f"{installed}/{total}",
+        "skills_owned": f"{len(owned)}/{total}",
+        "skills_current": f"{installed - len(drifted) - len(unreadable)}/{total}",
+        "skills_drifted": drifted,
+        "skills_unreadable": unreadable,
+        "skills_missing": missing,
+    }
+    if affected:
+        # install-skills replaces entire packs, including current siblings of a stale file.
+        target = "agents" if agent == "universal_agents" else agent
+        packs = [key for key, pack in installer.PACK_ALIASES.items() if pack in affected and key != pack]
+        scope = [source.name for pack, source in skills if pack in affected]
+        command = f"mma install-skills --target {target} --packs {','.join(packs)}"
+        result["skills_upgrade"] = {
+            "dry_run": command + " --dry-run",
+            "install": command,
+            "skills": scope,
+            "replace_without_backup": [name for name in scope if name in owned],
+            "automatic_backup": [name for name in scope if name in present and name not in owned],
+            "backup_dir": str(dest.parent / installer.BACKUP_DIR_NAME / dest.name),
+            "guidance": (
+                "Review local changes first. Save custom files outside the skills directory before installing. "
+                "All kit-owned directories in these packs are replaced without backup. "
+                "Only unowned same-name entries are backed up automatically."
+            ),
+        }
+    return result
+
+
 def check_setup_status() -> dict[str, Any]:
     agents = detect_agents()
-    skill_names = [p.parent.name for p in paths.SKILLS_DIR.glob("*/*/SKILL.md")]
-    expected_n = len(skill_names)
+    _, skill_items = installer.iter_pack_skills(["core", "writing", "figures"])
     html_cap = runtime.check_html_renderer()
     status: dict[str, Any] = {
         "kit_root": str(paths.KIT_ROOT),
@@ -406,7 +471,7 @@ def check_setup_status() -> dict[str, Any]:
         "global_mma": shutil.which("mma") or shutil.which("mma.exe") or "",
         "config_file": str(paths.USER_CONFIG_FILE),
         "config_exists": _safe_is_file(paths.USER_CONFIG_FILE),
-        "expected_skills": expected_n,
+        "expected_skills": len(skill_items),
         "agents": {},
     }
     for name, info in agents.items():
@@ -414,11 +479,10 @@ def check_setup_status() -> dict[str, Any]:
             status["agents"][name] = {"detected": False}
             continue
         sk_dir: Path = info["skills_dir"]
-        installed_n = sum(1 for nm in skill_names if _safe_is_file(sk_dir / nm / "SKILL.md"))
         entry: dict[str, Any] = {
             "detected": True,
             "skills_dir": str(sk_dir),
-            "skills_installed": f"{installed_n}/{expected_n}",
+            **_check_skill_content(name, sk_dir, skill_items),
         }
         if "mcp_file" in info:
             mf: Path = info["mcp_file"]
@@ -461,6 +525,7 @@ def run_universal_setup(
 
     agents = detect_agents()
     agents_report: dict[str, Any] = {}
+    installed_roots = {}
 
     for name, info in agents.items():
         if not info["detected"]:
@@ -468,8 +533,12 @@ def run_universal_setup(
             continue
         sk_dir: Path = info["skills_dir"]
         if uninstall:
-            removed = _remove_installed_skills(sk_dir, dry_run=dry_run)
-            act: dict[str, Any] = {"detected": True, "skills_removed": removed}
+            uninst = installer.uninstall_skills(sk_dir, dry_run=dry_run)
+            act: dict[str, Any] = {
+                "detected": True,
+                "skills_removed": uninst["removed_count"],
+                "skills_skipped_unowned": uninst["skipped_unowned"],
+            }
             if name in ("claude", "antigravity", "cursor"):
                 act["mcp"] = _merge_json_mcp(info["mcp_file"], std_mcp_entry, remove=True, dry_run=dry_run)
             elif name == "codex":
@@ -479,8 +548,17 @@ def run_universal_setup(
             agents_report[name] = act
             continue
 
-        sk_res = installer.install_skills("custom", packs=["core", "writing", "figures"], dest=sk_dir, dry_run=dry_run)
-        act = {"detected": True, "skills_dir": str(sk_dir), "skills_installed": sk_res["skill_count"]}
+        if sk_dir not in installed_roots:
+            installed_roots[sk_dir] = installer.install_skills("custom", dest=sk_dir, dry_run=dry_run)
+        sk_res = installed_roots[sk_dir]
+        act = {
+            "detected": True,
+            "skills_dir": str(sk_dir),
+            "skills_installed": sk_res["skill_count"],
+            "backups": sk_res["backups"],
+            "migrated": sk_res["migrated"],
+            "preserved": sk_res["preserved"],
+        }
 
         if name in ("claude", "antigravity", "cursor"):
             act["mcp"] = _merge_json_mcp(info["mcp_file"], std_mcp_entry, remove=False, dry_run=dry_run)

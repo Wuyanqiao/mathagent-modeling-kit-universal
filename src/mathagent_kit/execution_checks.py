@@ -1,0 +1,469 @@
+"""Local artifact contracts used by the execution scheduler and read-only audits."""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path, PureWindowsPath
+import stat
+import zipfile
+
+from . import eval_judge, experiments, gates, paths, progress, runtime
+from .execution_policy import subproblems
+
+
+def local(ws: Path, name: str, *, internal=False) -> Path:
+    if not isinstance(name, str):
+        raise ValueError("文件名必须是工作区相对路径。")
+    parts = name.replace("\\", "/").split("/")
+    if (not internal and parts[0].lower() == ".mh") or any(
+        part in ("", ".", "..") or part.rstrip(". ") != part or ":" in part or PureWindowsPath(part).is_reserved()
+        or any(ord(c) < 32 for c in part) for part in parts
+    ):
+        raise ValueError(f"非法工作区路径 {name!r}。")
+    path = ws
+    for part in parts:
+        path /= part
+        try:
+            meta = path.lstat()
+        except FileNotFoundError:
+            continue
+        if (stat.S_ISLNK(meta.st_mode) or getattr(meta, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or (not stat.S_ISDIR(meta.st_mode) and (not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1))):
+            raise ValueError(f"文件或目录是链接或非常规文件 {name!r}。")
+    if not path.resolve().is_relative_to(ws):
+        raise ValueError(f"文件超出工作区 {name!r}。")
+    return path
+
+
+def read_json(path: Path) -> dict:
+    value = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(value, dict):
+        raise ValueError(f"{path.name} 应为 JSON 对象。")
+    return value
+
+
+def fingerprint(path: Path) -> str:
+    if not path.is_file() or not path.stat().st_size:
+        raise ValueError(f"产物不存在或为空 {path.name}")
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def _files(ws: Path, folder: str, suffixes=()) -> list[str]:
+    base = local(ws, folder)
+    if not base.is_dir():
+        return []
+    result = []
+    for root, dirs, files in os.walk(base, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if d not in ("__pycache__", ".git"))
+        for name in dirs:
+            local(ws, (Path(root) / name).relative_to(ws).as_posix())
+        for name in sorted(files):
+            path = Path(root) / name
+            if not suffixes or path.suffix.casefold() in suffixes:
+                result.append(path.relative_to(ws).as_posix())
+    return result
+
+
+def gather(ws: Path, task: dict, spec: dict, *, excluded=()) -> list[str]:
+    """Include observed files alongside required paths, including newly added raw data."""
+    key = task["id"]
+    files = set(task["outputs"])
+    a = spec["intake"]
+    if key == "analysis":
+        if local(ws, "SUBPROBLEM_DAG.json").is_file():
+            files.add("SUBPROBLEM_DAG.json")
+    elif key == "data":
+        for folder in ("data", "user_data"):
+            files.update(_files(ws, folder))
+    elif key == "modeling":
+        for path in ("MATH_SANITY_SPEC.json", "PROBLEM_FACTS.json", "PARAMETER_SOURCES.json"):
+            if local(ws, path).is_file():
+                files.add(path)
+    elif key == "solve":
+        scripts = [f for f in _files(ws, "code", (".py", ".m", ".r", ".jl", ".ipynb", ".cpp"))
+                   if f.casefold() not in excluded]
+        results = [f for f in _files(ws, "results", (".csv", ".json", ".xlsx"))
+                   if f.casefold() not in excluded and f not in {"results/sensitivity.json", "results/validation.json"}]
+        if not results:
+            results = [f for f in _files(ws, "figures", (".json", ".csv"))
+                       if f.casefold() not in excluded and Path(f).stem.endswith("_results")]
+        if not scripts or not results:
+            raise ValueError(task["acceptance"])
+        files.update(scripts + results)
+    elif key.startswith("draw."):
+        stem = key.split(".", 1)[1]
+        final = [f"figures/{stem}.{ext}" for ext in ("pdf", "png", "svg", "jpg", "jpeg", "webp")]
+        files.update(name for name in final if local(ws, name).is_file())
+        if not files:
+            raise ValueError(task["acceptance"])
+    elif key == "figures":
+        figures = _files(ws, "figures", (".pdf", ".png", ".svg", ".jpg", ".jpeg", ".webp"))
+        renders = [f for f in figures if not progress._is_excluded_figure_rel(Path(f).parts[1:])]
+        if not renders:
+            raise ValueError("未发现正式图表。")
+        files.update(figures)
+        for path in ("FIGURE_MANIFEST.json", "figures/FIGURE_SOURCES.json", "figures/FIGURE_REPORT.md", "FIGURE_REPORT.md"):
+            if local(ws, path).is_file():
+                files.add(path)
+    elif key == "writing":
+        files.update(_files(ws, "paper", (".tex", ".bib", ".md", ".sty", ".cls")))
+    elif key == "delivery":
+        if local(ws, "DELIVERABLES.json").is_file():
+            files.add("DELIVERABLES.json")
+            for entry in _deliverables(ws):
+                files.add(entry)
+        expected = set(a.get("deliverables", []))
+        if a.get("editable_pptx"):
+            expected.add("slides_pptx")
+        if a.get("submission_check") == "official_plus_support_zip":
+            expected.add("support_zip")
+        for kind, directories, suffixes in (
+            ("slides_pptx", ("figures", "slides", "output"), (".pptx",)),
+            ("submission_data", ("submission", "output"), (".csv", ".xlsx", ".txt", ".json")),
+            ("support_zip", ("output", "support", "submission"), (".zip",)),
+            ("tables", ("tables", "output"), (".csv", ".xlsx", ".md", ".tex")),
+        ):
+            if kind not in expected:
+                continue
+            candidates = [f for folder in directories for f in _files(ws, folder, suffixes)]
+            if kind in {"slides_pptx", "support_zip"}:
+                candidates.extend(path.name for path in ws.iterdir() if path.suffix.lower() in suffixes and path.is_file())
+            if not candidates:
+                raise ValueError(f"已确认交付 {kind}，尚缺 {directories} 下的对应文件 {suffixes}。")
+            files.update(candidates)
+    return sorted(files)
+
+
+def _deliverables(ws: Path) -> list[str]:
+    path = local(ws, "DELIVERABLES.json")
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    rows = raw.get("deliverables") if isinstance(raw, dict) else raw
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("DELIVERABLES.json 缺少非空的交付清单。")
+    result = []
+    for row in rows:
+        name = row.get("path") if isinstance(row, dict) else row
+        result.append(local(ws, name).relative_to(ws).as_posix())
+    return result
+
+
+def _finite(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _quantitative(value):
+    if isinstance(value, list):
+        return any(_quantitative(v) for v in value)
+    if isinstance(value, dict):
+        return any(_quantitative(v) for v in value.values())
+    return _finite(value)
+
+
+def _index_rows(raw, required):
+    if not isinstance(raw, list) or not raw:
+        raise ValueError(f"缺少非空的参数结果，需包含 {required}。")
+    keys = set()
+    for row in raw:
+        name = row.get("parameter") if isinstance(row, dict) else None
+        if not isinstance(name, str) or not name.strip() or name in keys or any(
+            not _finite(row.get(key)) for key in required
+        ):
+            raise ValueError(f"参数结果缺失、重复或无效，需包含 {required}。")
+        keys.add(name)
+    return keys
+
+
+def _sensitivity(ws: Path, global_mode: bool):
+    report = read_json(local(ws, "results/sensitivity.json"))
+    path = local(ws, "PARAMETER_SOURCES.json")
+    params = (read_json(path).get("parameters") or []) if path.is_file() else []
+    l4 = {p.get("name") or p.get("symbol") for p in params if str(p.get("level", "")).upper().startswith("L4")}
+    if not l4 and not global_mode and isinstance(report.get("not_applicable"), str) and report["not_applicable"].strip():
+        return {"not_applicable": report["not_applicable"]}
+    oat = report.get("oat", report)
+    variables = _index_rows(oat.get("ranked_parameters"), ("base_value", "y_low", "y_high"))
+    if not l4 <= variables:
+        raise ValueError(f"OAT 缺少 L4 参数 {l4 - variables}。")
+    if global_mode:
+        sobol, mc = report.get("sobol") or {}, report.get("mc") or {}
+        if type(sobol.get("n_base")) is not int or sobol["n_base"] < 2:
+            raise ValueError("Sobol 结果缺少有效的 n_base。")
+        indices = _index_rows(sobol.get("indices"), ("S1", "ST"))
+        if not l4 <= indices:
+            raise ValueError("Sobol 指数未覆盖 L4 参数。")
+        interval = mc.get("ci_95")
+        if (type(mc.get("n_samples")) is not int or mc["n_samples"] < 2
+                or not all(_finite(mc.get(key)) for key in ("mean", "std")) or mc["std"] < 0
+                or not isinstance(interval, list) or len(interval) != 2
+                or not all(_finite(v) for v in interval) or interval[0] > interval[1]):
+            raise ValueError("蒙特卡洛结果需提供 n_samples、mean、std 和 ci_95。")
+    return {"tested": sorted(variables), "global": global_mode}
+
+
+def _check_file(path: Path):
+    ext = path.suffix.casefold()
+    if ext in (".md", ".tex", ".py", ".csv", ".txt"):
+        with path.open("rb") as f:
+            if not any(block.strip() for block in iter(lambda: f.read(65536), b"")):
+                raise ValueError(f"文件没有有效内容 {path.name}")
+    elif ext == ".json":
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
+        if value is None or value in ({}, [], ""):
+            raise ValueError(f"缺少有效数据 {path.name}")
+        digest_data = value if isinstance(value, (dict, list)) else [value]
+        json.dumps(digest_data, allow_nan=False)
+    elif ext == ".pdf":
+        with path.open("rb") as f:
+            if f.read(5) != b"%PDF-":
+                raise ValueError(f"无效 PDF {path.name}")
+            f.seek(max(0, path.stat().st_size - 2048))
+            if b"%%EOF" not in f.read():
+                raise ValueError(f"PDF 不完整 {path.name}")
+    elif ext in (".docx", ".pptx", ".xlsx", ".zip"):
+        marker = {".docx": "word/document.xml", ".pptx": "ppt/presentation.xml",
+                  ".xlsx": "xl/workbook.xml"}.get(ext)
+        with zipfile.ZipFile(path) as archive:
+            if not archive.namelist() or (marker and marker not in archive.namelist()):
+                raise ValueError(f"无效交付包 {path.name}")
+
+
+def _impact(ws: Path, mode: str) -> dict:
+    local(ws, ".mh/artifact_fingerprints.json", internal=True)
+    check = gates._run_script_check("impact_" + mode, paths.VENDOR_SCRIPTS_DIR / "change_impact_audit.py",
+                                    [mode, "--root", ".", "--json"], ws)
+    if check["status"] != "pass":
+        if not (mode == "consistency" and check.get("returncode") == 2
+                and not any((ws / f"paper/main.{ext}").is_file() for ext in ("md", "tex"))):
+            raise ValueError(f"牵连审计未通过 {check}")
+    return {"status": check["status"], "mode": mode}
+
+
+def before_compile(ws, spec):
+    if spec["intake"].get("impact_audit") == "continuous_strict":
+        _impact(ws, "consistency")
+        _impact(ws, "snapshot")
+
+
+def build(ws, spec):
+    if spec.get("output_mode") == "docx":
+        result = runtime.export_docx_paper(ws)
+    else:
+        engine = spec.get("tex_engine") or "xelatex"
+        if engine not in ("xelatex", "pdflatex", "lualatex"):
+            raise ValueError("不支持该编译引擎。")
+        result = runtime.compile_latex_paper(ws, engine=engine)
+    if not result.get("ok"):
+        raise ValueError(result.get("error") or result.get("tail_log") or "编译失败。")
+
+
+def _comparison_subjects(ws, answers):
+    """Cover explicit questions even before a solver has logged their first run."""
+    local(ws, "EXPERIMENT_LEDGER.jsonl")
+    logged = {experiments._norm_sub(row["subproblem"]) for row in experiments.list_experiments(ws)["items"]
+              if row.get("model_role") in experiments._ARENA_ROLES}
+    scope = answers.get("problem_scope", "all")
+    expected = set() if scope == "all" else {experiments._norm_sub(s) for s in scope.split(",")}
+    graph = local(ws, "SUBPROBLEM_DAG.json")
+    if graph.is_file():
+        for key in subproblems(read_json(graph), scope):
+            subject = experiments._norm_sub(key)
+            expected.add(subject)
+            path = local(ws, f"results/{key}.json")
+            reason = read_json(path).get("exemption") if path.is_file() else None
+            if isinstance(reason, str) and reason.strip():
+                expected.discard(subject)
+    if expected - logged:
+        # Use the same section/exemption parser as the code gate. Never load project scripts.
+        for name in ("MODELING_REPORT.md", "PROBLEM_ANALYSIS.md", "TOPIC_PLAN.md"):
+            local(ws, name)
+        script = paths.VENDOR_SCRIPTS_DIR / "baseline_arena_check.py"
+        spec = importlib.util.spec_from_file_location("_mma_baseline", script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _, exempt, all_exempt = module._parse_exempt_and_declared_subs(ws)
+        expected = set() if all_exempt else expected - exempt
+    return logged | expected
+
+
+def _figure_sources(record, records):
+    """Follow audited ancestors, excluding scripts and the rendered file itself."""
+    pending, visited, sources = list(record["parents"]), set(), set()
+    while pending:
+        key = pending.pop()
+        if key in visited:
+            continue
+        visited.add(key)
+        parent = records[key]
+        pending.extend(parent["parents"])
+        if parent["kind"] in ("raw", "data", "clean", "result", "table"):
+            sources.add(parent["payload"]["path"])
+        elif parent["kind"] == "comparison":
+            sources.add(parent["payload"]["validation"])
+            for trial in parent["details"]["runs"].values():
+                sources.add(trial["data"])
+                sources.update(trial["artifacts"])
+    files = {Path(name.replace("\\", "/")) for name in sources}
+    for field in ("path", "script"):
+        files.discard(Path(record["payload"][field].replace("\\", "/")))
+    return files
+
+
+def _figure_findings(ws, records, targets, answers):
+    allowed = {"pdf_and_png": (".pdf", ".png"), "png_only": (".png",),
+               "svg_and_pdf": (".svg", ".pdf")}.get(answers.get("figure_format"), gates._FORMAL_RENDERED_EXTS)
+    covered = set()
+    for key, record in records.items():
+        if record["kind"] != "figure":
+            continue
+        payload = record["payload"]
+        path = Path(payload["path"].replace("\\", "/"))
+        if path.parent != Path("figures") or path.stem not in targets or path.suffix.lower() not in allowed:
+            continue
+        stem = path.stem
+        covered.add(stem)
+        choice = targets[stem]
+        missing = [k for k in ("purpose", "paper_location") if k in choice and choice[k] != payload[k].strip()]
+        sources = _figure_sources(record, records)
+        # Free text and external reference descriptions are not local file names.
+        source = choice.get("data_source", "").replace("\\", "/")
+        ref = Path(source)
+        is_local = (source and ":" not in source and not PureWindowsPath(source).anchor
+                    and ".." not in ref.parts and (ref.suffix or "/" in source or (ws / ref).is_file()))
+        if not sources or (is_local and ref not in sources):
+            missing.append("data_source")
+        if missing:
+            yield {"code": "figure_plan_mismatch", "figure": stem, "id": key, "fields": missing}
+    for stem in sorted(targets.keys() - covered):
+        yield {"code": "missing_figure_evidence", "figure": stem}
+
+
+def audit_evidence(ws, spec):
+    """Read-only delivery checks for both workflow audit and the final delivery task."""
+    from . import evidence
+    try:
+        ws = Path(ws).resolve(strict=True)
+        answers = spec["intake"]
+        scope = answers.get("deliverables", [])
+        targets = answers.get("figures") or {name: {} for name in answers.get("variant_targets", [])}
+        require = ["comparison"]
+        if "paper" in scope:
+            require.append("claim")
+        if "figures" in scope or targets:
+            require.append("figure")
+        store = local(ws, ".mh/evidence.json", internal=True)
+        before = fingerprint(store) if store.is_file() else None
+        result = evidence.run(ws, "audit", {"require": require, "review": "paper" in scope})
+        if "checked" not in result and "paper" in scope:
+            # A missing or unreadable manuscript must not hide stale upstream evidence.
+            review_error = result["error"]
+            result = evidence.run(ws, "audit", {"require": require})
+            result["findings"].append({"code": "review_unavailable", "error": review_error})
+        if "checked" not in result:
+            return result
+        rows = evidence._store(ws)
+        if before != (fingerprint(store) if store.is_file() else None):
+            raise ValueError("核对期间证据记录已更新，请重新运行检查。")
+        stale = set(result["stale"])
+        valid = {k: rows[k] for k in result["checked"] if k not in stale}
+        subjects = _comparison_subjects(ws, answers)
+        compared = set()
+        for record in valid.values():
+            if record["kind"] != "comparison":
+                continue
+            details = record["details"]
+            if answers.get("baseline_strategy") == "multi_candidate_arena":
+                methods = {r["method"] for r in details["runs"].values()
+                           if r["role"] in experiments._ALTERNATIVE_ROLES}
+                if len(methods) < 2:
+                    continue
+            compared.add(details["subproblem"])
+        for sub in sorted(subjects - compared):
+            result["findings"].append({"code": "missing_comparison", "subproblem": sub,
+                                       "strategy": answers.get("baseline_strategy", "strict_arena")})
+        result["findings"].extend(_figure_findings(ws, valid, targets, answers))
+        result.update(ok=not result["findings"], required_subproblems=sorted(subjects),
+                      required_figures=sorted(targets))
+        if not result["ok"]:
+            result.setdefault("error", "请按已确认的子问题与逐图计划补齐交付证据。")
+        return result
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, ImportError, RecursionError) as exc:
+        return {"ok": False, "error": str(exc), "findings": [{"code": "invalid_input", "error": str(exc)}]}
+
+
+def check_evidence(ws, spec):
+    result = audit_evidence(ws, spec)
+    if not result["ok"]:
+        raise ValueError(f"交付证据缺失或过期 {result.get('findings', [])[:4]}")
+    return {"count": result["count"], "valid_kinds": result["valid_kinds"]}
+
+
+def verify(ws: Path, spec: dict, task: dict, files: list[str]) -> dict:
+    """Run kit-owned checks. A caller cannot supply their own gate result."""
+    a = spec["intake"]
+    key, stage = task["id"], task["stage"]
+    checked = {}
+    for name in files:
+        path = local(ws, name)
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"缺少非空产物 {name}。")
+        if not name.startswith(("data/", "user_data/")):
+            _check_file(path)
+    if key == "analysis":
+        doc = local(ws, "SUBPROBLEM_DAG.json")
+        if doc.is_file():
+            checked["dag"] = subproblems(read_json(doc), a.get("problem_scope", "all"))
+    elif key.startswith("solve."):
+        data = read_json(local(ws, task["outputs"][0]))
+        if not _quantitative(data) and not data.get("exemption"):
+            raise ValueError("子问题结果缺少量化证据或理论豁免说明。")
+    elif key == "validation":
+        validation = read_json(local(ws, "results/validation.json"))
+        if any(not validation.get(k) and not _finite(validation.get(k)) for k in task["required_keys"]) or not _quantitative(validation):
+            raise ValueError(task["acceptance"])
+    elif key == "sensitivity":
+        checked["sensitivity"] = _sensitivity(ws, a.get("sensitivity_mode") == "global_sobol_mc")
+    elif key == "code":
+        runs = experiments.list_experiments(ws)["items"]
+        if not runs or any(not _quantitative(run.get("metrics")) for run in runs):
+            raise ValueError("缺少含数值指标的实验记录。")
+        if a.get("baseline_strategy") == "multi_candidate_arena":
+            subjects = {run["subproblem"] for run in runs if run["model_role"] == "baseline"}
+            if not subjects or any(len({r["method_id"] for r in runs if r.get("subproblem") == subject
+                                       and r.get("model_role") in ("candidate", "improved", "final")}) < 2
+                                   for subject in subjects):
+                raise ValueError("多方案对比需要每个基准对应至少两种候选方法。")
+    if stage:
+        for path in ("PROGRESS.md", ".mh/progress.json", ".mh/events.jsonl", "MODEL_RISK_PROBE.json"):
+            local(ws, path, internal=True)
+        if local(ws, "DELIVERABLES.json").is_file() and stage == "compile":
+            _deliverables(ws)
+        result = gates.run_gate(stage, ws)
+        if not result.get("passed"):
+            failures = [c["name"] for c in result.get("checks", []) if c["status"] == "fail"]
+            raise ValueError(f"阶段 {stage} 未通过检查 {failures}。查看 mma gate {stage}。")
+        statuses = {c["name"]: c["status"] for c in result["checks"]}
+        checked["gate"] = {"stage": stage, "summary": result["summary"], "checks": statuses}
+        if stage == "compile" and a.get("compile_mode") == "compile_and_compliance":
+            if any(statuses.get(k) != "pass" for k in ("contest_preset_compliance", "delivery_audit")):
+                raise ValueError("编译后必须通过赛制检查和交付审核。")
+        if a.get("impact_audit") == "continuous_strict" or stage in ("code", "figures", "writing", "compile"):
+            # A copied template has no obligation to cite figures until the manuscript exists.
+            modes = ("consistency", "snapshot") if stage in ("writing", "compile") else ("snapshot",)
+            checked["impact"] = [_impact(ws, mode) for mode in modes]
+    if key == "delivery":
+        checked["evidence"] = check_evidence(ws, spec)
+        if a.get("claim_trace") == "strict_plus_deliverables_audit":
+            result = gates._run_script_check("delivery_audit", paths.VENDOR_SCRIPTS_DIR / "delivery_audit.py", [], ws)
+            if result["status"] != "pass":
+                raise ValueError(f"交付真实性核对未通过 {result}")
+            checked["delivery_audit"] = "pass"
+        if a.get("qa_gate_mode") == "strict_plus_eval_judge":
+            judge = eval_judge.evaluate_workspace(ws)
+            if not judge.get("ok") or not _finite(judge.get("total_score")):
+                raise ValueError("终审评分未成功完成。")
+            checked["judge"] = judge
+    return checked

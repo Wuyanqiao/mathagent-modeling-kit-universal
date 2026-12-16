@@ -14,8 +14,9 @@ Two capabilities:
   2. `consistency` (used by `writing` and `compile` HARD gates):
      - Verifies every figure referenced in `paper/` (`\\includegraphics` or Markdown `![](...)`)
        actually exists under `figures/` (hard FAIL on broken links).
-     - Verifies every core rendered figure in `figures/fig_*.{pdf,png}` (excluding `_optional/`
-       and `_ab/`) is referenced in `paper/` (hard FAIL on unreferenced orphan core figures).
+     - Verifies every core rendered figure in `figures/fig_*.{pdf,png}` (excluding `_variants/`
+       and internal/candidate/rejected subdirectories) is referenced in `paper/` (hard FAIL on
+       unreferenced orphan core figures).
      - Verifies high-precision key numbers (percentages and multi-decimal metrics) quoted in
        the Abstract / Summary also appear consistently in the paper body or `*_results.json`,
        catching "updated body/results but forgot to update Abstract".
@@ -75,6 +76,24 @@ LAYER_RULES: list[tuple[str, str, list[str]]] = [
 ]
 
 
+_EXCLUDED_FIG_SUBDIRS = frozenset({"__pycache__", "candidates", "rejected"})
+
+
+def _is_excluded_figure_rel(rel_parts: tuple[str, ...]) -> bool:
+    """Return True for non-formal figure paths (variant candidates, rejected/internal _* dirs, helper grids)."""
+    if not rel_parts:
+        return True
+    for part in rel_parts[:-1]:
+        if part.startswith((".", "_")) or part.lower() in _EXCLUDED_FIG_SUBDIRS:
+            return True
+    fname = rel_parts[-1]
+    if fname.startswith((".", "_")):
+        return True
+    if Path(fname).stem.endswith(("_grid", "_raw")):
+        return True
+    return False
+
+
 def _classify_layer(rel_posix: str) -> str:
     low = rel_posix.lower()
     if low in ("problem_facts.json", "problem_analysis.md", "topic_plan.md", "capability_checklist.json"):
@@ -85,8 +104,11 @@ def _classify_layer(rel_posix: str) -> str:
         return "code"
     if low.endswith("_results.json") or low in ("results.md", "figures/all_results.json") or low.startswith("results/"):
         return "results"
-    if low.startswith("figures/") and not low.startswith(("figures/_optional/", "figures/_ab/")):
-        return "figures"
+    if low.startswith("figures/"):
+        parts = Path(low).parts[1:]
+        if not _is_excluded_figure_rel(parts):
+            return "figures"
+        return "other"
     if low.startswith("paper/"):
         return "paper"
     return "other"
@@ -120,7 +142,10 @@ def _collect_tracked_files(ws: Path) -> dict[str, dict[str, Any]]:
             if not p.is_file() or p.suffix.lower() not in exts:
                 continue
             rel_parts = p.relative_to(d).parts
-            if any(part.startswith(".") or part in ("__pycache__", "_optional", "_ab") for part in rel_parts):
+            if sub == "figures":
+                if _is_excluded_figure_rel(rel_parts):
+                    continue
+            elif any(part.startswith(".") or part == "__pycache__" for part in rel_parts):
                 continue
             candidates.append(p)
 
@@ -321,12 +346,12 @@ def check_consistency(ws: Path) -> dict[str, Any]:
     if broken_refs:
         issues.append(f"论文引用了不存在的图表文件（断引）：{', '.join(broken_refs[:8])}")
 
-    # 2. Check for orphan core rendered figures under figures/ (excluding _optional, _ab, _tmp, _grid)
+    # 2. Check for orphan core rendered figures under figures/ (excluding _variants, internal _*, candidates, rejected, _grid/_raw)
     orphan_figs: list[str] = []
+    core_stems: set[str] = set()
     if fig_dir.is_dir():
-        core_stems: set[str] = set()
         for f in fig_dir.iterdir():
-            if not f.is_file():
+            if not f.is_file() or f.name.startswith((".", "_")):
                 continue
             if f.suffix.lower() not in (".pdf", ".png"):
                 continue
@@ -335,7 +360,7 @@ def check_consistency(ws: Path) -> dict[str, Any]:
             if f.stem.endswith(("_grid", "_raw")):
                 continue
             core_stems.add(f.stem)
-        # Only flag orphans if the paper already references at least one figure OR has substantive body (> 400 chars)
+        # Only flag orphans if the paper already references at least one figure OR has substantive body (> 600 chars)
         if core_stems and (referenced_stems or len(paper_text) > 600):
             for st in sorted(core_stems):
                 if st not in referenced_stems:
@@ -343,7 +368,7 @@ def check_consistency(ws: Path) -> dict[str, Any]:
     if orphan_figs:
         issues.append(
             f"核心图表目录 figures/ 存在未被论文正文引用的孤儿图：{', '.join(orphan_figs[:8])} "
-            "（若为备选图请移至 figures/_optional/，若为核心图请补齐正文引用）"
+            "（请补齐论文正文引用，或清理未使用的正式图表文件）"
         )
 
     # 3. Abstract vs Body / Results numeric consistency check (high-precision percentages & 2+ decimal numbers)
@@ -374,6 +399,8 @@ def check_consistency(ws: Path) -> dict[str, Any]:
         "status": "pass" if passed else "fail",
         "returncode": 0 if passed else 1,
         "source_format": fmt,
+        "core_figures": sorted(core_stems),
+        "core_figure_count": len(core_stems),
         "referenced_figures": sorted(referenced_stems),
         "broken_refs": broken_refs,
         "orphan_figures": orphan_figs,

@@ -13,6 +13,13 @@ networkx>=3.2
 pulp>=2.7
 openpyxl>=3.1
 
+# 离线绘图库的空间分析、生存分析与标签排版
+geopandas>=0.14
+libpysal>=4.10
+esda>=2.5
+lifelines>=0.30
+adjustText>=1.1
+
 # 论文 Word (.docx) 预检/导出、PDF 渲染、HTML 矢量截图、原生可编辑 PPTX 与图像质检
 python-docx>=1.1
 python-pptx>=1.0.2

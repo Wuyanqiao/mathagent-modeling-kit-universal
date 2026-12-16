@@ -1,7 +1,7 @@
 """Lightweight, zero-dependency MCP stdio server (JSON-RPC 2.0) over mathagent_kit core.
 
-Exposes 33 high-cohesion tools + domain contract resources:
-- Workspace initialization across 23 official 2025-2026 competition presets (with silent port & subagent mode)
+Exposes high-cohesion modeling, figure, gate, and delivery tools + domain contract resources:
+- Startup intake checklist (`get_startup_checklist`) and user-confirmed workspace initialization across official 2025-2026 competition presets (`init_workspace`)
 - HMML-Lite 96-method mathematical modeling knowledge base + 32 verified pure-Python algorithm helpers (`recommend_modeling_methods`)
 - 6-dimension deterministic modeling risk probe & SymPy dimensional/invariant sanity checker (`probe_modeling_risks`)
 - Human Gate decision approval & shared `DECISION_LOG.md` manager (`record_modeling_decision`)
@@ -9,22 +9,21 @@ Exposes 33 high-cohesion tools + domain contract resources:
 - Manuscript claim-to-ledger traceability, L1–L4 parameter audit, ModelingBench-Mini & ModelingJudge 100-pt rubric (`verify_claim_trace`)
 - Optional credential book inspection (`get_credential_guide`) with zero-block offline fallbacks
 - Full-chain change-impact ripple audit & cross-artifact consistency check (`check_change_impact`)
-- Elastic optional figure pool (`n <= m <= n+5`) management (`manage_optional_figures`)
 - One-stop figure planning router (triplet blueprint + recipes + CNS playbooks + templates + audited palette)
 - Figure recipes (274 full-code recipes incl. 156 journal, 5 Rougier ornaments, and 4 triplet composites) & 188 diagram templates
 - Deduplicated paper composition reference picker (2,535 AI refs with semantic+layout Top-30 + CC-BY CNS cross-disciplinary refs)
 - Offline CNS journal figure layout playbook search (13,048 entries + optional 3x2 visual contact sheet) & WCAG/grayscale-audited role palettes
 - Native editable PowerPoint (.pptx) exporter from HTML diagrams via Playwright DOM probe (with <img> & HTML <sub>/<sup>)
 - Layered editable 3D scientific mechanism diagram builder (coordinate ruler grid + declarative SVG/HTML overlay -> PDF & PPTX)
-- A/B dual-candidate architecture figure selector synced with the live Web preview dashboard
+- Deliberate multi-type figure variant listing and promotion (`select_figure_variant`)
 - Academic literature & real BibTeX search (5 sources + arXiv)
 - Contest presets & style specs
-- Stage quality gate runner (hard blocking on deterministic violations + evidence triplet check + next_actions)
+- Stage quality gate runner (analysis/modeling/code/figures/writing/compile/all; hard blocking on deterministic violations + evidence triplet check + next_actions)
 - Visual figure QC ledger (files optional for status mode)
 - Async external LLM reviewer (start/status, respects config timeout)
 - Controlled workspace Python execution (bundled scientific runtime + path & timeout guard)
 - LaTeX compilation & Word (.docx) native OMML export
-- Live 6-stage progress & event reporter + real-time Web preview dashboard launcher
+- Live 6-stage progress & event reporter (`report_progress`)
 """
 
 from __future__ import annotations
@@ -35,33 +34,194 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import __version__, assets, config, dashboard, decisions, eval_judge, experiments, gates, mechanism_overlay, modeling_kb, optional_figures, paths, pptx_export, progress, reviewer, runtime, workspace
+from . import interfaces, registry, visual
+from . import __version__, assets, config, decisions, eval_judge, experiments, figure_variants, gallery, gates, intake, mechanism_overlay, modeling_kb, paths, pptx_export, progress, reviewer, runtime, workspace
 
 PROTOCOL_VERSION = "2024-11-05"
 
+_CONTROL_FLAG_DESCRIPTIONS: dict[str, str] = {
+    "confirmed": (
+        "Explicit user confirmation flag. Set true ONLY after the user explicitly confirms all startup "
+        "selections; false or omitted blocks workspace initialization with zero side effects."
+    ),
+    "use_defaults": (
+        "Explicitly accept shown recommended defaults for non-core questions (core fields preset, "
+        "title, problem_scope, data_source, and variant_targets when figure_variants > 1 remain required)."
+    ),
+    "allow_reinit": (
+        "Explicitly approve re-initializing an existing workspace directory."
+    ),
+}
+
+_FREEFORM_CHOICE_KEYS: frozenset[str] = frozenset({"figure_palette"})
+
+
+def _build_intake_properties() -> dict[str, Any]:
+    """Build compact JSON Schema properties dynamically from intake.describe_intake()."""
+    props: dict[str, Any] = {}
+    for flag in intake.CONTROL_FIELDS:
+        props[flag] = {
+            "type": "boolean",
+            "description": _CONTROL_FLAG_DESCRIPTIONS.get(
+                flag,
+                f"Startup intake control boolean flag '{flag}'.",
+            ),
+        }
+
+    props.update({
+        "accepted_groups":{"type":"array","items":{"type":"string","enum":[r["id"] for r in registry.INTAKE_GROUPS]},
+                           "description":"Only groups whose displayed defaults the user has accepted."},
+        "accepted_fields":{"type":"array","items":{"type":"string"},"description":"Accepted per-field recommendations."},
+        "history_from":{"type":"string","description":"Local confirmed project directory for history mode."},
+    })
+    catalogue = intake.describe_intake(None)
+    for q in catalogue.get("questions") or []:
+        if not isinstance(q, dict):
+            continue
+        key = str(q.get("key") or "").strip()
+        if not key:
+            continue
+        qtype = str(q.get("type") or "string").strip()
+        label = str(q.get("label") or key).strip()
+        prompt = str(q.get("prompt") or "").strip()
+        desc = f"{label}: {prompt}" if prompt and prompt != label else label
+        str_choices = [
+            c.strip()
+            for c in (q.get("choices") or [])
+            if isinstance(c, str) and c.strip()
+        ]
+
+        prop: dict[str, Any]
+        if key == "figures":
+            prop = dict(visual.FIGURES_SCHEMA)
+        elif qtype == "boolean":
+            prop = {"type": "boolean"}
+        elif qtype == "object":
+            prop = {"type": "object", "additionalProperties": False,
+                    "properties": {dim: {"type": "string", "enum": values}
+                                   for dim, values in q["dimensions"].items()}}
+        elif qtype == "integer":
+            prop = {"type": "integer"}
+            if key == "figure_variants":
+                prop["minimum"] = 1
+        elif qtype == "string_list":
+            items_schema: dict[str, Any] = {"type": "string"}
+            if str_choices and key not in _FREEFORM_CHOICE_KEYS:
+                items_schema["enum"] = str_choices
+            prop = {"type": "array", "items": items_schema}
+        elif qtype == "enum":
+            prop = {"type": "string"}
+            if key in _FREEFORM_CHOICE_KEYS:
+                if str_choices:
+                    desc = (
+                        f"{desc} Built-in choices: {', '.join(str_choices)}; "
+                        "also accepts CNS shorthands (cns:*) and offline CNS palette IDs."
+                    )
+            elif str_choices:
+                prop["enum"] = str_choices
+        else:
+            prop = {"type": "string"}
+
+        for bound in ("minimum","maximum"):
+            if bound in q:
+                prop[bound] = q[bound]
+        if section := q.get("gallery"):
+            desc += f" Browse via browse_figure_gallery: {section}."
+        prop["description"] = desc
+        props[key] = prop
+
+    return props
+
+
+_INTAKE_PROPERTIES: dict[str, Any] = _build_intake_properties()
+
+_INTAKE_OBJECT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": _INTAKE_PROPERTIES,
+    "additionalProperties": True,
+}
+
 TOOLS: list[dict[str, Any]] = [
+    *interfaces.tool_definitions(),
+    {
+        "name": "get_startup_checklist",
+        "description": (
+            "Inspect or validate the startup intake checklist without creating any files or directories. "
+            "Returns a compact checklist {ok, ready, missing, groups, questions, answers, errors, summary, next_action, ...} "
+            "with all groups and complete choices (pass full=true for verbose choice_labels, notes, and qa_prompt_markdown). "
+            "Always call this first, present unresolved questions to the user, and set confirmed=true ONLY after explicit user confirmation."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "answers": {
+                    **_INTAKE_OBJECT_SCHEMA,
+                    "description": "Optional partial or full intake answers object to normalize and validate.",
+                },
+                "full": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Return the full verbose intake payload (including choice_labels, notes, group descriptions, "
+                        "and qa_prompt_markdown). Default false returns a compact structured checklist."
+                    ),
+                },
+            },
+        },
+    },
     {
         "name": "init_workspace",
-        "description": "Initialize a mathematical modeling competition workspace with preset templates, _utils/, _templates/, .mh/writing_spec.json, AGENTS.md/CLAUDE.md, and PROGRESS.md.",
+        "description": (
+            "Initialize a mathematical modeling competition workspace with preset templates, _utils/, _templates/, "
+            ".mh/writing_spec.json, AGENTS.md/CLAUDE.md, and PROGRESS.md. "
+            "Requires a complete, explicitly user-confirmed `intake` object (`confirmed: true`). "
+            "Calling without a complete confirmed `intake` performs NO filesystem changes and returns `{ok: false, error, intake}` containing the startup checklist."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "workspace": {"type": "string", "description": "Target workspace directory path"},
-                "preset": {"type": "string", "default": "cumcm", "enum": sorted(workspace.PRESETS.keys())},
-                "title": {"type": "string", "default": "", "description": "Competition problem title or short topic"},
-                "data_source": {"type": "string", "default": "", "description": "Optional local path to problem statement or dataset directory to copy into data/"},
-                "figure_style": {"type": "string", "default": "academic", "enum": ["academic", "nature"]},
-                "diagram_engine": {"type": "string", "default": "html", "enum": ["html", "drawio", "tikz", "ai-schematic"]},
-                "run_mode": {"type": "string", "default": "auto", "enum": ["auto", "checkpoint"]},
-                "subagent_mode": {"type": "string", "default": "auto", "enum": ["off", "auto", "parallel"], "description": "User-selectable subagent concurrency mode compatible with Antigravity/Codex/Claude/DSH"},
-                "preview_port": {"type": "integer", "default": 18765, "minimum": 1024, "maximum": 65535, "description": "Fixed local port for minimalist deliverables preview gallery (silent, never auto-pops browser)"},
-                "start_preview": {"type": "boolean", "default": False, "description": "If true, binds preview server silently in background without opening browser"},
-                "preview_mode": {"type": "string", "default": "silent", "enum": ["silent", "now", "on_artifact"]},
-                "fast_mode": {"type": "boolean", "default": False},
-                "bigdata": {"type": "boolean", "default": False},
-                "problem_scope": {"type": "string", "default": "", "description": "Optional comma-separated subproblem IDs, e.g. '1,2'"},
+                "intake": {
+                    **_INTAKE_OBJECT_SCHEMA,
+                    "description": (
+                        "Complete, explicitly user-confirmed startup intake object (confirmed MUST be true only after explicit user confirmation). "
+                        "Call get_startup_checklist first to collect and validate all required fields."
+                    ),
+                },
+                "copy_utils": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Whether to copy _utils/ and _templates/ helpers into the workspace (false matches CLI --no-utils).",
+                },
             },
             "required": ["workspace"],
+        },
+    },
+    {
+        "name": "browse_figure_gallery",
+        "description": (
+            "Browse all visual choices before intake confirmation, locally and without network or writes. "
+            "First show styles and palettes with include_images=true for numbered sample sheets. "
+            "Use overview, purposes, groups, recipes, templates, publishers, custom, diagram_palettes, "
+            "illustrations, ai or cns for detailed choices. Use item IDs in the indicated intake field. "
+            "For styles, use each item's figure_style and figure_style_family. Continue at next_offset."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "section": {"type": "string", "enum": ["overview", *gallery.SECTIONS], "default": "overview"},
+                "query": {"type": "string", "description": "Optional keyword(s), Chinese or English, or ID"},
+                "category": {"type": "string", "description": "Recipe category, template category, publisher, venue, CNS discipline or builtin/cns palette group"},
+                "fit": {"type": "string", "description": "Goal from purposes"},
+                "group": {"type": "string", "description": "Recipe group ID"},
+                "engine": {"type": "string", "enum": ["html", "drawio", "image"],
+                           "description": "Templates only. Filter by available source or illustration examples."},
+                "palette": {"type": "string", "enum": list(gallery.diagram_palettes()), "default": "ink"},
+                "offset": {"type": "integer", "minimum": 0, "default": 0},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+                "include_images": {"type": "boolean", "default": False,
+                    "description": "Attach numbered style/palette guide or local thumbnails in order. Use limit=4 for thumbnails."},
+            },
         },
     },
     {
@@ -73,6 +233,8 @@ TOOLS: list[dict[str, Any]] = [
                 "query": {"type": "string", "description": "Chinese or English keywords, e.g. '热力图', 'SHAP', 'Pareto', '三联 预测'"},
                 "category": {"type": "string", "description": "Optional: basic | advanced | competition | empirical | academic | journal"},
                 "fit": {"type": "string", "description": "Optional goal tag, e.g. 比大小, 看趋势, 看分布, 看关系, 看构成"},
+                "group": {"type": "string", "description": "Chart group ID from browse_figure_gallery"},
+                "workspace": {"type": "string", "description": "Use confirmed project preferences"},
                 "code_only": {"type": "boolean", "default": False, "description": "Filter strictly to recipes with runnable code"},
                 "limit": {"type": "integer", "default": 10},
             },
@@ -99,7 +261,8 @@ TOOLS: list[dict[str, Any]] = [
                 "query": {"type": "string", "description": "Keywords, e.g. '总览', '迭代', '对比', 'pipeline'"},
                 "scene": {"type": "string", "description": "Contest scene or alias: 国赛 | CUMCM | 美赛 | MCM | 华为杯 | 统计建模 | MathorCup | 电工杯"},
                 "category": {"type": "string", "description": "Optional category id from gallery"},
-                "palette": {"type": "string", "default": "ink", "enum": ["ink", "blue", "mist", "print"]},
+                "palette": {"type": "string", "default": "auto", "enum": ["auto", *gallery.diagram_palettes()]},
+                "workspace": {"type": "string", "description": "Project with selected template palette and illustration style"},
                 "limit": {"type": "integer", "default": 10},
             },
         },
@@ -111,7 +274,8 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "template_id": {"type": "string", "description": "Template ID from search_figure_templates, e.g. 'overview-competition'"},
-                "palette": {"type": "string", "default": "ink", "enum": ["ink", "blue", "mist", "print"]},
+                "palette": {"type": "string", "default": "auto", "enum": ["auto", *gallery.diagram_palettes()]},
+                "workspace": {"type": "string", "description": "Project with selected template palette and illustration style"},
                 "include_source": {"type": "boolean", "default": True},
                 "include_preview_image": {"type": "boolean", "default": True},
             },
@@ -178,7 +342,8 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Chinese or English description of the subproblem/modeling goal, e.g. '多目标路径优化 碳排放 灵敏度'"},
-                "task_type": {"type": "string", "default": "", "enum": ["", "forecast", "optimize", "evaluate", "mechanism", "empirical"]},
+                "figure_name": {"type":"string", "description":"Confirmed figure stem from figures."},
+                "task_type": {"type": "string", "enum": ["forecast", "optimize", "evaluate", "mechanism", "empirical"]},
                 "discipline": {"type": "string", "default": "", "description": "Optional: bio-med | phys-eng | energy-env | mat-chem | ai-comp | inter-soc"},
                 "scene": {"type": "string", "default": "", "description": "Optional contest scene: 国赛 | 美赛 | 华为杯 | 统计建模 | MathorCup"},
                 "include_contact_sheet": {"type": "boolean", "default": False},
@@ -195,7 +360,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "palette_id": {"type": "string", "default": "", "description": "Optional exact palette ID or shorthand like 'cns:energy-env', 'cns:phys-eng', 'cns:nature'. Omit to list all."},
                 "discipline": {"type": "string", "default": ""},
-                "tier": {"type": "string", "default": "", "enum": ["", "curated", "synthesized"]},
+                "tier": {"type": "string", "enum": ["curated", "synthesized"]},
                 "colorblind_only": {"type": "boolean", "default": False},
             },
         },
@@ -206,6 +371,7 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
+                "workspace": {"type": "string", "description": "Pass the project path to apply its literature permissions."},
                 "query": {"type": "string", "description": "Search query, paper title, or DOI"},
                 "mode": {"type": "string", "default": "bibtex", "enum": ["search", "bibtex", "bibtex-doi", "arxiv"]},
                 "max_results": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20},
@@ -245,7 +411,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
                 "main": {"type": "string", "default": "paper/main.tex"},
-                "engine": {"type": "string", "default": "", "enum": ["", "xelatex", "pdflatex"]},
+                "engine": {"type": "string", "enum": ["xelatex", "pdflatex"]},
             },
             "required": ["workspace"],
         },
@@ -267,12 +433,12 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "run_quality_gate",
-        "description": "Run deterministic competition quality gate checks (modeling, code, figures, writing, compile, or all) on a workspace and return pass/warn/fail diagnostics.",
+        "description": "Run deterministic competition quality gate checks (analysis, modeling, code, figures, writing, compile, or all) on a workspace and return pass/warn/fail diagnostics.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
-                "stage": {"type": "string", "enum": ["modeling", "code", "figures", "writing", "compile", "all"]},
+                "stage": {"type": "string", "enum": ["analysis", "modeling", "code", "figures", "writing", "compile", "all"]},
             },
             "required": ["workspace", "stage"],
         },
@@ -301,6 +467,7 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
+                "workspace": {"type": "string", "description": "Pass the project path to apply its reviewer permissions."},
                 "prompt": {"type": "string", "description": "Review prompt or paper draft content"},
                 "system": {"type": "string", "default": "", "description": "Optional reviewer system role"},
                 "thread_file": {"type": "string", "default": "", "description": "Optional multi-round conversation JSON path"},
@@ -369,21 +536,29 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "select_ab_figure",
-        "description": "List pending A/B architecture diagram candidates under figures/_ab/, or adopt candidate 'A' or 'B' atomically into figures/<figure_name>.*.",
+        "name": "select_figure_variant",
+        "description": "List deliberately requested multi-type figure variants under figures/_variants/<figure_name>/ (when figure_name is omitted), or promote one chosen 1-based variant index atomically into figures/<figure_name>.*.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
-                "figure_name": {"type": "string", "default": "", "description": "Figure name (e.g. 'fig_roadmap'). Omit together with choice to list all A/B candidates."},
-                "choice": {"type": "string", "default": "", "enum": ["", "A", "B"]},
+                "figure_name": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Target suffix-free figure stem (e.g. 'fig_q1_result'). Omit to list all variant groups under figures/_variants/.",
+                },
+                "choice": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Chosen 1-based variant index to promote (e.g. '1', '2', '3'). Required when figure_name is provided.",
+                },
             },
             "required": ["workspace"],
         },
     },
     {
         "name": "report_progress",
-        "description": "Report live progress (or custom timeline events) for any of the 6 competition stages (analysis/modeling/code/figures/writing/compile). Automatically updates PROGRESS.md, .mh/progress.json, and the live Web preview dashboard.",
+        "description": "Report live progress (or custom timeline events) for any of the 6 competition stages (analysis/modeling/code/figures/writing/compile). Automatically updates PROGRESS.md and .mh/progress.json.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -395,19 +570,6 @@ TOOLS: list[dict[str, Any]] = [
                 "event_type": {"type": "string", "default": "", "description": "Optional extra timeline event category (e.g. 'milestone', 'subagent')"},
             },
             "required": ["workspace", "stage", "status"],
-        },
-    },
-    {
-        "name": "start_live_preview",
-        "description": "Bind (or reuse) the local minimalist dual-theme deliverables preview gallery on a fixed port silently (never auto-pops browser unless open_browser=true). Returns http://127.0.0.1:<port>/.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
-                "port": {"type": "integer", "description": "Optional port (defaults to workspace setting or 18765)"},
-                "open_browser": {"type": "boolean", "default": False},
-            },
-            "required": ["workspace"],
         },
     },
     {
@@ -432,23 +594,6 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "manage_optional_figures",
-        "description": "Manage the elastic optional figure pool under figures/_optional/ (n <= m <= n+5): list bonus figures, register metadata (max 5), adopt a user-selected optional figure into core figures/ (with LaTeX/Markdown include snippet), or reject it.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
-                "action": {"type": "string", "default": "list", "enum": ["list", "register", "adopt", "reject"]},
-                "name": {"type": "string", "default": "", "description": "Optional figure stem without extension (required for register/adopt/reject)"},
-                "title": {"type": "string", "default": ""},
-                "reason": {"type": "string", "default": ""},
-                "suggested_section": {"type": "string", "default": ""},
-                "category": {"type": "string", "default": "bonus"},
-            },
-            "required": ["workspace"],
-        },
-    },
-    {
         "name": "recommend_modeling_methods",
         "description": "Precision mathematical modeling router over 96 offline HMML-Lite methods + 32 verified pure-Python algorithms: browse compact L1 catalog (`mode='catalog'`), filter by 6 structured facets (`task_family`, `decision_type`, `objective_count`, `uncertainty_mode`, `data_structure`, `sample_size`) + hybrid BM25 (`mode='recommend'|'search'`), fetch full method card + live API contract (`mode='get'`), or inspect any algorithm's reflected signature, return_keys, pitfalls & runnable snippet (`mode='algorithm_spec'`).",
         "inputSchema": {
@@ -458,14 +603,14 @@ TOOLS: list[dict[str, Any]] = [
                 "query": {"type": "string", "default": "", "description": "Chinese or English modeling goal/problem description"},
                 "domain": {"type": "string", "default": "", "description": "Optional domain filter: optimization | forecasting | evaluation | mechanism | causal_stats | ml_explainable | graph_spatial | game_uncertainty"},
                 "task_family": {"type": "string", "default": "", "description": "Structured facet 1: optimization | forecasting | evaluation | mechanism | causal_stats | ml_explainable | graph_spatial | game_uncertainty"},
-                "decision_type": {"type": "string", "default": "", "enum": ["", "continuous", "discrete_integer", "routing_sequence", "allocation", "none_estimation"], "description": "Structured facet 2: decision variable type"},
-                "objective_count": {"type": "string", "default": "", "enum": ["", "single", "multi"], "description": "Structured facet 3: single vs multi-objective/criteria"},
-                "uncertainty_mode": {"type": "string", "default": "", "enum": ["", "deterministic", "stochastic", "robust_interval", "game_strategic"], "description": "Structured facet 4: uncertainty/game nature"},
-                "data_structure": {"type": "string", "default": "", "enum": ["", "tabular", "time_series", "panel", "spatial", "graph", "no_data_mechanistic", "pairwise_matrix"], "description": "Structured facet 5: input data topology"},
+                "decision_type": {"type": "string", "enum": ["continuous", "discrete_integer", "routing_sequence", "allocation", "none_estimation"], "description": "Structured facet 2: decision variable type"},
+                "objective_count": {"type": "string", "enum": ["single", "multi"], "description": "Structured facet 3: single vs multi-objective/criteria"},
+                "uncertainty_mode": {"type": "string", "enum": ["deterministic", "stochastic", "robust_interval", "game_strategic"], "description": "Structured facet 4: uncertainty/game nature"},
+                "data_structure": {"type": "string", "enum": ["tabular", "time_series", "panel", "spatial", "graph", "no_data_mechanistic", "pairwise_matrix"], "description": "Structured facet 5: input data topology"},
                 "sample_size": {"type": "integer", "description": "Structured facet 6: observation count n (auto-prunes data-hungry models on small samples)"},
                 "method_id": {"type": "string", "default": "", "description": "Exact method_id when mode='get'"},
                 "algo_ref": {"type": "string", "default": "", "description": "Algorithm name or module.fn when mode='algorithm_spec', e.g. 'dea_ccr_efficiency'"},
-                "role_tier": {"type": "string", "default": "", "enum": ["", "baseline", "primary", "advanced"]},
+                "role_tier": {"type": "string", "enum": ["baseline", "primary", "advanced"]},
                 "workspace": {"type": "string", "default": "", "description": "Optional workspace path to read DATA_PROFILE.json for small-sample/missingness pre-risk flags"},
                 "data_profile": {"type": "object", "description": "Optional inline data profile dict (e.g. {'n_rows': 25})"},
                 "limit": {"type": "integer", "default": 3, "minimum": 1, "maximum": 40},
@@ -487,7 +632,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "record_modeling_decision",
-        "description": "Manage Human Gate modeling decisions (`DECISION_LOG.md` + `.mh/decisions.json`, synced to Web preview dashboard): list decisions, propose candidate options, or finalize a chosen option with rationale.",
+        "description": "Manage Human Gate modeling decisions (`DECISION_LOG.md` + `.mh/decisions.json`): list decisions, propose candidate options, or finalize a chosen option with rationale.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -554,6 +699,73 @@ def _text_block(obj: Any) -> dict[str, Any]:
     return {"type": "text", "text": txt}
 
 
+def _compact_text_block(obj: Any) -> dict[str, Any]:
+    txt = obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return {"type": "text", "text": txt}
+
+
+def _compact_intake_response(doc: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
+    """Return either the full Python intake payload (full=True) or a compact MCP checklist."""
+    if full:
+        return doc
+
+    compact_groups: list[dict[str, Any]] = []
+    for grp in doc.get("groups") or []:
+        if not isinstance(grp, dict):
+            continue
+        compact_groups.append({
+            "id": grp.get("id"),
+            "title": grp.get("title"),
+            "question_keys": list(grp.get("question_keys") or []),
+        })
+
+    compact_questions: list[dict[str, Any]] = []
+    for q in doc.get("questions") or []:
+        if not isinstance(q, dict):
+            continue
+        raw_choices = q.get("choices")
+        item: dict[str, Any] = {
+            "key": q.get("key"),
+            "group": q.get("group"),
+            "label": q.get("label"),
+            "prompt": q.get("prompt"),
+            "type": q.get("type"),
+            "required": bool(q.get("required")),
+            "status": q.get("status"),
+            "choices": list(raw_choices) if raw_choices is not None else None,
+            "default": q.get("default"),
+            "value": q.get("value"),
+        }
+        if q.get("required_when"):
+            item["required_when"] = q["required_when"]
+        for extra in ("gallery", "dimensions", "catalog", "example", "origin"):
+            if q.get(extra):
+                item[extra] = q[extra]
+        compact_questions.append(item)
+
+    return {
+        "ok": bool(doc.get("ok", True)),
+        "ready": bool(doc.get("ready", False)),
+        "confirmed": bool(doc.get("confirmed", False)),
+        "use_defaults": bool(doc.get("use_defaults", False)),
+        "allow_reinit": bool(doc.get("allow_reinit", False)),
+        "core_required_fields": list(doc.get("core_required_fields") or intake.CORE_REQUIRED_FIELDS),
+        "missing": list(doc.get("missing") or []),
+        "supplied": list(doc.get("supplied") or []),
+        "defaulted": list(doc.get("defaulted") or []),
+        "groups": compact_groups,
+        "confirmation": doc.get("confirmation", {}),
+        "questions": compact_questions,
+        "answers": dict(doc.get("answers") or {}),
+        "errors": list(doc.get("errors") or []),
+        "preset_info": doc.get("preset_info"),
+        "official_rules": doc.get("official_rules"),
+        "summary": doc.get("summary") or "",
+        "next_action": doc.get("next_action") or "",
+        "schema_version": doc.get("schema_version", intake.SCHEMA_VERSION),
+    }
+
+
 def _image_block(img_path: Path) -> dict[str, Any] | None:
     if not img_path.is_file():
         return None
@@ -566,23 +778,84 @@ def _image_block(img_path: Path) -> dict[str, Any] | None:
 
 
 def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    if name in ("manage_execution","manage_evidence"):
+        if not isinstance(args.get("workspace"), str) or not args["workspace"].strip():
+            return [_compact_text_block({"ok":False,"error":"workspace required"})], True
+        command = "workflow" if name=="manage_execution" else "evidence"
+        res = interfaces.project_action(command,args["workspace"],args.get("action"),args.get("payload",{}))
+        return [_compact_text_block(res)], not res.get("ok")
+    if name == "browse_capabilities":
+        res = interfaces.check() if args.get("check") is True else registry.browse(**{k:v for k,v in args.items() if k!="check"})
+        return [_compact_text_block(res)], not res["ok"]
+    if name == "inspect_visual":
+        res = visual.inspect_visual(**args)
+        return [_compact_text_block(res)], not res["ok"]
+    if name == "browse_figure_gallery":
+        params = {k: v for k, v in args.items() if k != "include_images"}
+        show = args.get("include_images") is True
+        if show and params.get("section") in ("recipes", "templates", "ai", "diagram_palettes"):
+            if type(params.get("limit", 4)) is int and 1 <= params.get("limit", 4) <= 100:
+                params["limit"] = min(4, params.get("limit", 4))
+        if params.get("section") == "palettes":
+            params.setdefault("limit", 100)
+        res = gallery.browse(**params)
+        blocks = []
+        if show and res["ok"]:
+            if res.get("guide_path"):
+                if img := _image_block(Path(res["guide_path"])):
+                    blocks.append(img)
+            else:
+                attached = []
+                for row in res["items"][:4]:
+                    if row.get("thumb_path") and (img := _image_block(Path(row["thumb_path"]))):
+                        blocks.append(img)
+                        attached.append(row["id"])
+                res["image_ids"] = attached
+        return [_compact_text_block(res), *blocks], not res["ok"]
+
+    if name == "get_startup_checklist":
+        raw_answers = args.get("answers")
+        full = args.get("full") is True
+        block_fn = _text_block if full else _compact_text_block
+        if raw_answers is not None and not isinstance(raw_answers, dict):
+            res = {
+                "ok": False,
+                "ready": False,
+                "error": f"`answers` must be a JSON object (dict), got {type(raw_answers).__name__}.",
+                "intake": _compact_intake_response(intake.describe_intake(None), full=full),
+            }
+            return [block_fn(res)], True
+        res = _compact_intake_response(intake.describe_intake(raw_answers), full=full)
+        return [block_fn(res)], not bool(res.get("ok", True))
+
     if name == "init_workspace":
+        ws_raw = str(args.get("workspace") or "").strip()
+        raw_intake = args.get("intake")
+        if not ws_raw:
+            res = {
+                "ok": False,
+                "error": "`workspace` is required.",
+                "intake": _compact_intake_response(
+                    intake.describe_intake(raw_intake if isinstance(raw_intake, dict) else None),
+                    full=False,
+                ),
+            }
+            return [_compact_text_block(res)], True
+        if raw_intake is not None and not isinstance(raw_intake, dict):
+            res = {
+                "ok": False,
+                "error": f"`intake` must be a JSON object (dict), got {type(raw_intake).__name__}.",
+                "intake": _compact_intake_response(intake.describe_intake(None), full=False),
+            }
+            return [_compact_text_block(res)], True
         res = workspace.init_workspace(
-            Path(args["workspace"]),
-            preset=args.get("preset", "cumcm"),
-            title=args.get("title", ""),
-            data_source=args.get("data_source", ""),
-            figure_style=args.get("figure_style", "academic"),
-            diagram_engine=args.get("diagram_engine", "html"),
-            run_mode=args.get("run_mode", "auto"),
-            preview_mode=args.get("preview_mode", "silent"),
-            preview_port=args.get("preview_port"),
-            subagent_mode=args.get("subagent_mode", "auto"),
-            start_preview=bool(args.get("start_preview", False)),
-            fast_mode=bool(args.get("fast_mode", False)),
-            bigdata=bool(args.get("bigdata", False)),
-            problem_scope=args.get("problem_scope", ""),
+            Path(ws_raw),
+            intake=raw_intake,
+            copy_utils=bool(args.get("copy_utils", True)),
         )
+        if not res.get("ok") and isinstance(res.get("intake"), dict):
+            res = {**res, "intake": _compact_intake_response(res["intake"], full=False)}
+            return [_compact_text_block(res)], True
         return [_text_block(res)], not bool(res.get("ok"))
 
     if name == "search_figure_recipes":
@@ -590,10 +863,12 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             args.get("query", ""),
             category=args.get("category", ""),
             fit=args.get("fit", ""),
+            group=args.get("group", ""),
+            workspace=Path(args.get("workspace") or "."),
             limit=int(args.get("limit", 10)),
             code_only=bool(args.get("code_only", False)),
         )
-        return [_text_block(res)], False
+        return [_text_block(res)], not res.get("ok", True)
 
     if name == "get_figure_recipe":
         res = assets.get_recipe_code(args["category"], args["number"])
@@ -609,15 +884,17 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             args.get("query", ""),
             scene=args.get("scene", ""),
             category=args.get("category", ""),
-            palette=args.get("palette", "ink"),
+            palette=args.get("palette", "auto"),
+            workspace=Path(args.get("workspace") or "."),
             limit=int(args.get("limit", 10)),
         )
-        return [_text_block(res)], False
+        return [_text_block(res)], not res.get("ok", True)
 
     if name == "get_figure_template":
         res = assets.get_figure_template(
             args["template_id"],
-            palette=args.get("palette", "ink"),
+            palette=args.get("palette", "auto"),
+            workspace=Path(args.get("workspace") or "."),
             include_source=bool(args.get("include_source", True)),
         )
         blocks = [_text_block(res)]
@@ -681,6 +958,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         ws_raw = (args.get("workspace") or "").strip()
         res = assets.plan_figure_pack(
             args.get("query", ""),
+            figure_name=args.get("figure_name",""),
             task_type=args.get("task_type", ""),
             discipline=args.get("discipline", ""),
             scene=args.get("scene", ""),
@@ -707,6 +985,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         return [_text_block(res)], not bool(res.get("ok"))
 
     if name == "search_literature":
+        ws = Path(args.get("workspace") or ".").resolve()
         mode = args.get("mode", "bibtex")
         query = args["query"]
         max_n = str(int(args.get("max_results", 5)))
@@ -714,6 +993,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             proc = runtime.run_python_script(
                 paths.VENDOR_TOOLS_DIR / "arxiv_fetch.py",
                 ["search", query, "--max", max_n],
+                cwd=ws,
                 capture=True,
                 timeout=90,
             )
@@ -721,6 +1001,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             proc = runtime.run_python_script(
                 paths.VENDOR_TOOLS_DIR / "scholar_fetch.py",
                 ["bibtex-doi", query],
+                cwd=ws,
                 capture=True,
                 timeout=90,
             )
@@ -728,6 +1009,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             proc = runtime.run_python_script(
                 paths.VENDOR_TOOLS_DIR / "scholar_fetch.py",
                 [mode, query, "--max", max_n],
+                cwd=ws,
                 capture=True,
                 timeout=90,
             )
@@ -817,17 +1099,22 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
                 timeout=180,
             )
         res = {"ok": proc.returncode == 0, "returncode": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
-        return [_text_block(res)], False
+        # vision_ledger status reports missing reviews and open issues with exit 1.
+        # The query succeeded even though the figures have not passed review.
+        if mode == "status" and proc.returncode in (0, 1) and not res["stderr"]:
+            return [_text_block({**res, "ok": True, "passed": proc.returncode == 0})], False
+        return [_text_block(res)], not res["ok"]
 
     if name == "review_start":
         res = reviewer.start_review_async(
             args["prompt"],
+            workspace=Path(args.get("workspace") or "."),
             system=args.get("system", ""),
             thread_file=args.get("thread_file", ""),
             review_doc=args.get("review_doc", ""),
             timeout=args.get("timeout"),
         )
-        return [_text_block(res)], False
+        return [_text_block(res)], not res["ok"]
 
     if name == "review_status":
         res = reviewer.get_review_status(args["job_id"])
@@ -877,7 +1164,10 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             sp = sp if sp.is_absolute() else (ws / sp)
             if not sp.is_file():
                 return [_text_block({"ok": False, "error": f"spec_file not found: {sp}"})], True
-            spec_obj = json.loads(sp.read_text(encoding="utf-8"))
+            try:
+                spec_obj = json.loads(sp.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                return [_text_block({"ok": False, "error": f"Failed to parse spec_file '{sp}': {exc}"})], True
             base_dir = sp.parent
         if not isinstance(spec_obj, dict):
             return [_text_block({"ok": False, "error": "Provide `spec` object or `spec_file` path"})], True
@@ -891,15 +1181,27 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         )
         return [_text_block(res)], not bool(res.get("ok"))
 
-    if name == "select_ab_figure":
-        ws = Path(args["workspace"])
-        fig = (args.get("figure_name") or "").strip()
-        choice = (args.get("choice") or "").strip().upper()
-        if not fig or not choice:
-            res = dashboard.list_ab_candidates(ws)
+    if name == "select_figure_variant":
+        ws_raw = str(args.get("workspace") or "").strip()
+        if not ws_raw:
+            return [_text_block({"ok": False, "error": "`workspace` is required."})], True
+        ws = Path(ws_raw)
+        fig = str(args.get("figure_name") or "").strip()
+        raw_choice = args.get("choice")
+        if raw_choice is None and "index" in args:
+            raw_choice = args.get("index")
+        choice = "" if raw_choice is None else str(raw_choice).strip()
+        if not fig:
+            res = figure_variants.list_variants(ws)
+        elif not choice:
+            res = {
+                "ok": False,
+                "error": "`choice` (1-based variant index, e.g. '1', '2') is required when `figure_name` is provided.",
+                "variants": figure_variants.list_variants(ws),
+            }
         else:
-            res = dashboard.select_ab_candidate(ws, fig, choice)
-        return [_text_block(res)], not bool(res.get("ok"))
+            res = figure_variants.select_variant(ws, fig, choice)
+        return [_text_block(res)], not bool(res.get("ok", True))
 
     if name == "report_progress":
         ws = Path(args["workspace"])
@@ -918,36 +1220,9 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             "overall_percent": snap["overall_percent"],
             "current_stage": snap["current_stage"],
             "metrics": snap["metrics"],
-            "preview_url": (snap.get("preview_server") or {}).get("url"),
             "progress_md": str(ws.resolve() / "PROGRESS.md"),
         }
         return [_text_block(summary)], False
-
-    if name == "start_live_preview":
-        ws = Path(args["workspace"]).resolve()
-        port_raw = args.get("port")
-        if port_raw is None:
-            spec_p = ws / ".mh" / "writing_spec.json"
-            port_val = config.default_preview_port()
-            if spec_p.is_file():
-                try:
-                    sp = json.loads(spec_p.read_text(encoding="utf-8"))
-                    p_cand = int(sp.get("preview_port") or 0)
-                    if 1024 <= p_cand <= 65535:
-                        port_val = p_cand
-                except Exception:
-                    pass
-        else:
-            port_val = int(port_raw)
-        info = dashboard.launch_dashboard_background(
-            ws,
-            port=port_val,
-            open_browser=bool(args.get("open_browser", False)),
-        )
-        snap = progress.scan_workspace_snapshot(ws)
-        info["overall_percent"] = snap["overall_percent"]
-        info["metrics"] = snap["metrics"]
-        return [_text_block(info)], False
 
     if name == "get_credential_guide":
         return [_text_block(config.credential_catalog())], False
@@ -972,29 +1247,6 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             payload = {"ok": proc.returncode in (0, 2), "returncode": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
         is_err = proc.returncode not in (0, 2)
         return [_text_block(payload)], is_err
-
-    if name == "manage_optional_figures":
-        ws = Path(args["workspace"])
-        action = (args.get("action") or "list").strip()
-        fig_name = (args.get("name") or "").strip()
-        if action == "list":
-            res = optional_figures.list_optional_figures(ws)
-        elif action == "register":
-            res = optional_figures.register_optional_figure(
-                ws,
-                fig_name,
-                title=args.get("title", ""),
-                reason=args.get("reason", ""),
-                suggested_section=args.get("suggested_section", ""),
-                category=args.get("category", "bonus"),
-            )
-        elif action == "adopt":
-            res = optional_figures.adopt_optional_figure(ws, fig_name)
-        elif action == "reject":
-            res = optional_figures.reject_optional_figure(ws, fig_name)
-        else:
-            res = {"ok": False, "error": f"Unknown action: {action}"}
-        return [_text_block(res)], not bool(res.get("ok"))
 
     if name == "recommend_modeling_methods":
         mode = (args.get("mode") or "recommend").strip()
@@ -1222,6 +1474,23 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
             client_proto = params.get("protocolVersion") or PROTOCOL_VERSION
             result = {
                 "protocolVersion": client_proto,
+                "instructions": (
+                    "Use math-modeling-orchestrator and browse_capabilities(section='routes') to scope the task. "
+                    "For standalone work, confirm only applicable fields on the matching routes using get_startup_checklist as a catalog. "
+                    "Do not initialize a competition project or run unrelated stages. "
+                    "For a complete competition workflow, first call get_startup_checklist "
+                    "and get_credential_guide. Offer grouped, recommended, expert or history mode. Follow confirmation.ask_next across eight groups. "
+                    "Use browse_capabilities to inspect choices. Present origins, visual warnings and deferred decisions. "
+                    "For each figure, set its own variants and types in figures. Use manage_execution with status and claim before writing, "
+                    "manage_evidence to trace results and audit before delivery. "
+                    "Use browse_figure_gallery to show numbered styles and palettes, then offer every visual "
+                    "category with search and paging. Collect explicit IDs or user-approved defaults. "
+                    "Review missing fields and errors after each response. Show defaults before requesting "
+                    "permission to use them. Wait for explicit confirmation of the summary before init_workspace "
+                    "or project work. Reuse a confirmed project plan on continuation. Pass the workspace "
+                    "for project tools. Generate one chart per planned figure unless the user requests "
+                    "a total number of distinct chart types for named targets. Ask before selecting a variant."
+                ),
                 "capabilities": {
                     "tools": {"listChanged": False},
                     "resources": {"subscribe": False, "listChanged": False},

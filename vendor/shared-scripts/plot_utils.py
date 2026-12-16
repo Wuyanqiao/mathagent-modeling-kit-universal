@@ -10,7 +10,10 @@
 import os
 import sys
 import platform
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # Offline palette and export planning also work in the minimal CLI.
+    np = None
 
 # 延迟导入 matplotlib，避免在没有 GUI 的环境报错
 _plt = None
@@ -247,6 +250,177 @@ _LATIN_PAIR = {'serif': ['Times New Roman', 'Liberation Serif', 'Nimbus Roman', 
                'sans': ['Arial', 'Liberation Sans', 'Helvetica', 'Nimbus Sans']}
 
 
+def _find_nearest_workspace_dir(start=None):
+    """Find the nearest workspace root walking upward from cwd.
+
+    Stops at the first directory containing `.mh/writing_spec.json` or `CLAUDE.md`
+    so nested scripts locate their own workspace without ever mixing a child
+    workspace with an ancestor workspace.
+    """
+    from pathlib import Path
+    try:
+        directory = Path(start).resolve() if start is not None else Path.cwd()
+    except OSError:
+        return None
+    for directory in (directory, *directory.parents):
+        if (directory / '.mh' / 'writing_spec.json').is_file() or (directory / 'CLAUDE.md').is_file():
+            return directory
+    return None
+
+
+def _workspace_spec(ws_dir):
+    """None for standalone/legacy, {} for an invalid or pending questionnaire."""
+    if ws_dir is None:
+        return None
+    spec_path = ws_dir / '.mh' / 'writing_spec.json'
+    if not spec_path.is_file():
+        return None
+    try:
+        import json as _json
+        data = _json.loads(spec_path.read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError):
+        return {}
+    if isinstance(data, dict) and 'intake' not in data:
+        return None
+    answers = data.get('intake') if isinstance(data, dict) else None
+    return data if isinstance(answers, dict) and answers.get('confirmed') is True else {}
+
+
+def _read_confirmed_writing_spec():
+    return _workspace_spec(_find_nearest_workspace_dir()) or None
+
+
+def _check_variant_output(output):
+    """Prevent unrequested writes to figures/_variants/<target>/<index>.*."""
+    from pathlib import Path
+    if not isinstance(output, (str, os.PathLike)):
+        return
+    file = Path(os.path.abspath(output))
+    root = next((p for p in file.parents if p.name.casefold() == '_variants'
+                 and p.parent.name.casefold() == 'figures'), None)
+    if root is None:
+        return
+    group = file.parent
+    ws = root.parent.parent
+    answers = (_workspace_spec(ws) or {}).get('intake', {})
+    count = answers.get('figure_variants', 1)
+    targets = answers.get('variant_targets', [])
+    types = answers.get('figure_types', ['auto'])
+    figures = answers.get('figures', {})
+    default = answers.get('default_variants', 1)
+    valid = type(default) is int and default == 1 and isinstance(figures, dict)
+    if figures and valid:
+        # Keep the copied helper standalone. A malformed or mixed plan cannot grant more renders.
+        valid = type(count) is int and count == 1 and targets == [] and types == ['auto']
+        target = figures.get(group.name)
+        target = target if isinstance(target, dict) else {}
+        count = target.get('variants', 1)
+        types = target.get('types', ['auto'])
+        targets = [group.name]
+    valid_types = (isinstance(types, list) and types and
+                   all(isinstance(t, str) and t.strip() for t in types) and
+                   (types == ['auto'] or (len(types) == count and
+                    len({' '.join(t.split()).casefold() for t in types}) == count and
+                    not any(t.casefold().strip() == 'auto' for t in types))))
+    if (not valid or not valid_types or type(count) is not int or count < 2
+            or not isinstance(targets, list) or group.name not in targets
+            or group.parent != root or file.resolve() != ws.resolve() / 'figures' / '_variants' / group.name / file.name
+            or not file.stem.isascii() or not file.stem.isdecimal()
+            or file.stem.startswith('0') or int(file.stem) > count):
+        raise ValueError(f'未确认该候选图或编号超出问卷约定的范围：{group.name}/{file.name}')
+
+
+def _spec_pref(spec, key, default=None):
+    """Confirmed answers take precedence over the compatibility fields."""
+    if not isinstance(spec, dict):
+        return default
+    return spec.get('intake', {}).get(key, spec.get(key, default))
+
+
+def figure_export_formats(spec):
+    """Ordered data-figure formats. A missing preference preserves the caller's extension."""
+    mode = _spec_pref(spec, 'figure_format')
+    docx = _spec_pref(spec, 'output_mode') == 'docx'
+    if mode == 'png_only' or (mode == 'preset_auto' and docx):
+        return ('png',)
+    if mode in ('pdf_and_png', 'preset_auto'):
+        return ('pdf', 'png')
+    if mode == 'svg_and_pdf':
+        return ('svg', 'pdf', 'png') if docx else ('svg', 'pdf')
+    return ()
+
+
+_CNS_DISC_KEYWORDS = (
+    ('energy-env', ('能源', '环境', '气候', '碳', '排放', '农田', '生态', '气象', '水文', '海洋', '污染', '新能源', '光伏', '储能', 'carbon', 'climate', 'env', 'energy')),
+    ('bio-med', ('生物', '医学', '临床', '基因', '细胞', '疾病', '健康', '药物', '病毒', '传染病', 'bio', 'med', 'clinical', 'gene')),
+    ('phys-eng', ('物理', '工程', '力学', '流体', '电路', '控制', '量子', '光学', '声学', '交通', '机械', 'physics', 'engineering', 'control')),
+    ('mat-chem', ('材料', '化学', '电池', '催化', '分子', '合金', '反应', 'material', 'chem', 'battery')),
+    ('inter-soc', ('社会', '经济', '金融', '人口', '城市', '政策', '教育', '贸易', 'economic', 'social', 'policy', 'finance')),
+    ('ai-comp', ('算法', '深度学习', '神经网络', '机器学习', '大模型', '视觉', '自然语言', 'nlp', 'llm', 'neural', 'graph')),
+)
+
+
+def _resolve_auto_cns_palette_id(spec=None):
+    """Deterministically resolve 'auto_cns' to an offline WCAG-audited CNS palette id."""
+    if isinstance(spec, dict):
+        disc = _spec_pref(spec, 'discipline')
+        if isinstance(disc, str) and disc.strip():
+            pid = resolve_cns_palette_id(f'cns:{disc.strip().lower()}')
+            if pid:
+                return pid
+        hint_text = ' '.join(
+            str(_spec_pref(spec, k) or '') for k in ('title', 'scene')
+        ).lower()
+        if hint_text.strip():
+            best_d, best_hits = None, 0
+            for dname, kws in _CNS_DISC_KEYWORDS:
+                hits = sum(1 for kw in kws if kw in hint_text)
+                if hits > best_hits:
+                    best_d, best_hits = dname, hits
+            if best_d:
+                pid = resolve_cns_palette_id(f'cns:{best_d}')
+                if pid:
+                    return pid
+    return resolve_cns_palette_id('cns:nature') or (next(iter(CNS_PALETTES), None))
+
+
+def _seeded_palette(seed, pool=None):
+    choices = [name for name in (pool or ()) if name in PALETTES] or RANDOM_PALETTE_POOL
+    name = choices[seed % len(choices)]
+    colors = PALETTES[name]
+    offset = (seed // 3) % len(colors)
+    return name, colors[offset:] + colors[:offset]
+
+
+def _resolve_named_palette(name, spec=None, *, workspace=None):
+    """Resolve a palette identifier (built-in, CNS shorthand/id, 'auto_cns', 'custom', 'random').
+
+    Returns `(resolved_id, colors_list_or_None)`. Fixed palettes always return a fresh list
+    in canonical order so callers can apply them without random rotation or override.
+    """
+    if not isinstance(name, str) or not name.strip():
+        return None, None
+    raw = name.strip()
+    low = raw.lower()
+    if low == 'auto':
+        return None, None
+    if low == 'random':
+        return _seeded_palette(_fig_seed(workspace))
+    if low == 'custom':
+        return 'custom', _read_custom_colors(spec, workspace=workspace)
+    if low == 'auto_cns':
+        pid = _resolve_auto_cns_palette_id(spec)
+        if pid and pid in PALETTES:
+            return pid, list(PALETTES[pid])
+        return 'nature', list(PALETTES['nature'])
+    if low in PALETTES:
+        return low, list(PALETTES[low])
+    cns_pid = resolve_cns_palette_id(low)
+    if cns_pid and cns_pid in PALETTES:
+        return cns_pid, list(PALETTES[cns_pid])
+    return None, None
+
+
 def _seed_name_in(directory):
     """对话里的局部任务（重画一张图、按数据画几张图）在工作副本里跑：后台在副本根目录放的精简 CLAUDE.md 只有画图设置，
     另有一行 MH_FIGURE_SEED_NAME=<原项目的工作区名>（10-20）。有就用它当种子名，重画的图和论文里别的图同一套配色；
@@ -260,7 +434,7 @@ def _seed_name_in(directory):
     return match.group(1) if match else None
 
 
-def _fig_seed():
+def _fig_seed(workspace=None):
     """确定性种子 = 工作区根目录名的 CRC32(与流程图同源思路)。
     同一篇论文所有图共用同一种子→篇内统一;不同篇各异;重跑不变(可复现)。
     绝不用 random/时间戳。
@@ -269,22 +443,16 @@ def _fig_seed():
     figures/、code/ 等不同 cwd 运行。若直接用 basename(getcwd()) 当种子,cwd
     一变种子就变——尤其当所有脚本都在 figures/ 里跑时 basename 恒为 'figures',
     导致【所有论文同种子→配色永远同一套】(去指纹形同虚设)。
-    因此先从 cwd 向上寻找工作区根标志文件 CLAUDE.md 来锚定稳定的工作区名;
-    找不到(如无 CLAUDE.md 的测试环境)才退回 basename(getcwd()) 旧行为。"""
+    因此先从 cwd 向上寻找工作区根标志文件（.mh/writing_spec.json 或 CLAUDE.md）
+    来锚定稳定的工作区名;找不到才退回 basename(getcwd()) 旧行为。"""
     import zlib
     name = None
     try:
-        d = os.path.abspath(os.getcwd())
-        # 向上最多回溯 8 层找含 CLAUDE.md 的目录 = 工作区根(稳定锚点)
-        for _ in range(8):
-            if os.path.isfile(os.path.join(d, 'CLAUDE.md')):
-                # 局部任务的工作副本：照原项目名取种子（见 _seed_name_in）
-                name = _seed_name_in(d) or os.path.basename(d)
-                break
-            parent = os.path.dirname(d)
-            if parent == d:  # 到达文件系统根,停止
-                break
-            d = parent
+        ws_dir = _find_nearest_workspace_dir(workspace)
+        if ws_dir is not None:
+            d = str(ws_dir)
+            # 局部任务的工作副本：照原项目名取种子（见 _seed_name_in）
+            name = _seed_name_in(d) or os.path.basename(d)
     except Exception:
         name = None
     if not name:
@@ -295,75 +463,123 @@ def _fig_seed():
     return zlib.crc32(name.encode('utf-8', 'replace'))
 
 
-def _figure_config_text():
-    """Read only the nearest workspace config, including deeply nested scripts.
+def _figure_config_text(workspace=None):
+    """Read only the nearest workspace's CLAUDE.md, including deeply nested scripts.
 
     Never combine a child workspace's choices with an ancestor's markers.
     Diagram markers are intentionally not interpreted here.
     """
-    from pathlib import Path
-    directory = Path.cwd()
-    for _ in range(8):
-        path = directory / 'CLAUDE.md'
-        if path.is_file():
-            try:
-                return path.read_text(encoding='utf-8', errors='replace')
-            except OSError:
-                return ''
-        if directory.parent == directory:
-            break
-        directory = directory.parent
-    return ''
+    ws_dir = _find_nearest_workspace_dir(workspace)
+    if ws_dir is None:
+        return ''
+    path = ws_dir / 'CLAUDE.md'
+    if not path.is_file():
+        return ''
+    try:
+        return path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return ''
+
+
+def _resolve_figure_language():
+    """Use the confirmed label language before any global or legacy default."""
+    import re
+    spec = _read_confirmed_writing_spec()
+    if spec is not None:
+        lang = _spec_pref(spec, 'figure_language', 'follow_preset')
+        if lang == 'follow_preset':
+            lang = spec.get('language')
+        if lang in ('en', 'zh'):
+            return lang
+    env_lang = os.environ.get('MH_FIGURE_LANG', '').strip().lower()
+    if env_lang in ('en', 'zh'):
+        return env_lang
+    if re.search(r'^- 语言:\s*English\s*$', _figure_config_text(), re.M):
+        return 'en'
+    return 'zh'
+
+
+def _axis_label(english, chinese):
+    """Translate only helper-provided labels in confirmed projects."""
+    if _read_confirmed_writing_spec() and _resolve_figure_language() == 'zh':
+        return chinese
+    return english
 
 
 def _english_paper_latin_fonts(available_fonts):
     """英文论文返回已安装的拉丁无衬线字体（Arial 优先），中文论文返回 []。
 
-    依据后端为竞赛写进工作区 CLAUDE.md 的 "- 语言: English" 一行；
-    MH_FIGURE_LANG=en/zh 可显式覆盖（测试与非竞赛场景用）。
+    优先读取最近已确认的 `.mh/writing_spec.json`（`figure_language`，
+    `follow_preset` 跟随 `spec.language`），无已确认规格时回退工作区
+    MH_FIGURE_LANG 和 CLAUDE.md 的 "- 语言: English" 一行。
     """
-    import os
-    import re
-    lang = os.environ.get('MH_FIGURE_LANG', '').strip().lower()
-    if lang not in ('en', 'zh'):
-        lang = 'en' if re.search(r'^- 语言:\s*English\s*$', _figure_config_text(), re.M) else 'zh'
-    if lang != 'en':
+    if _resolve_figure_language() != 'en':
         return []
     # DejaVu Sans 随 matplotlib 自带，没装 Arial 类字体的机器（如 Linux）也不会落回黑体的西文字形
     return [f for f in ('Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans') if f in available_fonts]
 
 
 def _read_data_engine_marker():
+    """Return active data figure engine ('default' or 'nature') or None if unconfigured.
+
+    Reads nearest confirmed `.mh/writing_spec.json` (`figure_style`: 'nature' -> 'nature',
+    'academic' -> 'default') first, with legacy `CLAUDE.md` `MH_DATA_FIG_ENGINE=...` fallback.
+    """
     import re
-    match = re.search(r'MH_DATA_FIG_ENGINE=(default|nature)\b', _figure_config_text())
-    return match.group(1) if match else None
-
-
-def _read_palette_marker():
-    """读 CLAUDE.md 的 <!-- MH_DATA_FIG_PALETTE=xxx -->：
-    返回具体配色名(用户在前端手选固定)、'custom'、'random'、或 None(没写=随机)。"""
-    import re
-    match = re.search(r'MH_DATA_FIG_PALETTE=([A-Za-z_]+)', _figure_config_text())
-    return match.group(1) if match else None
-
-
-def _read_custom_colors():
-    """读 CLAUDE.md 的 <!-- MH_DATA_FIG_COLORS=#aabbcc,#ddeeff,... -->（用户自定义取色）：
-    返回合法 hex 列表(至少2个才算有效),否则 None。非法值过滤,防脏输入崩溃。"""
-    import re
-    match = re.search(r'MH_DATA_FIG_COLORS=([^\r\n]+)', _figure_config_text())
+    spec = _read_confirmed_writing_spec()
+    if spec is not None:
+        style = _spec_pref(spec, 'figure_style')
+        if isinstance(style, str):
+            low = style.strip().lower()
+            if low == 'nature':
+                return 'nature'
+            if low in ('academic', 'default'):
+                return 'default'
+    match = re.search(r'MH_DATA_FIG_ENGINE=(default|academic|nature)\b', _figure_config_text())
     if match:
-        colors = [part.strip() for part in match.group(1).split('-->', 1)[0].split(',')]
-        if len(colors) >= 2 and all(re.fullmatch(r'#[0-9A-Fa-f]{6}', c) for c in colors):
-            return colors
+        val = match.group(1)
+        return 'nature' if val == 'nature' else 'default'
     return None
 
 
-def _read_style_marker():
-    """读 CLAUDE.md 的 <!-- MH_DATA_FIG_STYLE=xxx -->（用户在前端手选固定版式风格族）：
-    返回合法风格族名(必须是 STYLE_FAMILIES 的键)或 None(没写/非法=不固定,按种子随机)。
-    仅固定"版式"这一维;配色/字体仍各自独立随机,最大保留篇间自然差异。"""
+def _read_palette_marker():
+    """读最近已确认的 `.mh/writing_spec.json`（`figure_palette`），或回退 CLAUDE.md
+    的 `<!-- MH_DATA_FIG_PALETTE=xxx -->`：
+    支持内置配色名、CNS 缩写（如 `cns:energy-env`）、含数字的 CNS 色板 ID（如
+    `cns_nature_2025_pmc11711098`）、`auto_cns`、`custom`、`random`、或 None。"""
     import re
+    spec = _read_confirmed_writing_spec()
+    if spec is not None:
+        pal = _spec_pref(spec, 'figure_palette')
+        if isinstance(pal, str) and pal.strip():
+            return pal.strip()
+    match = re.search(r'MH_DATA_FIG_PALETTE=([A-Za-z0-9_:]+(?:-[A-Za-z0-9_:]+)*)', _figure_config_text())
+    return match.group(1) if match else None
+
+
+def _read_custom_colors(spec=None, *, workspace=None):
+    """Use the project's HEX list, with the original marker for legacy workspaces."""
+    import re
+    if spec is None:
+        spec = _workspace_spec(_find_nearest_workspace_dir(workspace))
+    colors = _spec_pref(spec, 'figure_colors')
+    if colors is None:
+        match = re.search(r'MH_DATA_FIG_COLORS=([^\r\n]+)', _figure_config_text(workspace))
+        if not match:
+            return None
+        colors = [part.strip() for part in match.group(1).split('-->', 1)[0].split(',')]
+    if (not isinstance(colors, list) or len(colors) < 2
+            or not all(isinstance(c, str) and re.fullmatch(r'#[0-9A-Fa-f]{6}', c) for c in colors)):
+        return None
+    return list(colors)
+
+
+def _read_style_marker():
+    """A confirmed 'auto' cancels any stale fixed-family marker."""
+    import re
+    family = _spec_pref(_read_confirmed_writing_spec(), 'figure_style_family')
+    if family is not None:
+        return family if isinstance(family, str) and family in STYLE_FAMILIES else None
     match = re.search(r'MH_DATA_FIG_STYLE=([A-Za-z_]+)', _figure_config_text())
     return match.group(1) if match and match.group(1) in STYLE_FAMILIES else None
 
@@ -381,10 +597,14 @@ _STYLE_CUSTOM_DIMS = {
 
 
 def _read_style_custom_marker():
-    """读 CLAUDE.md 的 <!-- MH_DATA_FIG_STYLE_CUSTOM=frame:open;grid:y;lw:mid -->:
-    返回 {frame,grid,lw} 档位字典(仅保留合法档位),任一维缺失/非法则用该维默认(第一档)。
-    整条标记不存在 → None(不启用自定义)。"""
+    """Confirmed overrides are sparse. Legacy markers retain their historical defaults."""
     import re
+    custom = _spec_pref(_read_confirmed_writing_spec(), 'figure_style_custom')
+    if custom is not None:
+        if not isinstance(custom, dict):
+            return None
+        return {key: custom[key] for key, allowed in _STYLE_CUSTOM_DIMS.items()
+                if custom.get(key) in allowed} or None
     match = re.search(r'MH_DATA_FIG_STYLE_CUSTOM=([^\r\n]+)', _figure_config_text())
     if not match:
         return None
@@ -436,11 +656,8 @@ def _derive_fig_knobs(seed):
     return fam
 
 
-def _knobs_from_custom(spec):
-    """把「高级自定义」档位 {frame,grid,lw} 映射成完整 knobs（唯一真相源:
-    预生成预览图 与 实际出图 都调本函数，杜绝"预览≠实际"）。
-    所有取值来自 STYLE_FAMILIES 验证过的值域，任意组合都自洽好看。
-    未开放的维度（描边等）用安全固定值。"""
+def _knobs_from_custom(spec, base=None):
+    """Overlay only selected dimensions, keeping all other family settings intact."""
     _frame = {
         'open':    {'spines': ('left', 'bottom'),               'tick_dir': 'out', 'tick_tr': False,
                     'legend_frame': False, 'axis_color': '#666666'},
@@ -465,7 +682,7 @@ def _knobs_from_custom(spec):
     # legend 维显式选了就覆盖 frame 带的默认；没选则跟随 frame
     _leg = spec.get('legend')
     legend_frame = (_leg == 'framed') if _leg in ('framed', 'noframe') else f['legend_frame']
-    return {
+    settings = {
         'spines': f['spines'], 'tick_dir': f['tick_dir'], 'tick_tr': f['tick_tr'],
         'legend_frame': legend_frame, 'axis_color': f['axis_color'],
         'grid': g, 'patch_edge': 'white', 'lw': lw, 'ms': ms,
@@ -473,6 +690,17 @@ def _knobs_from_custom(spec):
         '_name': f"custom({spec.get('frame','open')}/{spec.get('grid','none')}/{spec.get('lw','mid')}"
                  f"/{spec.get('font','medium')}/{spec.get('legend','-')}/{spec.get('bg','white')})",
     }
+    if base is None:
+        return settings
+    merged = dict(base)
+    for key, attrs in (
+        ('frame', ('spines', 'tick_dir', 'tick_tr', 'axis_color')),
+        ('grid', ('grid',)), ('lw', ('lw', 'ms')), ('legend', ('legend_frame',)),
+        ('font', ('font_size',)), ('bg', ('facecolor',)),
+    ):
+        if key in spec:
+            merged.update((attr, settings[attr]) for attr in attrs)
+    return merged
 
 
 # ===== Nature / NPG 版式：字号随画布宽反解（★ 不写死）=====
@@ -563,15 +791,7 @@ def _paper_text_area_in():
         return _LATEX_TEXTWIDTH_IN, _LATEX_TEXTHEIGHT_IN
     if cwd in _PAPER_TEXT_AREA_CACHE:
         return _PAPER_TEXT_AREA_CACHE[cwd]
-    root, d = None, cwd
-    for _ in range(8):
-        if os.path.isfile(os.path.join(d, 'CLAUDE.md')):
-            root = d
-            break
-        parent = os.path.dirname(d)
-        if parent == d:
-            break
-        d = parent
+    root = _find_nearest_workspace_dir()
     if root is None:
         root = next((c for c in (cwd, os.path.dirname(cwd)) if os.path.isdir(os.path.join(c, 'paper'))), cwd)
 
@@ -621,6 +841,8 @@ def _paper_text_area_in():
             sys.path.insert(0, _here)
         import tex_layout as _tex_layout
         _layout = _tex_layout.paper_layout(os.path.join(root, 'paper'))
+        if _spec_pref(_read_confirmed_writing_spec(), 'figure_layout') == 'twocolumn_aware':
+            _layout = dict(_layout, twocolumn=True)
         if _layout.get('twocolumn'):
             scale = _tex_layout.column_fraction(_layout, width)
     except Exception:
@@ -649,6 +871,9 @@ _LATEX_TALL_COEF = 0.46
 def _display_width_in(w, h=None):
     """图插进论文后的实际显示宽度（英寸）。h 给了就按长宽比分档。"""
     disp = min(PAGE_MAX_W_IN, w)          # docx 链路：5.5in 上限，窄图不放大
+    journal_width = publisher_width_in(_project_journal_profile())
+    if journal_width:
+        return min(disp, journal_width * _MAX_DECLARED_WIDTH)
     if h:
         r = h / w
         coef = _LATEX_TALL_COEF
@@ -705,6 +930,11 @@ def publisher_width_in(profile_key):
     return None
 
 
+def _project_journal_profile():
+    profile = _spec_pref(_read_confirmed_writing_spec(), 'journal_profile')
+    return profile if isinstance(profile, str) and profile != 'preset_auto' else None
+
+
 def set_paper_placement(fig, width_fraction=None, *, textwidth_in=None,
                         height_fraction=0.80, textheight_in=None,
                         min_font_pt=NATURE_TARGET_PT, journal_profile=None):
@@ -742,7 +972,10 @@ def set_paper_placement(fig, width_fraction=None, *, textwidth_in=None,
             return fallback
         return result if math.isfinite(result) and lo <= result <= hi else fallback
 
-    if journal_profile and textwidth_in is None:
+    project_profile = _project_journal_profile()
+    if project_profile:
+        journal_profile = project_profile
+    if journal_profile and (textwidth_in is None or project_profile):
         jw = publisher_width_in(journal_profile)
         if jw is not None:
             textwidth_in = jw
@@ -757,7 +990,9 @@ def set_paper_placement(fig, width_fraction=None, *, textwidth_in=None,
     area_width *= _paper_column_scale()   # 双栏论文按栏宽
     fig._mh_paper_placement = {
         'width_fraction': width_fraction,
-        'textwidth_in': _finite(area_width if textwidth_in is None else textwidth_in, area_width, 2.0, 20.0),
+        # Some valid publisher minima, including Elsevier's 30 mm, are below 2 inches.
+        'textwidth_in': _finite(area_width if textwidth_in is None else textwidth_in,
+                                area_width, 0.5 if journal_profile else 2.0, 20.0),
         'height_fraction': _finite(height_fraction, 0.80, 0.20, 1.0),
         'textheight_in': _finite(area_height if textheight_in is None else textheight_in, area_height, 2.0, 30.0),
         'min_font_pt': _finite(min_font_pt, NATURE_TARGET_PT, MIN_LEGIBLE_PT, 20.0),
@@ -909,8 +1144,7 @@ def _family_offset(seed, salt):
 def _nature_project_colors():
     """Explicit project colors override Nature hues, not its layout."""
     marker = _read_palette_marker()
-    colors = (_read_custom_colors() if marker == 'custom' else
-              PALETTES.get(marker) if marker and marker not in ('random', 'auto', 'nature') else None)
+    _, colors = _resolve_named_palette(marker, _read_confirmed_writing_spec())
     if not colors:
         return None
     from matplotlib.colors import is_color_like, to_hex
@@ -1112,6 +1346,9 @@ def _apply_nature_scale(fig_w_in, fig_h_in=None):
     """
     import matplotlib
     p = nature_rcparams(fig_w_in, fig_h_in)
+    for key in ('lines.linewidth', 'lines.markersize', 'axes.linewidth',
+                'xtick.major.width', 'ytick.major.width'):
+        p[key] *= _NATURE_LW_SCALE
     matplotlib.rcParams.update(p)
     return p['font.size']
 
@@ -1138,6 +1375,9 @@ def setup_style(palette='auto', pool=None):
     plt = _get_plt()
     import matplotlib
     sns = _get_sns()
+    # A long-running interpreter may have just received a revised questionnaire.
+    _PAPER_TEXT_AREA_CACHE.clear()
+    _PAPER_COLUMN_SCALE_CACHE.clear()
 
     # Project data choices outrank generated script defaults, including explicit
     # gray lists. Do not infer a data choice from diagram_style/MH_DIAGRAM_STYLE.
@@ -1148,26 +1388,24 @@ def setup_style(palette='auto', pool=None):
         palette = 'nature'
     elif _engine == 'default':
         palette = 'auto'
-    elif _selected in PALETTES or _selected in ('custom', 'random', 'auto'):
-        if not isinstance(palette, str) or palette not in ('nature', 'npg'):
-            palette = 'auto'
+    elif _selected:
+        palette = 'auto'
 
     # ★ 随机模式判定：palette 为 'auto'/None 时启用种子随机（去指纹核心）；
     #   显式传具体配色名（如 'nature'）或颜色列表 → 完全按指定，不随机（向后兼容）。
     _random_mode = (palette == 'auto' or palette is None)
     _seed = _fig_seed() if _random_mode else 0
     if _random_mode:
-        # 版式优先级:①高级自定义档位 > ②手选固定风格族 > ③按种子随机(去指纹默认)。
-        # 只固定"版式"这一维,配色/字体仍各自独立随机,最大保留篇间自然差异。
+        # 先选基础版式，再覆盖已确认的自定义维度。
         _custom_spec = _read_style_custom_marker()
         _style_pick = _read_style_marker()
-        if _custom_spec:
-            _knobs = _knobs_from_custom(_custom_spec)
-        elif _style_pick:
+        if _style_pick:
             _knobs = dict(STYLE_FAMILIES[_style_pick])
             _knobs['_name'] = _style_pick
         else:
             _knobs = _derive_fig_knobs(_seed)
+        if _custom_spec:
+            _knobs = _knobs_from_custom(_custom_spec, _knobs)
     else:
         _knobs = None
 
@@ -1183,23 +1421,9 @@ def setup_style(palette='auto', pool=None):
         if not colors:
             raise ValueError('palette must contain at least one color')
     elif _random_mode:
-        _marker = _read_palette_marker()   # 前端手选:配色名 / 'custom' / 'random' / None
-        if isinstance(_marker, str) and _marker.lower().startswith('cns:'):
-            _marker = resolve_cns_palette_id(_marker) or _marker
-        _custom = _read_custom_colors() if _marker == 'custom' else None
-        if _custom:
-            colors = list(_custom)         # 用户自定义取色 → 直接用（不轮转，尊重用户排序）
-        elif _marker and _marker in PALETTES and _marker != 'random':
-            _pal_name = _marker            # 用户指定预设 → 配色固定（字体/版式仍按种子随机）
-            colors = list(PALETTES[_pal_name])
-            _rot = (_seed // 3) % len(colors)
-            colors = colors[_rot:] + colors[:_rot]
-        else:
-            _pool = [name for name in (pool or ()) if name in PALETTES] or RANDOM_PALETTE_POOL
-            _pal_name = _pool[_seed % len(_pool)]  # 种子选一套
-            colors = list(PALETTES[_pal_name])
-            _rot = (_seed // 3) % len(colors)  # 同套配色也按种子轮转主色顺序，进一步去重
-            colors = colors[_rot:] + colors[:_rot]
+        _, colors = _resolve_named_palette(_selected, _read_confirmed_writing_spec())
+        if not colors:
+            _, colors = _seeded_palette(_seed, pool)
     elif palette in PALETTES:
         colors = PALETTES[palette]
     else:
@@ -1216,7 +1440,7 @@ def setup_style(palette='auto', pool=None):
     PALETTE[:] = colors
     PALETTE_LIGHT[:] = [_lighten(c, 0.4) for c in colors]
     # Lightweight offline palette_audit warning for custom user palettes (WCAG contrast & grayscale ΔL*)
-    if isinstance(palette, list) or (_random_mode and _read_palette_marker() == 'custom'):
+    if isinstance(palette, list) or (_random_mode and _selected == 'custom'):
         try:
             _aud = audit_active_palette(role='graphical', grayscale_min_delta=10.0)
             _bg_n = (_aud.get('contrast_screen') or {}).get('review_count', 0)
@@ -1319,7 +1543,7 @@ def setup_style(palette='auto', pool=None):
     if not zh_fonts:
         # 没有任何中文字体——尝试加载内置字体文件
         _bundled_font = None
-        for search_dir in ['_utils', 'skills/shared-scripts', '../skills/shared-scripts']:
+        for search_dir in [os.path.dirname(__file__), '_utils', 'skills/shared-scripts', '../skills/shared-scripts']:
             font_path = os.path.join(search_dir, 'NotoSansSC-Regular.ttf')
             if os.path.isfile(font_path):
                 _bundled_font = os.path.abspath(font_path)
@@ -1330,17 +1554,6 @@ def setup_style(palette='auto', pool=None):
             fp = FontProperties(fname=_bundled_font)
             zh_fonts = [fp.get_name()]
             print(f"Using bundled Chinese font: {_bundled_font}")
-        elif platform.system() == 'Linux':
-            # Linux 上尝试自动安装
-            try:
-                import subprocess
-                subprocess.run(['apt-get', 'install', '-y', 'fonts-noto-cjk-extra'],
-                               capture_output=True, timeout=30)
-                fontManager.__init__()
-                available_fonts = {f.name for f in fontManager.ttflist}
-                zh_fonts = [f for f in zh_candidates if f in available_fonts]
-            except Exception:
-                pass
         if not zh_fonts:
             print("WARNING: No Chinese fonts found — Chinese text will show as □")
             print("  Fix: place NotoSansSC-Regular.ttf in skills/shared-scripts/")
@@ -1378,6 +1591,7 @@ def setup_style(palette='auto', pool=None):
         'axes.linewidth': 0.8,
         'xtick.labelsize': 10,
         'ytick.labelsize': 10,
+        'xtick.major.width': 0.8, 'ytick.major.width': 0.8,
         'legend.fontsize': 10,
         'legend.frameon': False,
         'figure.dpi': 300,
@@ -1385,6 +1599,9 @@ def setup_style(palette='auto', pool=None):
         'savefig.bbox': 'standard',       # ★ 不用 'tight' — 否则 axes 外文字会撑爆 mediabox
         'savefig.pad_inches': 0.1,        # ★ 配合 standard，留窄边距
         'axes.grid': False,
+        'axes.grid.axis': 'both',
+        'axes.spines.left': True,
+        'axes.spines.bottom': True,
         'axes.spines.top': False,
         'axes.spines.right': False,
         'axes.facecolor': 'white',
@@ -1395,6 +1612,7 @@ def setup_style(palette='auto', pool=None):
         'lines.markersize': 6,
         'patch.edgecolor': 'white',       # 饼图/柱状图块之间白色分隔线
         'patch.linewidth': 1.0,
+        'patch.force_edgecolor': False,
     })
 
     # 设置颜色循环 — 这是关键，防止 matplotlib 用默认丑蓝色
@@ -1423,13 +1641,14 @@ def setup_style(palette='auto', pool=None):
             'xtick.color': _ac, 'ytick.color': _ac,
             'xtick.major.size': 3.5 if _f['tick_dir'] == 'out' else 3,
             'ytick.major.size': 3.5 if _f['tick_dir'] == 'out' else 3,
-            # 全局网格：仅 grid.axis=='both' 时全开；'y' 交给制图时按需（gax）。这里设默认样式
-            'axes.grid': bool(_grid and _grid.get('axis') == 'both'),
+            'axes.grid': bool(_grid),
+            'axes.grid.axis': (_grid or {}).get('axis', 'both'),
             'grid.linestyle': (_grid or {}).get('ls', '--'),
             'grid.alpha': (_grid or {}).get('alpha', 0.3),
             'grid.color': (_grid or {}).get('color', '#DDDDDD'),
             # 描边：白/加粗白/无
             'patch.edgecolor': {'white': 'white', 'white_bold': 'white', 'none': 'none'}.get(_pe, 'white'),
+            'patch.force_edgecolor': _pe != 'none',
             'patch.linewidth': {'white': 1.0, 'white_bold': 1.5, 'none': 0.0}.get(_pe, 1.0),
         })
         # ★ 高级自定义新维（字号/背景）——仅 custom 路径的 knobs 有这两键，用 .get 兜底，
@@ -1447,9 +1666,14 @@ def setup_style(palette='auto', pool=None):
 
     # ★ Nature / NPG 版式：按画布宽反解字号（见 nature_font_pt 的长注释）
     _palette_name = palette if isinstance(palette, str) else None
-    global _NATURE_ACTIVE
+    global _NATURE_ACTIVE, _NATURE_LW_SCALE
     _NATURE_ACTIVE = _palette_name in ('nature', 'npg')
+    _NATURE_LW_SCALE = 1.0
     if _NATURE_ACTIVE:
+        if _palette_name == 'nature':
+            _nseed = _fig_seed()
+            _nk = _nature_knobs(_nseed, custom=_read_style_custom_marker())
+            _NATURE_LW_SCALE = _nk['lw_k']
         try:
             _fs0 = matplotlib.rcParams['figure.figsize']
             _w0, _h0 = float(_fs0[0]), float(_fs0[1])
@@ -1469,7 +1693,6 @@ def setup_style(palette='auto', pool=None):
         #     四边框 + 刻度朝内，违反 Nature 规范（左下两边框 + 刻度朝外），
         #     2/6 概率产出「选了 Nature 却不是 Nature」的图。
         if _palette_name == 'nature':
-            _nseed = _fig_seed()
             # ★ 把全局 PALETTE / COLORS / prop_cycle 也换成【微调后】的色值。
             #   ⛔ 不做这步会有两个真相源：脚本调 nature_palette() 拿到微调色，
             #     但 plot_utils 内部的通用绘图助手用的是 PALETTE（原始色）——
@@ -1496,9 +1719,6 @@ def setup_style(palette='auto', pool=None):
                     sns.set_palette(_ncolors)
                 except Exception:
                     pass
-            # 用户手选（前端只暴露 grid/lw 两维，其余维度在引擎侧已被过滤掉）
-            _ncustom = _read_style_custom_marker()
-            _nk = _nature_knobs(_nseed, custom=_ncustom)
             _ng = _nk['grid']
             # 钉死项（Nature 的身份，任何种子都不许变）：
             #   左下两边框 / 刻度朝外 / 上右无刻度 / 图例无框 / 白底 /
@@ -1508,14 +1728,11 @@ def setup_style(palette='auto', pool=None):
                 'axes.spines.top': False, 'axes.spines.right': False,
                 'xtick.direction': 'out', 'ytick.direction': 'out',
                 'xtick.top': False, 'ytick.right': False,
+                'axes.edgecolor': '#333333',
+                'xtick.color': '#333333', 'ytick.color': '#333333',
                 'legend.frameon': False,
                 'axes.facecolor': 'white',
                 # 随机项 ①：网格（无 / 淡 y / 淡双向）
-                # ⛔ 与默认配色路径的差别：那边 'y' 档只设样式、把开关交给制图时
-                #   按需调 gax（见上面 906 行附近），所以脚本不主动开就没网格。
-                #   Nature 这边【必须自己开】—— 版式随机是引擎的职责，
-                #   不能指望 AI 写的脚本去配合，否则这一维随机等于没做。
-                #   用 axes.grid.axis 指定只画 y（合法 rcParam，已验证）。
                 'axes.grid': bool(_ng),
                 'axes.grid.axis': (_ng or {}).get('axis', 'y'),
                 'grid.linestyle': (_ng or {}).get('ls', '--'),
@@ -1524,16 +1741,6 @@ def setup_style(palette='auto', pool=None):
                 # 随机项 ②：图例位置
                 'legend.loc': _nk['legend_loc'],
             })
-            # 随机项 ③：线宽 / marker 尺寸等比缩放（在反解值基础上 ×0.85~1.15）
-            #   ⛔ 必须【乘在反解结果上】而不是写死值 —— 反解值随画布宽变化，
-            #     写死会让窄画布的线粗得不成比例。
-            _lwk = _nk['lw_k']
-            for _key in ('lines.linewidth', 'lines.markersize',
-                         'axes.linewidth', 'xtick.major.width', 'ytick.major.width'):
-                try:
-                    matplotlib.rcParams[_key] = float(matplotlib.rcParams[_key]) * _lwk
-                except Exception:
-                    pass
             # ⛔ marker 形状【不】进 axes.prop_cycle：`ax.plot(x, y)` 画 500 点
             #   平滑曲线会每点打一个 marker，糊成一片。形状由脚本按需取
             #   nature_markers()（见该函数注释）。
@@ -1543,6 +1750,7 @@ def setup_style(palette='auto', pool=None):
 
 
 _NATURE_ACTIVE = False
+_NATURE_LW_SCALE = 1.0
 _NARROW_WARNED = set()
 
 
@@ -1848,6 +2056,42 @@ def _note_empty_plot_elements(fig):
                 _mh_note(fig, f'子图{ax_no}：图例项“{str(label)[:30]}”在图上没有可见数据（为空、全是 NaN 或都在坐标范围外）')
 
 
+def _prepare_math_labels(fig):
+    """MathText uses only the first font for ordinary text around a formula.
+
+    Select a font covering the actual CJK labels without changing the Latin
+    typeface on other artists or replacing the math font used inside $...$.
+    """
+    import re
+    from matplotlib import font_manager as fm, rcParams
+    from matplotlib.text import Text
+
+    checked = {}
+    for artist in fig.findobj(match=Text):
+        label = artist.get_text()
+        if label.count('$') < 2 or artist.get_usetex() or not artist.get_parse_math():
+            continue
+        points = {ord(c) for c in re.findall(r'[\u3000-\u303f\u3400-\u9fff\uff01-\uffef]', label)}
+        if not points:
+            continue
+        preferred = list(artist.get_fontfamily())
+        families = list(dict.fromkeys(preferred + list(rcParams['font.family'])))
+        for family in families:
+            prop = artist.get_fontproperties().copy()
+            prop.set_family([family])
+            key = family, prop.get_style(), prop.get_weight()
+            if key not in checked:
+                try:
+                    checked[key] = fm.get_font(fm.findfont(prop, fallback_to_default=False))
+                except (OSError, RuntimeError, ValueError):
+                    checked[key] = None
+            font = checked[key]
+            if font and all(font.get_char_index(p) for p in points):
+                if not preferred or preferred[0] != family:
+                    artist.set_fontfamily([family] + [f for f in families if f != family])
+                break
+
+
 def _hook_savefig(plt):
     """Hook plt.savefig 和 Figure.savefig，在保存前强制修复子图尺寸和文字重叠。"""
     import matplotlib.figure
@@ -1858,6 +2102,10 @@ def _hook_savefig(plt):
     _original_savefig = matplotlib.figure.Figure.savefig
 
     def _hooked_savefig(self, *args, **kwargs):
+        _check_variant_output(args[0] if args else kwargs.get('fname'))
+        _prepare_math_labels(self)
+        if not getattr(self, '_mh_paper_placement', None) and _project_journal_profile():
+            set_paper_placement(self)
         # ★ 强制修复子图尺寸（最高优先级，检测到问题必须修复）
         try:
             _guard_subplot_size(self)
@@ -3853,6 +4101,8 @@ def _save(fig, output):
     PNG 输出强制 350 DPI（与 docx_export PDF→PNG 兜底链路一致），防止 Word 嵌入时中文标签糊。
     PDF/SVG 矢量输出不受 DPI 影响。
     """
+    _check_variant_output(output)
+    _prepare_math_labels(fig)
     # ★ 子图尺寸防护：检测子图是否被压缩得过小，如果是则修复
     _guard_subplot_size(fig)
     # ★ 无条件拉回 ax.text(transAxes, y<0 or y>1) 反模式（防 bbox=tight mediabox 爆炸）
@@ -3887,29 +4137,29 @@ def _save(fig, output):
     _SUPPORTED_FMTS = ('pdf', 'png', 'svg', 'jpg', 'jpeg', 'eps', 'ps', 'tif', 'tiff', 'webp')
     _basename = os.path.basename(output)
     _maybe_ext = _basename.rsplit('.', 1)[-1].lower() if '.' in _basename else ''
-    if _maybe_ext in _SUPPORTED_FMTS:
-        _ext = _maybe_ext
-    else:
-        # 无扩展名 / 不是图像格式（如 'fig.v2'）→ 追加 .pdf
-        _ext = 'pdf'
-        output = output + '.pdf'
-    _save_kwargs = {'format': _ext, 'pad_inches': 0.15}
+    _has_ext = _maybe_ext in _SUPPORTED_FMTS
+    _stem = os.path.splitext(output)[0] if _has_ext else output
+    _formats = figure_export_formats(_read_confirmed_writing_spec())
+    if not _formats:
+        _formats = (_maybe_ext if _has_ext else 'pdf',)
     # ★ 默认不用 bbox_inches='tight' —— 防止 ax.text(transAxes, y<0 or y>1) 这种
     # axes 外标注让 tight 包围盒爆炸（用户实测过 1496×23966 px 超长条 PNG）。
     # 改用 figsize 等大输出 + _auto_shrink_figsize_if_sparse 把 axes 推到撑满 figure 80%，
     # 既保证 axes label 不被截，又避免 mediabox 爆炸。
-    _save_kwargs['bbox_inches'] = None
-    if _ext in ('png', 'jpg', 'jpeg'):
-        _save_kwargs['dpi'] = 350  # 防中文标签糊（与 docx_export PDF→PNG 兜底链路一致）
     # ★ 成品自检：静态闸扫不出的"边距被撑爆"，在这里实测拦一道（只提示，不阻塞）
     _warn_if_wasted_margin(fig, output)
     # ★ 成品自检：数据被轴范围裁掉（坐标系约定写错，静态扫不出来），同样实测拦一道
     _warn_if_data_clipped(fig, output)
     # ★ 成品自检：字号体系是否失控（逐处手写 fontsize= 的典型症状）
     _warn_if_font_chaos(fig)
-    fig.savefig(output, **_save_kwargs)
+    for ext in _formats:
+        path = output if ext == _maybe_ext else f'{_stem}.{ext}'
+        kwargs = {'format': ext, 'pad_inches': 0.15, 'bbox_inches': None}
+        if ext in ('png', 'jpg', 'jpeg'):
+            kwargs['dpi'] = 350
+        fig.savefig(path, **kwargs)
+        print(f'Saved: {path}')
     _get_plt().close(fig)
-    print(f'Saved: {output}')
 
 
 def _onscreen_tick_labels(ax, which='both'):
@@ -5629,20 +5879,12 @@ save_fig = _save
 # ============================================================
 
 def _ensure_adjustText():
-    """确保 adjustText 库可用，不可用时自动安装。"""
+    """Use the built-in fallback if the optional dependency is unavailable offline."""
     try:
         from adjustText import adjust_text
         return adjust_text
     except ImportError:
-        try:
-            import subprocess
-            subprocess.check_call(
-                [sys.executable, '-m', 'pip', 'install', 'adjustText', '-q'],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            from adjustText import adjust_text
-            return adjust_text
-        except Exception:
-            return None
+        return None
 
 
 def smart_labels(ax, xs, ys, texts, colors=None, fontsize=9, fontweight='normal',
@@ -6381,6 +6623,12 @@ _LEGEND_OCC_TOL = 0.02
 _LEGEND_FRAC_TOL = 0.16
 
 
+def _has_explicit_layout():
+    """Helpers must preserve an explicitly chosen layout on ordinary data axes."""
+    return bool(_read_style_marker() or _read_style_custom_marker()
+                or _read_data_engine_marker() == 'nature')
+
+
 def auto_legend(ax, outside=None, where='auto', occ_tol=None, verbose=False, **kwargs):
     """Keep a safe original position, try real inside space, then an outside lane.
 
@@ -6389,8 +6637,9 @@ def auto_legend(ax, outside=None, where='auto', occ_tol=None, verbose=False, **k
     accepted for source compatibility, but does not permit covering geometry.
     outside=False is a placement preference; the final save guard still checks it.
     """
-    defaults = dict(frameon=False, fontsize=9, labelspacing=0.35, handlelength=1.6,
-                    borderpad=0.3, fancybox=False, shadow=False)
+    defaults = dict(labelspacing=0.35, handlelength=1.6, borderpad=0.3, fancybox=False, shadow=False)
+    if not _has_explicit_layout():
+        defaults.update(frameon=False, fontsize=9)
     if where not in ('auto', 'top', 'right'):
         raise ValueError("legend where must be 'auto', 'top' or 'right'")
     existing = ax.get_legend()
@@ -6605,8 +6854,9 @@ def shared_legend(fig, axes=None, *, where='auto', ncol=None, title=None,
             return old
     if old in fig.legends:
         _restore_legend_lane(fig, old)
-    defaults = dict(frameon=False, labelspacing=0.35, handlelength=1.8,
-                    borderpad=0.2, fancybox=False, shadow=False)
+    defaults = dict(labelspacing=0.35, handlelength=1.8, borderpad=0.2, fancybox=False, shadow=False)
+    if not _has_explicit_layout():
+        defaults['frameon'] = False
     defaults.update(kwargs)
     # A shared lane moves the figure's visible axes together, including colour
     # bars, rather than leaving a colourbar across a newly reserved legend row.
@@ -6743,6 +6993,12 @@ def dynamic_limits(ax, *, x=None, y=None, pad=0.06, include_zero=False):
 def declutter_axes(ax, *, grid='auto', grid_axis='y'):
     """Apply restrained spines and optional low-contrast reading guides."""
     if getattr(ax, 'name', '') == 'polar' or _is_3d_axis(ax):
+        return ax
+    if _has_explicit_layout():
+        # The figure was created using the selected grid and spines. A grid
+        # over heatmap cells would obscure the cell edges and the data.
+        if grid is False or ax.images or getattr(ax, '_mh_vector_heatmap', False):
+            ax.grid(False)
         return ax
     for side in ('top', 'right'):
         try:
@@ -6940,7 +7196,7 @@ def heatmap(data, labels=None, output='figures/fig_heatmap.pdf', title=None,
 
 
 def forest_plot(coefs, ci_lower, ci_upper, labels, output='figures/fig_forest.pdf',
-                figsize=(6, None), xlabel='Coefficient', ref=None, log_x=False,
+                figsize=(6, None), xlabel=None, ref=None, log_x=False,
                 show_values=False, value_fmt='{:.3f} [{:.3f}, {:.3f}]', value_header=None):
     """回归系数森林图（带置信区间）。
 
@@ -6977,7 +7233,7 @@ def forest_plot(coefs, ci_lower, ci_upper, labels, output='figures/fig_forest.pd
     ax.axvline(x=ref, color=COLORS['accent'], linestyle='--', linewidth=0.8, alpha=0.7)
     ax.set_yticks(y_pos)
     ax.set_yticklabels(labels)
-    ax.set_xlabel(xlabel)
+    ax.set_xlabel(_axis_label('Coefficient', '回归系数') if xlabel is None else xlabel)
     ax.invert_yaxis()
     dynamic_limits(ax, x=[ci_lower, ci_upper, [ref]], pad=0.08)
     declutter_axes(ax, grid=True, grid_axis='x')
@@ -7028,7 +7284,8 @@ def trend_plot(x, y, output='figures/fig_trend.pdf', ci=None,
         y_extent = [y, ci[0], ci[1]]
     else:
         y_extent = y
-    ax.plot(x, y, color=COLORS['primary'], linewidth=1.7, label=label, zorder=2)
+    ax.plot(x, y, color=COLORS['primary'], linewidth=None if _has_explicit_layout() else 1.7,
+            label=label, zorder=2)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     dynamic_limits(ax, x=x, y=y_extent, pad=0.06)
@@ -7112,7 +7369,7 @@ def distribution_plot(data, output='figures/fig_dist.pdf', xlabel='', bins=30, f
         ax.hist(data, bins=bins, density=True, color=COLORS['secondary'],
                 edgecolor='white', linewidth=0.5, alpha=0.7)
     ax.set_xlabel(xlabel)
-    ax.set_ylabel('Density')
+    ax.set_ylabel(_axis_label('Density', '概率密度'))
 
     _save(fig, output)
 
@@ -7169,8 +7426,8 @@ def residual_diagnostic(y_true, y_pred, output='figures/fig_residual.pdf', figsi
     ax = axes[0, 0]
     ax.scatter(y_pred, residuals, s=15, alpha=0.5, color=COLORS['secondary'])
     ax.axhline(y=0, color=COLORS['accent'], linestyle='--', linewidth=0.8)
-    ax.set_xlabel('Fitted Values')
-    ax.set_ylabel('Residuals')
+    ax.set_xlabel(_axis_label('Fitted Values', '拟合值'))
+    ax.set_ylabel(_axis_label('Residuals', '残差'))
 
     # 2. QQ 图
     ax = axes[0, 1]
@@ -7180,20 +7437,20 @@ def residual_diagnostic(y_true, y_pred, output='figures/fig_residual.pdf', figsi
     ax.scatter(theoretical, sorted_resid, s=15, alpha=0.5, color=COLORS['secondary'])
     lim = max(abs(theoretical.min()), abs(theoretical.max())) * 1.1
     ax.plot([-lim, lim], [-lim, lim], color=COLORS['accent'], linestyle='--', linewidth=0.8)
-    ax.set_xlabel('Theoretical Quantiles')
-    ax.set_ylabel('Standardized Residuals')
+    ax.set_xlabel(_axis_label('Theoretical Quantiles', '理论分位数'))
+    ax.set_ylabel(_axis_label('Standardized Residuals', '标准化残差'))
 
     # 3. 残差直方图
     ax = axes[1, 0]
     ax.hist(residuals, bins=25, color=COLORS['secondary'], edgecolor='white', linewidth=0.5, density=True)
-    ax.set_xlabel('Residuals')
-    ax.set_ylabel('Density')
+    ax.set_xlabel(_axis_label('Residuals', '残差'))
+    ax.set_ylabel(_axis_label('Density', '概率密度'))
 
     # 4. Scale-Location
     ax = axes[1, 1]
     ax.scatter(y_pred, np.sqrt(np.abs(std_resid)), s=15, alpha=0.5, color=COLORS['secondary'])
-    ax.set_xlabel('Fitted Values')
-    ax.set_ylabel('sqrt(|Standardized Residuals|)')
+    ax.set_xlabel(_axis_label('Fitted Values', '拟合值'))
+    ax.set_ylabel(_axis_label('sqrt(|Standardized Residuals|)', '标准化残差绝对值的平方根'))
 
     fig.tight_layout()
     _save(fig, output)
@@ -7246,7 +7503,8 @@ def multi_line_plot(x, ys, labels, output='figures/fig_multi_line.pdf',
                 raise ValueError(f'{label}: interval must be a (lower, upper) pair')
             uncertainty_band(ax, x, interval[0], interval[1], color=color)
             y_extent.extend([interval[0], interval[1]])
-        ax.plot(x, y, color=color, linewidth=1.7, label=label, zorder=2)
+        ax.plot(x, y, color=color, linewidth=None if _has_explicit_layout() else 1.7,
+                label=label, zorder=2)
         y_extent.append(y)
 
     ax.set_xlabel(xlabel)

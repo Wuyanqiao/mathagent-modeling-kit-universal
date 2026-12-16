@@ -636,8 +636,8 @@ def _scope_numbers(root: Path) -> list[int]:
         text = (root / "CLAUDE.md").read_text(encoding="utf-8", errors="replace")[:400_000]
     except OSError:
         return []
-    m = re.search(r"<!--\s*MH_PROBLEM_SCOPE=(\d{1,2}(?:,\d{1,2})*)\s*-->", text)
-    return sorted({int(x) for x in m.group(1).split(",")}) if m else []
+    m = re.search(r"<!--\s*MH_PROBLEM_SCOPE=([qQ]?\d+(?:,[qQ]?\d+)*)\s*-->", text)
+    return sorted({int(x.lstrip("qQ")) for x in m.group(1).split(",")} - {0}) if m else []
 
 
 def _subproblem_no(value) -> int | None:

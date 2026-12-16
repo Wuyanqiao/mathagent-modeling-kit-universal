@@ -6,33 +6,30 @@ Covers:
   - Phase 2: plot_utils advanced ornaments (zoom inset, direct line labels, outlined text,
     contour dropshadow, dedicated legend axis), SCI journal widths, honesty_code_check & figures gate
   - Phase 3: Playwright HTML-DOM -> native editable PPTX (with 3x transparent complex formula PNG default),
-    Web dashboard A/B dual-candidate selection API, and bounded AI schematic scored-retry loop.
+    local on-request multi-type figure variants (Python + CLI + MCP), and bounded AI schematic scored-retry loop.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import sys
-import threading
 import time
-import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
 import pytest
 
-KIT_ROOT = Path(__file__).resolve().parents[1]
-if str(KIT_ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "src"))
-if str(KIT_ROOT / "vendor" / "shared-scripts") not in sys.path:
-    sys.path.insert(0, str(KIT_ROOT / "vendor" / "shared-scripts"))
+TESTS_DIR = Path(__file__).resolve().parent
+KIT_ROOT = TESTS_DIR.parent
+for _p in (str(KIT_ROOT / "src"), str(KIT_ROOT / "vendor" / "shared-scripts"), str(TESTS_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import honesty_code_check  # noqa: E402
 import palette_audit  # noqa: E402
-from mathagent_kit import ai_refine, assets, dashboard, gates, mcp_server, paths, pptx_export, workspace  # noqa: E402
+from kit_test_support import init_confirmed_workspace, rpc_call, write_json  # noqa: E402
+from mathagent_kit import ai_refine, assets, cli, figure_variants, gates, paths, pptx_export  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +180,7 @@ def test_plot_utils_cns_ornaments_and_sci_widths(tmp_path: Path, capsys):
 
 def test_honesty_code_check_and_figures_gate(tmp_path: Path):
     ws = tmp_path / "honesty_ws"
-    workspace.init_workspace(ws, preset="cumcm", title="诚实性测试")
+    init_confirmed_workspace(ws, preset="cumcm", title="诚实性测试", copy_utils=True)
     assert (ws / "_utils" / "cns_palettes.json").is_file()
     assert (ws / "_utils" / "palette_audit.py").is_file()
     assert (ws / "_utils" / "publisher_profiles.json").is_file()
@@ -223,7 +220,7 @@ def test_honesty_code_check_and_figures_gate(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# Phase 3: HTML -> Native Editable PPTX, Dashboard A/B API, AI Scored Retry
+# Phase 3: HTML -> Native Editable PPTX, Local Figure Variants, AI Scored Retry
 # ---------------------------------------------------------------------------
 
 
@@ -311,65 +308,95 @@ def test_html_to_native_editable_pptx_with_math_and_svg(tmp_path: Path):
     assert rep_m["text_coverage_ratio"] >= 0.95
 
 
-def test_dashboard_ab_selection_end_to_end(tmp_path: Path):
-    ws = tmp_path / "ab_ws"
-    workspace.init_workspace(ws, preset="cumcm", title="A/B选优测试")
-    spec = json.loads((ws / ".mh" / "writing_spec.json").read_text(encoding="utf-8"))
-    assert spec["ab_diagram_mode"] == "key_only"
+def test_local_figure_variants_cli_and_mcp_selection_end_to_end(tmp_path: Path, capsys):
+    # Default confirmed workspace (figure_variants=1) has no unsolicited variants, no _ab, no _optional
+    ws_default = tmp_path / "default_fig_ws"
+    init_confirmed_workspace(ws_default, preset="cumcm", title="默认单图测试", copy_utils=False)
+    default_spec = json.loads((ws_default / ".mh" / "writing_spec.json").read_text(encoding="utf-8"))
+    assert "ab_diagram_mode" not in default_spec
+    assert "optional_figure_budget" not in default_spec
+    assert default_spec["figure_variants"] == 1
+    assert default_spec["variant_targets"] == []
+    assert not (ws_default / "figures" / "_ab").exists()
+    assert not (ws_default / "figures" / "_optional").exists()
+    def_list = figure_variants.list_variants(ws_default)
+    assert def_list["ok"] is True and def_list["opt_in"] is False and def_list["count"] == 0
 
-    ab_dir = ws / "figures" / "_ab" / "fig_roadmap"
-    ab_dir.mkdir(parents=True, exist_ok=True)
-    (ab_dir / "meta.json").write_text(
-        json.dumps({"A": {"label": "方案 A：横向流水线"}, "B": {"label": "方案 B：分层矩阵"}}),
-        encoding="utf-8",
+    # Opt-in workspace explicitly requesting 2 distinct chart types for fig_q1_result
+    ws = tmp_path / "variants_ws"
+    init_confirmed_workspace(
+        ws,
+        preset="cumcm",
+        title="多图型选优测试",
+        figure_types=["折线图", "热力图"],
+        figure_variants=2,
+        variant_targets=["fig_q1_result"],
+        copy_utils=False,
     )
-    (ab_dir / "A.html").write_text("<html><body>A</body></html>", encoding="utf-8")
-    (ab_dir / "A.pdf").write_bytes(b"%PDF-1.4\n% candidate A\n")
-    (ab_dir / "B.html").write_text("<html><body>B</body></html>", encoding="utf-8")
-    b_pdf_bytes = b"%PDF-1.4\n% candidate B selected\n"
-    (ab_dir / "B.pdf").write_bytes(b_pdf_bytes)
+    spec = json.loads((ws / ".mh" / "writing_spec.json").read_text(encoding="utf-8"))
+    assert spec["figure_types"] == ["折线图", "热力图"]
+    assert spec["figure_variants"] == 2
+    assert spec["variant_targets"] == ["fig_q1_result"]
+    assert spec["intake"]["figure_variants"] == 2
 
-    # Test over live local HTTP dashboard server
-    port = dashboard._find_free_port(19500)
-    server_ref: dict = {}
-    srv = ThreadingHTTPServer(("127.0.0.1", port), dashboard._make_handler(ws, server_ref))
-    server_ref["server"] = srv
-    th = threading.Thread(target=srv.serve_forever, daemon=True)
-    th.start()
-    base_url = f"http://127.0.0.1:{port}"
-    try:
-        with urllib.request.urlopen(f"{base_url}/api/ab-candidates", timeout=5) as resp:
-            cands = json.loads(resp.read().decode("utf-8"))
-        assert cands["count"] == 1
-        assert cands["groups"][0]["figure"] == "fig_roadmap"
-        assert set(cands["groups"][0]["candidates"]) == {"A", "B"}
+    vdir = ws / "figures" / "_variants" / "fig_q1_result"
+    vdir.mkdir(parents=True, exist_ok=True)
+    write_json(vdir / "meta.json", {"1": {"label": "折线图"}, "2": {"label": "热力图"}})
+    v1_html = "<html><body>Line chart variant</body></html>"
+    v1_pdf_bytes = b"%PDF-1.4\n% variant 1 line\n"
+    v2_html = "<html><body>Heatmap variant</body></html>"
+    v2_pdf_bytes = b"%PDF-1.4\n% variant 2 heatmap selected\n"
+    v2_png_bytes = b"\x89PNG\r\n\x1a\nvariant-2-heatmap-png"
+    (vdir / "1.html").write_text(v1_html, encoding="utf-8")
+    (vdir / "1.pdf").write_bytes(v1_pdf_bytes)
+    (vdir / "2.html").write_text(v2_html, encoding="utf-8")
+    (vdir / "2.pdf").write_bytes(v2_pdf_bytes)
+    (vdir / "2.png").write_bytes(v2_png_bytes)
 
-        req = urllib.request.Request(
-            f"{base_url}/api/ab-select",
-            data=json.dumps({"figure": "fig_roadmap", "choice": "B"}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            sel = json.loads(resp.read().decode("utf-8"))
-        assert sel["ok"] is True
-        assert sel["choice"] == "B"
-    finally:
-        srv.shutdown()
-        srv.server_close()
+    # 1. Direct Python module API: list_variants
+    listed = figure_variants.list_variants(ws)
+    assert listed["ok"] is True
+    assert listed["count"] == 1 and listed["valid_count"] == 1
+    grp = listed["groups"][0]
+    assert grp["figure"] == "fig_q1_result"
+    by_idx = {v["index"]: v for v in grp["variants"]}
+    assert set(by_idx.keys()) == {1, 2}
+    assert by_idx[1]["label"] == "折线图"
+    assert by_idx[2]["label"] == "热力图"
 
-    adopted_pdf = ws / "figures" / "fig_roadmap.pdf"
-    assert adopted_pdf.is_file()
-    assert hashlib.sha256(adopted_pdf.read_bytes()).hexdigest() == hashlib.sha256(b_pdf_bytes).hexdigest()
-    assert (ws / ".mh" / "ab_selections.json").is_file()
+    # 2. CLI end-to-end: list-variants & pick-variant 2
+    assert cli.main(["figure", "list-variants", "--workspace", str(ws), "--json"]) == 0
+    cli_list = json.loads(capsys.readouterr().out)
+    assert cli_list["count"] == 1
 
-    # Also verify MCP select_ab_figure tool
-    r_mcp = mcp_server.handle_message({
-        "jsonrpc": "2.0", "id": 99, "method": "tools/call",
-        "params": {"name": "select_ab_figure", "arguments": {"workspace": str(ws), "figure_name": "fig_roadmap", "choice": "A"}},
-    })
-    assert r_mcp["result"]["isError"] is False
-    assert (ws / "figures" / "fig_roadmap.html").read_text(encoding="utf-8") == "<html><body>A</body></html>"
+    assert cli.main(["figure", "pick-variant", "fig_q1_result", "2", "--workspace", str(ws), "--json"]) == 0
+    cli_pick = json.loads(capsys.readouterr().out)
+    assert cli_pick["ok"] is True and cli_pick["choice"] == 2
+
+    adopted_pdf = ws / "figures" / "fig_q1_result.pdf"
+    adopted_png = ws / "figures" / "fig_q1_result.png"
+    assert adopted_pdf.is_file() and adopted_png.is_file()
+    assert hashlib.sha256(adopted_pdf.read_bytes()).hexdigest() == hashlib.sha256(v2_pdf_bytes).hexdigest()
+    assert hashlib.sha256(adopted_png.read_bytes()).hexdigest() == hashlib.sha256(v2_png_bytes).hexdigest()
+    assert (ws / ".mh" / "figure_variants.json").is_file()
+
+    # 3. MCP select_figure_variant switches cleanly to choice 1 and cleans stale variant-2 PNG
+    r_mcp_list = rpc_call("tools/call", {"name": "select_figure_variant", "arguments": {"workspace": str(ws)}})
+    assert r_mcp_list["isError"] is False
+    mcp_list = json.loads(r_mcp_list["content"][0]["text"])
+    assert mcp_list["groups"][0]["selected"] == 2
+
+    r_mcp_pick = rpc_call(
+        "tools/call",
+        {
+            "name": "select_figure_variant",
+            "arguments": {"workspace": str(ws), "figure_name": "fig_q1_result", "choice": "1"},
+        },
+    )
+    assert r_mcp_pick["isError"] is False, r_mcp_pick
+    assert (ws / "figures" / "fig_q1_result.html").read_text(encoding="utf-8") == v1_html
+    assert hashlib.sha256((ws / "figures" / "fig_q1_result.pdf").read_bytes()).hexdigest() == hashlib.sha256(v1_pdf_bytes).hexdigest()
+    assert not adopted_png.exists()
 
 
 def test_ai_scored_refine_loop_bounds_and_graceful_stop(tmp_path: Path):

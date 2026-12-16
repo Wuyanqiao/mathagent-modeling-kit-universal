@@ -533,8 +533,33 @@ def recommend_modeling_methods(
     if not hits:
         hits = idx.get("methods", [])[:3]
 
-    detected_domain = eff_dom or str(hits[0].get("domain", "optimization"))
-    primary_cands = hits[: max(1, min(limit, 5))]
+    from . import config
+    preferences = config.project_choices(workspace) or {}
+    preferred = preferences.get("model_preference","auto_hmml")
+    pinned = preferences.get("method_ids", [])
+    if any(k not in by_id for k in pinned):
+        return {"ok":False, "error":"已确认方法已不在当前方法目录内。"}
+    detected_domain = eff_dom or str(by_id[pinned[0]]["domain"] if pinned else hits[0].get("domain", "optimization"))
+    ties = {
+        "ml_hybrid": ("ml_", "fc_gbdt", "fc_lstm"), "optimization_first":("opt_",),
+        "statistical_causal":("cs_",), "mechanistic":("mech_",), "ensemble":("fc_ensemble","ml_rf","ml_gbdt"),
+        "interpretable_first": ("fc_linear", "cs_ols", "ml_logistic", "mech_"),
+    }
+    # Re-rank a shortlist within its inferred domain, never across unrelated tasks.
+    def preference_score(row):
+        if row["domain"] != detected_domain:
+            return 0
+        if preferred in ("classic","efficient") or preferences.get("model_depth")=="compact":
+            return int(row.get("role_tier")=="baseline")
+        if preferred=="innovation":
+            return int(row.get("role_tier")=="advanced")
+        return int(row["id"].startswith(ties.get(preferred, ())))
+    if preferred!="auto_hmml" or preferences.get("model_depth")=="compact":
+        hits = sorted(hits,key=preference_score,reverse=True)
+    if pinned:
+        hits = [by_id[k] for k in pinned] + [r for r in hits if r["id"] not in pinned]
+    slots = max(len(pinned), min(limit,5), 2 if preferences.get("baseline_strategy")=="multi_candidate_arena" else 1)
+    primary_cands = hits[:slots]
 
     # Resolve transparent baseline from top candidate's baseline_pair
     base_id = str(primary_cands[0].get("baseline_pair") or "")
@@ -551,6 +576,12 @@ def recommend_modeling_methods(
     pre_risk_flags: list[dict[str, str]] = []
     algo_refs: list[str] = []
     algo_specs: list[dict[str, Any]] = []
+    for ref in preferences.get("algorithm_ids",[]):
+        sp = get_algorithm_spec(ref)
+        if not sp.get("ok"):
+            return {"ok":False,"error":f"已确认算法不可用 {ref}"}
+        algo_specs.append(sp)
+        algo_refs.append(ref)
     for cand in [baseline_method, *primary_cands]:
         ref = str(cand.get("algorithm_ref") or "").strip()
         if ref and ref not in algo_refs:
@@ -607,7 +638,8 @@ def recommend_modeling_methods(
         "graph_spatial": "mechanism",
         "game_uncertainty": "mechanism",
     }
-    fig_pack = assets.plan_figure_pack(query, task_type=fig_task_map.get(detected_domain, "")) if include_figure_pack else {}
+    fig_pack = assets.plan_figure_pack(query, task_type=fig_task_map.get(detected_domain, ""),
+                                       workspace=workspace) if include_figure_pack else {}
 
     return {
         "ok": True,
@@ -617,6 +649,11 @@ def recommend_modeling_methods(
         "data_context": {**data_meta, "effective_sample_size": eff_sample_size},
         "baseline_method": baseline_method,
         "primary_candidates": primary_cands,
+        "comparison_plan": {"preference":preferred, "pinned":pinned,
+                            "baseline":baseline_method["id"],
+                            "candidates":[c["id"] for c in primary_cands if c["id"]!=baseline_method["id"]],
+                            "requires_ablation_for_innovation":True,
+                            "next":"使用同一数据、划分和指标，分别登记实验后用 mma evidence compare 复核。"},
         "fallback_method": fallback_method,
         "matched_algorithms": [f"_utils.algorithms.{r}" for r in algo_refs],
         "matched_algorithm_specs": algo_specs,

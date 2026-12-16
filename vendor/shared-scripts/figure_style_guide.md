@@ -4,7 +4,7 @@ Claude 画图时参考此文件，提升图表的学术美观度。所有图表�
 
 ## 配色范围与验收
 
-数据图仅使用 `MH_DATA_FIG_ENGINE` / `MH_DATA_FIG_PALETTE` / `MH_DATA_FIG_COLORS`；流程/架构图使用 `diagram_style` / `MH_DIAGRAM_STYLE`，两者不互相覆盖。默认数据图调用 `setup_style()`，Nature 数据图调用 `setup_style('nature')`；图中比较对象采用当前 `PALETTE` / `COLORS`，连续量选择语义合适的渐变。用户明确选灰阶时保持灰阶；未选时不从黑白流程图、论文模板 bwprint 或“灰度打印可辨认”推导全图转灰。检查器不得自行加入全灰阶断言，也不得因单张中性几何图没有彩色而判失败。数据、坐标、误差范围与验证标准不随配色改变。
+数据图以工作区 `.mh/writing_spec.json` 内已确认的 `intake` 为准。旧项目兼容 `MH_DATA_FIG_ENGINE`、`MH_DATA_FIG_STYLE`、`MH_DATA_FIG_STYLE_CUSTOM`、`MH_DATA_FIG_PALETTE` 和 `MH_DATA_FIG_COLORS`。流程图和插画分别遵循 `diagram_palette`、`diagram_style` 和 `illustration_style`。图中比较对象采用当前 `PALETTE` / `COLORS`，连续量选择语义合适的渐变。用户明确选灰阶时保持灰阶；未选时不从黑白流程图、论文模板 bwprint 或“灰度打印可辨认”推导全图转灰。检查器不得自行加入全灰阶断言，也不得因单张中性几何图没有彩色而判失败。数据、坐标、误差范围与验证标准不随配色改变。
 
 ## 论文落地版面五条基线
 
@@ -18,7 +18,7 @@ Claude 画图时参考此文件，提升图表的学术美观度。所有图表�
 
 ### 共同质量契约与依据
 
-- 默认随机和 Nature 共用相同的印刷字号、对比度、遮挡与快照检查。风格改变不降低质量门，也不增加无上限的模型返修。
+- 标准学术版式和 Nature 共用相同的印刷字号、对比度、遮挡与快照检查。风格改变不降低质量门，也不增加无上限的模型返修。
 - 常规文字最终印刷 ≥8pt，运行时目标 8.25pt；这是本项目中文论文的可读性选择，并非 Nature 的统一字号规定。多面板需要给图例、色条独立空间；信息密集可加高或分组，不靠巨大源画布缩小或减少真实数据过关。
 - 标注只保留必要名称、单位、阈值或数值。结论、统计解释、重复实验次数和区间定义放图注；不能编造误差带。
 - 算法自动修复只调整文字位置、可读墨色和版面。数据、误差范围、模型结论与用户配色语义保持不变；无安全位置则给出明确失败，不输出假合格。
@@ -200,7 +200,7 @@ Not every "upgrade" is appropriate. Check this table, but choose based on clarit
 
 ### ⛔ 工程卫生（保证"图是可信的工程产物"）
 - **数值/常数从真实来源读**：坐标、阈值、统计量、每个 bar 的高度应来自计算结果或数据文件（如 `results.json`、`df`），不要在绘图脚本里凭空写死来路不明的数字。图里的每个数字都要对得上正文。
-- **连续 colormap 优先走 PALETTE 派生**：需要连续色阶时（热力图、3D surface、密度图），优先 `LinearSegmentedColormap.from_list(..., [_lighten(PALETTE[0],0.7), PALETTE[0]])`；少用硬编码 `cmap='viridis'/'YlOrRd'`（与随机配色不同步），`jet` 有感知误导不要用。
+- **连续 colormap 优先走 PALETTE 派生**：需要连续色阶时（热力图、3D surface、密度图），优先 `LinearSegmentedColormap.from_list(..., [_lighten(PALETTE[0],0.7), PALETTE[0]])`；少用硬编码 `cmap='viridis'/'YlOrRd'`（与本篇配色不同步），`jet` 有感知误导不要用。
 - **异量纲隔离，别强行同轴**：单位/量级差异大的量（如"时间 s"和"百分比 %"）不要塞进同一个 Y 轴。用双轴 `ax.twinx()`（各自标注单位）或拆成上下 panel。同轴混画不同量纲会让读者误判相对大小。
 - **图能独立复现**：脚本从数据到 `save_fig` 一条龙跑通，不依赖手动改数或某次交互状态；交付前顺手清掉调试残留（`plt.show()`、被注释掉的整段旧画法）。
 
@@ -246,27 +246,15 @@ Not every "upgrade" is appropriate. Check this table, but choose based on clarit
 setup_style()   # ← 就这样，不带参数
 ```
 
-**为什么不传参数：** `setup_style()` 不带参数时进入「自动去指纹随机模式」——它按**当前工作区**的确定性种子，从内置的 29 套精选配色库里自动挑一套，并同步随机版式风格（边框/刻度/网格/线宽）和中文字体。效果是：
+`setup_style()` 读取用户已确认的版式、配色和微调选项。由 `save_fig()` 应用本篇的期刊栏宽。用户选择固定值时，保留原值并在同一篇内复用。只有选择自动或随机的维度才由程序决定。
 
-- **同一篇论文内所有图表配色/风格统一**（同种子）；
-- **不同论文各不相同**（种子按工作区变）；
-- **重跑结果不变**（确定性，可复现，绝不用时间戳）。
-
-这正是防「不同队伍/不同论文图表撞脸」的核心机制。**⛔ 除非下面列出的特殊情况，否则一律裸调 `setup_style()`，不要自己指定 `palette='soft'`/`'npg'` 之类——那样会关掉自动随机，让所有论文退回同一套固定配色（同质化）。**
-
-### 什么时候才显式传 palette（例外）
-
-只有这几种情况才传具体配色名：
-
-1. **用户在前端手动指定了配色**：此时工作区 `CLAUDE.md` 会带 `MH_DATA_FIG_PALETTE=xxx` 标记，`setup_style()`（仍裸调）会自动读取并锁定该配色——**你不需要在代码里写 palette 参数**，读标记是库内部做的。
-2. **用户要求色盲无障碍**：`setup_style(palette='colorblind')`。
-3. **调试/复现某套特定配色**：临时传名字，正式出图前改回裸调。
-
-可用的配色名（供例外情况参考，正常出图无需关心）：`soft`（柔蓝珊瑚薄荷）、`journal`（低饱和莫兰迪，SCI 顶刊感）、`tableau`（10 色高区分度）、`npg`（自然科学鲜明对比）、`nejm`（统计/医学柔和）、`science`（IEEE/工程经典）、`colorblind`（无障碍）。传列表也行：`setup_style(palette=['#5B9BD5','#ED7D7D',...])`。
+- 开工前展示 `mma figure catalog styles` 与 `mma figure catalog palettes` 所指的编号样图，接受编号、名称或自定义色值。确认版式、色板、表达目的、图型组、配方、期刊栏宽和需要的图型数量。仅按已确认的范围出图。
+- 标准学术版式可选简洁开放、柔和网格、传统期刊、极简留白、强化轮廓、深色轴框，可调整边框、网格、线宽、字号、图例与背景。Nature 单独选择，仅开放网格与线宽。
+- 54 套固定色板含 35 套常规色板和 19 套 CNS 色板。自定义色板需至少两个不同的 `#RRGGBB` 颜色。需要更多信息时，用 `mma figure catalog custom` 或 `mma figure catalog publishers` 查看全部可选参数。
 
 ### 用色规范（不管哪套配色都适用）
 
-- 代码里用色一律引用 `PALETTE[0]`、`PALETTE[1]`… 和 `COLORS['primary']` 等**语义变量**，它们会随 `setup_style()` 选中的配色自动变化。**⛔ 绝不硬编码十六进制色值**（如 `color='#5B9BD5'`），硬编码会绕过随机、造成跨论文撞色。
+- 代码里用色一律引用 `PALETTE[0]`、`PALETTE[1]`… 和 `COLORS['primary']` 等**语义变量**，它们会随 `setup_style()` 选中的配色自动变化。**⛔ 绝不硬编码十六进制色值**（如 `color='#5B9BD5'`），硬编码会覆盖用户选色。
 - **⛔ 绝不用 matplotlib 默认色** `#1f77b4`（那种"默认蓝"是最明显的"没调过样式"信号）。
 - **渐变色（热力图/填充）**：用 `cmap='coolwarm'`（红蓝对比柔和版）或 `cmap='YlOrRd'`（暖色渐变），不要用 `jet` 或 `RdBu_r`（太深沉）。
 
