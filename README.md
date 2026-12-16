@@ -15,11 +15,49 @@
 
 ## Supported Agents
 
-<kbd>Antigravity</kbd>　<kbd>DeepSeek Harness</kbd>　<kbd>Claude Code</kbd>　<kbd>Codex</kbd>　<kbd>Cursor</kbd>
+安装脚本可自动配置 **Claude Code、Codex、Cursor、DeepSeek Harness 和 Antigravity**。其他能执行终端命令的 Agent 可以通过 `mma` 调用套件。
+
+<p>
+  <a href="https://docs.anthropic.com/claude/docs/claude-code"><kbd><img src="https://github.com/stablyai/orca/raw/main/docs/assets/claude-logo.svg" width="16" height="16" alt=""> Claude Code</kbd></a> &nbsp;
+  <a href="https://github.com/openai/codex"><kbd><img src="https://www.google.com/s2/favicons?domain=openai.com&amp;sz=64" width="16" height="16" alt=""> Codex</kbd></a> &nbsp;
+  <a href="https://x.ai/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=x.ai&amp;sz=64" width="16" height="16" alt=""> Grok</kbd></a> &nbsp;
+  <a href="https://cursor.com/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=cursor.com&amp;sz=64" width="16" height="16" alt=""> Cursor</kbd></a> &nbsp;
+  <a href="https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli"><kbd><img src="https://www.google.com/s2/favicons?domain=github.com&amp;sz=64" width="16" height="16" alt=""> GitHub Copilot</kbd></a> &nbsp;
+  <a href="https://dev.meta.ai/docs/muse-code"><kbd><img src="https://github.com/stablyai/orca/raw/main/src/shared/agent-icons/muse.png" width="16" height="16" alt=""> Muse</kbd></a> &nbsp;
+  <a href="https://deepseek-harness.github.io/deepseek-harness/"><kbd><img src="https://github.com/stablyai/orca/raw/main/src/shared/agent-icons/dsh.png" width="16" height="16" alt=""> DeepSeek Harness</kbd></a> &nbsp;
+  <a href="https://zcode.z.ai/en/docs"><kbd><img src="https://github.com/stablyai/orca/raw/main/src/shared/agent-icons/zcode.png" width="16" height="16" alt=""> ZCode</kbd></a> &nbsp;
+  <a href="https://opencode.ai/docs/cli/"><kbd><img src="https://www.google.com/s2/favicons?domain=opencode.ai&amp;sz=64" width="16" height="16" alt=""> OpenCode</kbd></a> &nbsp;
+  <a href="https://mimo.xiaomi.com/coder"><kbd><img src="https://www.google.com/s2/favicons?domain=mimo.xiaomi.com&amp;sz=64" width="16" height="16" alt=""> MiMo Code</kbd></a> &nbsp;
+  <a href="https://ampcode.com/manual#install"><kbd><img src="https://www.google.com/s2/favicons?domain=ampcode.com&amp;sz=64" width="16" height="16" alt=""> Amp</kbd></a> &nbsp;
+  <a href="https://openclaude.gitlawb.com/"><kbd><img src="https://github.com/stablyai/orca/raw/main/resources/openclaude-logo.png" width="16" height="16" alt=""> OpenClaude</kbd></a> &nbsp;
+  <a href="https://antigravity.google/docs/getting-started?tab=cli"><kbd><img src="https://www.google.com/s2/favicons?domain=antigravity.google&amp;sz=64" width="16" height="16" alt=""> Antigravity</kbd></a> &nbsp;
+  <a href="https://pi.dev/"><kbd><img src="https://pi.dev/favicon.svg" width="16" height="16" alt=""> Pi</kbd></a> &nbsp;
+  <a href="https://omp.sh/"><kbd><img src="https://omp.sh/favicon.svg" width="16" height="16" alt=""> oh-my-pi</kbd></a> &nbsp;
+  <a href="https://hermes-agent.nousresearch.com/docs/"><kbd><img src="https://www.google.com/s2/favicons?domain=nousresearch.com&amp;sz=64" width="16" height="16" alt=""> Hermes Agent</kbd></a> &nbsp;
+  <a href="https://devin.ai/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=devin.ai&amp;sz=64" width="16" height="16" alt=""> Devin</kbd></a> &nbsp;
+  <a href="https://goose-docs.ai/docs/quickstart/"><kbd><img src="https://www.google.com/s2/favicons?domain=goose-docs.ai&amp;sz=64" width="16" height="16" alt=""> Goose</kbd></a> &nbsp;
+  <a href="https://docs.augmentcode.com/cli/overview"><kbd><img src="https://www.google.com/s2/favicons?domain=augmentcode.com&amp;sz=64" width="16" height="16" alt=""> Auggie</kbd></a> &nbsp;
+  <a href="https://github.com/autohandai/code-cli"><kbd><img src="https://www.google.com/s2/favicons?domain=autohand.ai&amp;sz=64" width="16" height="16" alt=""> Autohand Code</kbd></a> &nbsp;
+  <a href="https://github.com/charmbracelet/crush"><kbd><img src="https://www.google.com/s2/favicons?domain=charm.sh&amp;sz=64" width="16" height="16" alt=""> Charm</kbd></a> &nbsp;
+  <a href="https://docs.cline.bot/cline-cli/overview"><kbd><img src="https://www.google.com/s2/favicons?domain=cline.bot&amp;sz=64" width="16" height="16" alt=""> Cline</kbd></a> &nbsp;
+  <a href="https://www.codebuddy.ai/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=codebuddy.ai&amp;sz=64" width="16" height="16" alt=""> CodeBuddy</kbd></a> &nbsp;
+  <a href="https://www.codebuff.com/docs/help/quick-start"><kbd><img src="https://www.google.com/s2/favicons?domain=codebuff.com&amp;sz=64" width="16" height="16" alt=""> Codebuff</kbd></a> &nbsp;
+  <a href="https://freebuff.com/"><kbd><img src="https://github.com/stablyai/orca/raw/main/src/shared/agent-icons/freebuff.png" width="16" height="16" alt=""> Freebuff</kbd></a> &nbsp;
+  <a href="https://commandcode.ai/docs/quickstart"><kbd><img src="https://www.google.com/s2/favicons?domain=commandcode.ai&amp;sz=64" width="16" height="16" alt=""> Command Code</kbd></a> &nbsp;
+  <a href="https://docs.continue.dev/cli/quickstart"><kbd><img src="https://www.google.com/s2/favicons?domain=continue.dev&amp;sz=64" width="16" height="16" alt=""> Continue</kbd></a> &nbsp;
+  <a href="https://docs.factory.ai/cli/getting-started/quickstart"><kbd><img src="https://github.com/stablyai/orca/raw/main/docs/assets/droid-logo.svg" width="16" height="16" alt=""> Droid</kbd></a> &nbsp;
+  <a href="https://kilo.ai/docs/cli"><kbd><img src="https://raw.githubusercontent.com/Kilo-Org/kilocode/main/packages/kilo-vscode/assets/icons/kilo-light.svg" width="16" height="16" alt=""> Kilocode</kbd></a> &nbsp;
+  <a href="https://www.kimi.com/code/docs/en/kimi-code-cli/getting-started.html"><kbd><img src="https://www.google.com/s2/favicons?domain=moonshot.cn&amp;sz=64" width="16" height="16" alt=""> Kimi</kbd></a> &nbsp;
+  <a href="https://kiro.dev/docs/cli/"><kbd><img src="https://www.google.com/s2/favicons?domain=kiro.dev&amp;sz=64" width="16" height="16" alt=""> Kiro</kbd></a> &nbsp;
+  <a href="https://github.com/mistralai/mistral-vibe"><kbd><img src="https://www.google.com/s2/favicons?domain=mistral.ai&amp;sz=64" width="16" height="16" alt=""> Mistral Vibe</kbd></a> &nbsp;
+  <a href="https://github.com/QwenLM/qwen-code"><kbd><img src="https://www.google.com/s2/favicons?domain=qwenlm.github.io&amp;sz=64" width="16" height="16" alt=""> Qwen Code</kbd></a> &nbsp;
+  <a href="https://support.atlassian.com/rovo/docs/install-and-run-rovo-dev-cli-on-your-device/"><kbd><img src="https://www.google.com/s2/favicons?domain=atlassian.com&amp;sz=64" width="16" height="16" alt=""> Rovo Dev</kbd></a> &nbsp;
+  <kbd>+ any CLI agent</kbd>
+</p>
 
 [下载 2.0.0rc1 预发布包](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc1/mathagent-modeling-kit-universal-v2.0.0rc1.zip) · [SHA-256 校验文件](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc1/mathagent-modeling-kit-universal-v2.0.0rc1.zip.sha256) · [历史发行版](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
 
-安装后，技能列表里只会多出一个 `math-modeling-orchestrator`。你可以把整道赛题交给它，也可以只让它分析某一问、画图或检查论文。其他支持命令行的 Agent 可以直接调用 `mma`。
+安装后，技能列表里只会多出一个 `math-modeling-orchestrator`。你可以把整道赛题交给它，也可以只让它分析某一问、画图或检查论文。
 
 ## 一句话安装
 
