@@ -13,12 +13,6 @@
 
 </div>
 
-## 对一个新模型做独立核验
-
-启动时可按题号选方程搜索、强基线回测、精确证明证书和热网络独立复算。先让 Agent 说明哪些输入可用、怎样推翻假设、何时放弃改动。用户确认后，开发数据与最终留出分开。请看 [研究设计与复算方法](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) 和 [逐问验证指南](skills/pack-modeling-core/math-modeling-orchestrator/references/verification.md)。
-
-> `$math-modeling-orchestrator` 请先读题和数据字典。逐问说明能否验证我的假设、哪一种强参照最可能推翻它，以及哪些信息必须等计算后才能确定。先给我开工确认单。独立复算后保留不利结果，论文中区分发现、猜测和已经证明的命题。
-
 ## Supported Agents
 
 安装脚本可自动配置 **Claude Code、Codex、Cursor、DeepSeek Harness 和 Antigravity**。其他能执行终端命令的 Agent 可以通过 `mma` 调用套件。
@@ -76,6 +70,12 @@
 **拿到题目，先讨论思路**
 
 > `$math-modeling-orchestrator` 读一下附件里的题目和数据字典。先说说三问之间的关系，列出第二问可以用的两种模型、各自需要的数据和验证方法。暂时不用写代码。
+
+**对一个新模型做独立核验**
+
+启动时可按题号选方程搜索、强基线回测、精确证明证书和热网络独立复算。先让 Agent 说明哪些输入可用、怎样推翻假设、何时放弃改动。用户确认后，开发数据与最终留出分开。请看 [研究设计与复算方法](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) 和 [逐问验证指南](skills/pack-modeling-core/math-modeling-orchestrator/references/verification.md)。
+
+> `$math-modeling-orchestrator` 请先读题和数据字典。逐问说明能否验证我的假设、哪一种强参照最可能推翻它，以及哪些信息必须等计算后才能确定。先给我开工确认单。独立复算后保留不利结果，论文中区分发现、猜测和已经证明的命题。
 
 **已有结果，只想改图**
 
