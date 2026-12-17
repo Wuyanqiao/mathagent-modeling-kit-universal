@@ -1,26 +1,14 @@
 # -*- coding: utf-8 -*-
-"""参考文献真实性核验闸 — 防"凭记忆编造 BibTeX"（数字/方法/图表都有审计闸，唯独文献真假原本没人守门）。
+"""核对活动论文中的 BibTeX、Markdown 和手写 thebibliography 条目。
 
-设计铁律：宁可漏报，不可误报（与 leakage_audit / data_ingest_check 同一套哲学）。
-  只有"高置信度铁证"才 HARD FAIL；书籍/老文献/中文文献天然无 DOI，绝不因"没 DOI"就判假。
+未找到检索留档、缺少 DOI 等情况只提示复核。网络核对需要已确认的项目
+授权或独立使用时显式 --online 1，且始终服从离线模式。仅 DOI 解析器本身
+返回明确的 404/410 才阻止当前引用进入交付。
 
-三类核验（按证据强度）：
-  A) 检索留档交叉核对（最有力，仅当留档存在时启用）：
-     若工作区有 scholar_fetch 的检索留档（_tmp/refs_raw.jsonl 等），则 .bib 里每条文献的标题
-     必须能在留档里模糊匹配到；匹配不到 **且** 无可解析 DOI/arXiv 的条目 = "声称检索实则编造" → HARD FAIL。
-     （留档不存在则跳过本项 → 不会误伤没留档的工作流）
-  B) DOI 可解析性抽查（仅当联网探针通过时启用）：
-     对带 DOI 的条目抽查 doi.org 是否解析。**明确 404/410（确定不存在）** → HARD FAIL；
-     超时/网络错误 → 只 WARN（可能是瞬时故障，不误伤）。联网探针不过 → 整项跳过。
-  C) 结构核验（离线，始终安全，只 WARN）：
-     统计无任何可核实标识（DOI/arXiv/URL）且未标 [VERIFY] 的"裸条目"；这类**可疑但不硬拦**
-     （老书/会议摘要合法地无 DOI），提示补 [VERIFY] 或真实来源。
-
-用法：
-  python bib_authenticity_check.py [--bib paper/references.bib] [--log _tmp/refs_raw.jsonl] [--online auto|0|1] [--sample N]
-退出码：0=通过(可能WARN) 1=HARD FAIL(检索留档对不上/DOI确证不存在) 2=无 .bib 可查(跳过不阻断)
+退出码 0 为检查完成，1 为 DOI 未解析，2 为无可查条目，--warn-exit 时 3 为待复核。
 """
 from __future__ import annotations
+import os
 import sys
 import re
 import json
@@ -222,17 +210,60 @@ def load_retrieval_log(paths: list) -> list:
     return out
 
 
-def _net_probe() -> bool:
-    """联网探针：用一个确定存在的 DOI 探 doi.org。通=返回 True，否则 False（离线跳过在线核验）。"""
-    try:
-        import urllib.request
-        req = urllib.request.Request(
-            "https://doi.org/10.1038/nphys1170", method="HEAD",
-            headers={"User-Agent": "bib-auth-check/1.0"})
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
-            return r.status < 500
-    except Exception:
+def _doi(raw):
+    return re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", raw.strip(), flags=re.I)
+
+
+def _online_allowed(mode, choices):
+    if mode == "0" or os.environ.get("MATHAGENT_OFFLINE", "0").strip().lower() not in {"0", "no", "false", "off"}:
         return False
+    if choices is None:
+        return mode == "1"
+    return choices.get("literature_mode") in {"free_public", "aminer_if_configured"}
+
+
+def _active_entries(args):
+    """Use the same active manuscript and bibliography graph as evidence review."""
+    src = Path(__file__).resolve().parent.parent.parent / "src"
+    if (src / "mathagent_kit").is_dir():
+        sys.path.insert(0, str(src))
+    try:
+        from mathagent_kit import config, evidence, manuscript
+    except ImportError:
+        # Standalone copies can still verify an explicit BibTeX file offline.
+        return parse_bib(_read(Path(args.bib or "paper/references.bib"))), {}
+    choices = config.project_choices()
+    if args.bib:
+        return parse_bib(_read(Path(args.bib))), choices
+    md = args.source_format == "markdown" or (
+        args.source_format == "auto" and Path("paper/main.md").is_file()
+        and not Path("paper/main.tex").is_file())
+    main = "paper/main.md" if md else "paper/main.tex"
+    if not Path(main).is_file():
+        return parse_bib(_read(Path("paper/references.bib"))), choices
+    files = evidence._Files(Path.cwd())
+    text = "\n".join(manuscript._sources(files, main).values())
+    entries = []
+    for key, raw in manuscript.inline_references(text, markdown=md):
+        doi = re.search(r"\b10\.\d{4,9}/[^\s，。；、<>\]}]+", raw)
+        value = doi[0].rstrip(".,;") if doi else ""
+        while value.endswith(")") and value.count(")") > value.count("("):
+            value = value[:-1]
+        arxiv = re.search(r"arxiv(?:\.org/abs/|:\s*)(\d{4}\.\d{4,5})", raw, re.I)
+        url = re.search(r"https?://\S+", raw)
+        entries.append({
+            "type": "inline", "key": key, "title": " ".join(raw.split()),
+            "doi": value, "arxiv": arxiv[1] if arxiv else "",
+            "url": url[0] if url else "", "has_verify": "[verify]" in raw.lower() or "待核实" in raw,
+        })
+    if entries:
+        print(f"[bib_authenticity] {main} 行内条目 {len(entries)} 条")
+    if not md or not entries or "[@" in text:
+        for bib in manuscript._bib_sources(files, text, main):
+            if not bib.is_file():
+                raise ValueError(f"缺少声明的文献库 {bib.name}")
+            entries.extend(parse_bib(_read(bib)))
+    return entries, choices
 
 
 def _doi_status(doi: str):
@@ -258,19 +289,21 @@ def _doi_status(doi: str):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bib", default="paper/references.bib")
+    ap.add_argument("--bib", default="")
+    ap.add_argument("--source-format", default="auto", choices=("auto", "markdown", "latex"))
+    ap.add_argument("--warn-exit", action="store_true")
     ap.add_argument("--log", default="")
     ap.add_argument("--online", default="auto", choices=["auto", "0", "1"])
     ap.add_argument("--sample", type=int, default=12, help="DOI 抽查上限")
     args = ap.parse_args()
 
-    bibp = Path(args.bib)
-    if not bibp.is_file():
-        print(f"[bib_authenticity] 无 {args.bib}，跳过（不阻断）")
-        return 2
-    entries = parse_bib(_read(bibp))
+    try:
+        entries, choices = _active_entries(args)
+    except (ValueError, OSError, KeyError) as exc:
+        print(f"[WARN] 无法核对活动文献源，请检查论文引用和章节。{exc}")
+        return 3 if args.warn_exit else 2
     if not entries:
-        print(f"[bib_authenticity] {args.bib} 无可解析条目，跳过（不阻断）")
+        print("[bib_authenticity] 未找到可解析的参考文献条目。")
         return 2
 
     print(f"[bib_authenticity] 共 {len(entries)} 条文献")
@@ -284,10 +317,17 @@ def main() -> int:
     has_log = len(log_titles) > 0
 
     hard, warn = [], []
+    for e in entries:
+        e["doi"] = _doi(e["doi"])
+        if e["has_verify"] or (not e["title"] and not e["doi"]):
+            warn.append(f"[{e['key']}] 文献条目仍需补齐或核实。")
+        if e["doi"] and not re.fullmatch(r"10\.\d{4,9}/\S+", e["doi"]):
+            warn.append(f"[{e['key']}] DOI 格式异常，请核对原文。")
+            e["doi"] = ""
 
     # ---- A) 检索留档交叉核对（最有力，仅当留档存在）----
     if has_log:
-        print(f"  ✓ 找到检索留档：{len(log_titles)} 条真实检索记录，启用交叉核对")
+        print(f"  ✓ 找到检索留档：{len(log_titles)} 条本地检索记录，启用交叉核对")
         for e in entries:
             if e["has_verify"] or e["doi"] or e["arxiv"]:
                 continue  # 已标 [VERIFY] 或有可解析标识 → 不算编造
@@ -308,49 +348,42 @@ def main() -> int:
                     best = s
                     if best >= 0.6:
                         break
-            if best < 0.6:   # 整体相似度与覆盖率都不足 → 检索留档里找不到近似 → 声称检索实则编造
+            if best < 0.6:
                 warn.append(f"[{e['key']}] 当前检索留档未覆盖且无 DOI/arXiv，需补来源核实，不能据此判定编造：{e['title'][:60]}")
     else:
         print("  ℹ 未找到检索留档（_tmp/refs_raw.jsonl 等）→ 跳过交叉核对（不误伤未留档工作流）")
 
-    # ---- B) DOI 可解析性抽查（仅联网探针通过时）----
-    online = args.online
-    do_online = (online == "1") or (online == "auto" and _net_probe())
-    if do_online:
-        doi_entries = [e for e in entries if e["doi"]][:args.sample]
-        if doi_entries:
-            print(f"  ✓ 联网核验：抽查 {len(doi_entries)} 个 DOI")
-            for e in doi_entries:
-                st = _doi_status(e["doi"])
-                if st == "notfound":
-                    hard.append(f"[{e['key']}] DOI 确证不存在（404/410）：{e['doi']}（编造 DOI 的典型特征）")
-                elif st == "unknown":
-                    warn.append(f"[{e['key']}] DOI 未能核实（超时/网络）：{e['doi']}")
+    # ---- B) 只在授权范围内核对可用标识，无需访问无关的测试 DOI。----
+    do_online = _online_allowed(args.online, choices)
+    doi_entries = [e for e in entries if e["doi"]][:max(0, args.sample)] if do_online else []
+    if doi_entries:
+        print(f"  联网核验 {len(doi_entries)} 个 DOI")
+        for e in doi_entries:
+            st = _doi_status(e["doi"])
+            if st == "notfound":
+                hard.append(f"[{e['key']}] DOI 解析器返回 404/410，请核对标识与来源 {e['doi']}")
+            elif st == "unknown":
+                warn.append(f"[{e['key']}] DOI 未能核实（超时或网络问题） {e['doi']}")
     else:
-        print("  ℹ 离线（联网探针未通过）→ 跳过 DOI 在线核验")
+        print("  未进行 DOI 在线核验。")
 
     # ---- C) 结构核验（离线，始终跑，只 WARN）----
     naked = [e for e in entries
              if not e["doi"] and not e["arxiv"] and not e["url"] and not e["has_verify"]]
     if naked:
-        warn.append(f"{len(naked)} 条无任何可核实标识（DOI/arXiv/URL）且未标 [VERIFY]："
-                    f"{[e['key'] for e in naked][:8]} — 老书/会议摘要合法无 DOI，但请确认非编造，"
-                    f"真实但查不到出处的请在 note 里标 [VERIFY]。")
+        warn.append(f"{len(naked)} 条文献缺少 DOI、arXiv 或 URL { [e['key'] for e in naked][:8] }。"
+                    "书籍等来源可能没有 DOI，请核对作者、书名和版本。")
 
     # ---- 汇总 ----
     print("=" * 56)
     for w in warn:
         print(f"  [WARN] {w}")
     if hard:
-        print(f"❌ HARD FAIL {len(hard)} 条 —— 疑似编造文献（高置信度铁证）：")
         for h in hard:
-            print(f"  ✗ {h}")
-        print("  修复：用 $SCHOLAR_SCRIPT 真实检索补齐这些条目，或删除；真查不到的标 note={[VERIFY] ...}。")
+            print(f"  [ERROR] {h}")
         return 1
-    print("✅ 文献真实性核验通过（无检索留档对不上、无确证不存在的 DOI）。"
-          + ("" if has_log else " 注：本次无检索留档，仅做了结构+DOI核验；"
-             "让核验更强可在检索时把 scholar_fetch 输出存到 _tmp/refs_raw.jsonl。"))
-    return 0
+    print("检查结束。离线结构和检索记录比对不能证明文献真实或引文准确。")
+    return 3 if warn and args.warn_exit else 0
 
 
 if __name__ == "__main__":

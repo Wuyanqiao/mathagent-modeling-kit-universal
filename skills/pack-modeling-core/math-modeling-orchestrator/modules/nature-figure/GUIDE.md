@@ -1,10 +1,11 @@
 # Nature Figure: Publication-Quality Figures for Nature/High-Impact Journals
 
+> 逐图计划优先。先核对 `.mh/figure_plan.json` 的 `figures`，按目标使用已确认的类型和总数。没有点名的目标只出一版。下文 `figure_variants` 与 `variant_targets` 只适用于没有逐图计划的旧项目。
 > **Startup Confirmation Gate & Cross-Agent Compatibility Note (MathAgent Modeling Kit)**:
 > - **Resumed initialized project**: First check `.mh/writing_spec.json`. If it exists with `intake.confirmed == true`, strictly follow the saved plan (`preset`, `figure_style`, `figure_palette`, `figure_language`, `figure_layout`, `figure_format`, `figure_types`, `figure_variants`, `variant_targets`, `vision_qc_mode`, `fast_mode`, etc.) without re-asking from scratch.
-> **开工前展示图库选择**。全新任务按总控 §0.4 第 3 批执行。用 `mma figure catalog` 展开所有适用目录，主动在对话展示 `browse_figure_gallery(section="styles", include_images=true)` 和 `browse_figure_gallery(section="palettes", include_images=true, limit=54)` 的离线编号样图。版式每排两项，色卡每排三套，从 01 逐行自左向右。按名称、编号或行列把选择映射为条目 ID 并回显。其余目录可用 `query` 检索、`next_offset` 翻页。开工前不联网、不生成赛题结果图。续跑按已确认配置执行。
+> **开工前展示图库选择**。全新任务按总控的数据图和图示确认步骤执行。用 `mma figure catalog` 展开所有适用目录，主动在对话展示 `browse_figure_gallery(section="styles", include_images=true)` 和 `browse_figure_gallery(section="palettes", include_images=true, limit=54)` 的离线编号样图。版式每排两项，色卡每排三套，从 01 逐行自左向右。按名称、编号或行列把选择映射为条目 ID 并回显。其余目录可用 `query` 检索、`next_offset` 翻页。开工前不联网、不生成赛题结果图。续跑按已确认配置执行。
 > - **Deterministic single figure vs on-demand multi-type variants**: When there is no per-figure plan and `figure_variants == 1`, produce **1** publication-ready figure per planned target directly to `figures/<figure_name>.*` respecting confirmed `figure_types` (no arbitrary extra/bonus pool). ONLY when `figure_variants >= 2` and `<figure_name>` is explicitly listed in `variant_targets`, render `figure_variants` genuinely distinct chart types from identical data under `figures/_variants/<figure_name>/1.*`, `2.*`, … with distinct labels in `meta.json`, show those local files directly in chat, and promote only the user's chosen index via `mma figure pick-variant <figure_name> <index> --workspace .` (MCP `select_figure_variant`).
-> - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (bundled 254+ pkg scientific runtime); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
+> - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (check the local runtime and dependencies with `mma doctor`); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
 
 Generate Nature-style figures from: **$ARGUMENTS**
 
@@ -91,7 +92,7 @@ Call `setup_style(palette='nature')` before creating figures; call `set_paper_pl
 4. **气泡/散点按面积缩放**（`s ∝ value` 而非半径），**严禁装饰性伪 3D 饼图/柱图**。
 5. **对数坐标轴显式标注底数**（如 `log10` / `symlog` `linthresh`）并说明非正值处理策略。
 6. **色彩无障碍与黑白打印区分度**：当用户选择 CNS 色板时可使用 `use_cns_palette('cns:<discipline>')` / `mma cns palettes` 获取离线 WCAG + CIE $\Delta L^*$ 审计色卡，并用 `palette_audit.py` / `audit_active_palette()` 自检，多曲线务必搭配不同线型/点型做冗余编码。
-7. **证据链三件套与高阶饰件**：规划与作图阶段先调 `plan_figure_pack`（`mma figure recommend`）对齐 `[RESULT] + [COMPARE] + [VALIDATE]` 证据链（可直接参考 `advanced #41–#44` 黄金三联板），善用 `plot_utils.py` 内置的 `add_zoom_inset`、`direct_line_labels`、`outlined_text`、`contour_dropshadow`、`dedicated_legend_axis`。
+7. 规划时先用 `plan_figure_pack`（`mma figure recommend`）核对表达目的。仅已确认三角色方案时检查 [RESULT]、[COMPARE]、[VALIDATE]，按版心和可读性决定分面。需要展示局部差异时用 `plot_utils.add_zoom_inset` 并标出放大区域和新刻度。可按需要使用 `direct_line_labels`、`outlined_text`、`contour_dropshadow` 或 `dedicated_legend_axis`，确认不遮挡数据。
 
 Plan the actual insertion width, not a fixed 5.5-inch minimum or an oversized source canvas. Reserve separate GridSpec rows/columns for shared legends, colorbars and dense numeric labels. Increase height or split related panels when necessary; never shrink essential labels below the final-print minimum. Keep only short names and necessary values inside plots; explanations belong in the caption/body according to the project format.
 

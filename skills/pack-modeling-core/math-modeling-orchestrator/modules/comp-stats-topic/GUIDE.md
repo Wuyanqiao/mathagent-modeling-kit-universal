@@ -2,7 +2,7 @@
 
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`title`、`problem_scope`、`data_source`、`figure_types`、`figure_variants`、`variant_targets` 等），不重复发问。
-> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（内置 254+ 科学计算包）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
+> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 
 根据官方主题方向进行选题和研究设计：**$ARGUMENTS**
 
@@ -149,7 +149,7 @@ if [ -f checkpoint_feedback.md ]; then echo "=== checkpoint_feedback.md ==="; he
 
 ### Step 6: 图表预规划（沿用数模图表规范）
 
-开工前按总控 §0.4 第 3 批展示 `browse_figure_gallery` 的离线版式样图与 54 套色卡，提供全量目录入口。确认后先调用 `plan_figure_pack(workspace=...)`，把已指定的 `figure_purposes`、`figure_groups`、`figure_recipes`、`diagram_templates` 和 `diagram_palette` 传给下游。按用户确认的图数规划，选择多个偏好不能自行加图。若 `figure_reference=none`，跳过额外范例和参考检索，保留用户已指定的本地模板与配方。其余模式遵循 `reference_domain` 和 `reference_ids`。
+开工前按总控的数据图和图示确认步骤展示 `browse_figure_gallery` 的离线版式样图与 54 套色卡，提供全量目录入口。确认后先调用 `plan_figure_pack(workspace=...)`，把已指定的 `figure_purposes`、`figure_groups`、`figure_recipes`、`diagram_templates` 和 `diagram_palette` 传给下游。按用户确认的图数规划，选择多个偏好不能自行加图。若 `figure_reference=none`，跳过额外范例和参考检索，保留用户已指定的本地模板与配方。其余模式遵循 `reference_domain` 和 `reference_ids`。
 
 ```bash
 # 1. 图表范例和套餐（找"统计建模大赛"一节：通用图表 + 按研究方法的套餐 A–F）
@@ -197,9 +197,9 @@ ls _utils/figure_recipes_*.md 2>/dev/null || ls skills/shared-scripts/figure_rec
 - 规划时就想清楚"核心信息"；结论、方法说明、多行解释属于正文，不计划塞进绘图区。
 
 **硬规则：**
-- 图型选择优先遵循 `.mh/writing_spec.json` 中已确认的 `figure_types`（默认 `["auto"]` 按数据语义选型）；每张图指定具体类型（不能写"分布图"，要写"核密度图""Ridgeline Plot""箱线图"），同一组结果默认只规划 **1 张**清晰定稿图（无额外备选图池；仅当用户显式设置 `figure_variants >= 2` 与 `variant_targets` 时，下游才对指定目标图生成多种不同图型供对话挑选）。
+- 图型优先遵循已确认的 `.mh/figure_plan.json`。逐图看 `figures` 下的 `types` 和 `variants`，候选总数包含定稿。默认每个目标只做一个版本。无逐图计划的旧项目再读 `figure_types`、`figure_variants` 和 `variant_targets`。
 - 数据描述按真实分析需要规划关键图（分布/趋势、相关性热力图及必要的探索性图或空间分布图）；每个研究问题围绕主结果、诊断/稳健性、异质性/机制扩展规划匹配方法证据的清晰图表（并满足下述 `_utils/stats_coherence_check.py --stage plan` 核对口径）。
-- 涉及空间数据建议有空间分布图（地图或时空热力图，按研究需要取舍）；涉及 ≥3 个模型对比时默认选 **1 种**最清晰呈现多指标差异的对比图型即可，不强制对同一批对比结果画 2 种图（仅当不同图型服务不同证据维度或用户显式配置 `variant_targets` 时另算）。
+- 涉及空间数据建议有空间分布图（地图或时空热力图，按研究需要取舍）；涉及 ≥3 个模型对比时默认选 **1 种**最清晰呈现多指标差异的对比图型即可，不强制对同一批对比结果画 2 种图（仅当不同图型服务不同证据维度或用户在逐图计划中明确要求 时另算）。
 - 运行 `_utils/stats_coherence_check.py --stage plan` 核对方法所需证据、图型与表格清单。按已确认的图型和数量执行，不能为达到参考比例额外增图。
   ① 研究问题用到的每类方法 → 该方法套餐的必选图（`figure_exemplars.md`"统计建模大赛"套餐 A–F）：综合评价→多维度对比图（雷达图 competition #5 / 对象×维度热力图 advanced #16 / 平行坐标 advanced #17），DID→平行趋势或事件研究，空间计量→Moran 散点或 LISA 图，预测→预测对比图，分类→混淆矩阵或 ROC，机器学习→SHAP 或特征重要性，中介/调节/门槛/异质性/分位数回归→各自的结果图；
   ② 每张数据图的说明行写配方编号或 `custom`。进阶图比例、同一配方重复次数和数据图常规数量仅作提示。可比实验可以复用相同图型。

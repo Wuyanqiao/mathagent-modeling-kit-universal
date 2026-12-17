@@ -29,6 +29,7 @@ Exposes high-cohesion modeling, figure, gate, and delivery tools + domain contra
 from __future__ import annotations
 
 import base64
+import os
 import json
 import sys
 from pathlib import Path
@@ -92,7 +93,9 @@ def _build_intake_properties() -> dict[str, Any]:
         ]
 
         prop: dict[str, Any]
-        if key == "figures":
+        if key == "subproblem_plans":
+            prop = dict(registry.SUBPROBLEM_SCHEMA)
+        elif key == "figures":
             prop = dict(visual.FIGURES_SCHEMA)
         elif qtype == "boolean":
             prop = {"type": "boolean"}
@@ -146,7 +149,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "get_startup_checklist",
         "description": (
-            "Inspect or validate the startup intake checklist without creating any files or directories. "
+            "Use summary=true for normal interviews. Inspect or validate the startup checklist without writing files. "
             "Returns a compact checklist {ok, ready, missing, groups, questions, answers, errors, summary, next_action, ...} "
             "with all groups and complete choices (pass full=true for verbose choice_labels, notes, and qa_prompt_markdown). "
             "Always call this first, present unresolved questions to the user, and set confirmed=true ONLY after explicit user confirmation."
@@ -158,6 +161,7 @@ TOOLS: list[dict[str, Any]] = [
                     **_INTAKE_OBJECT_SCHEMA,
                     "description": "Optional partial or full intake answers object to normalize and validate.",
                 },
+                "summary": {"type":"boolean","description":"Return just active questions, current answers, errors and the next confirmation step."},
                 "full": {
                     "type": "boolean",
                     "default": False,
@@ -188,6 +192,9 @@ TOOLS: list[dict[str, Any]] = [
                         "Call get_startup_checklist first to collect and validate all required fields."
                     ),
                 },
+                "allow_reinit": {"type":"boolean"},
+                "confirmed": {"type":"boolean","description":"Only after the user approves the entire plan."},
+                "use_defaults": {"type":"boolean"},
                 "copy_utils": {
                     "type": "boolean",
                     "default": True,
@@ -526,7 +533,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
                 "output_html": {"type": "string", "description": "Output HTML path (relative to workspace or absolute), e.g. 'figures/fig_mech_ghg.html'"},
-                "spec": {"type": "object", "description": "Declarative overlay spec with base_image, canvas_width_px, optional title, arrows, labels, and legend"},
+                "spec": mechanism_overlay.OVERLAY_SCHEMA,
                 "spec_file": {"type": "string", "default": "", "description": "Optional path to a JSON spec file instead of inline spec object"},
                 "export_pdf": {"type": "boolean", "default": True},
                 "export_pptx": {"type": "boolean", "default": True},
@@ -637,7 +644,7 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
-                "action": {"type": "string", "default": "list", "enum": ["list", "propose", "choose"]},
+                "action": {"type": "string", "default": "list", "enum": ["list", "propose", "choose", "decide"]},
                 "decision_id": {"type": "string", "default": "", "description": "Unique decision ID, e.g. 'q1_model_choice'"},
                 "stage": {"type": "string", "default": "modeling"},
                 "title": {"type": "string", "default": ""},
@@ -645,6 +652,7 @@ TOOLS: list[dict[str, Any]] = [
                 "options": {"type": "array", "items": {"type": "object"}, "description": "Candidate options [{id, label, pros, cons, risk_level}]"},
                 "recommended": {"type": "string", "default": ""},
                 "context": {"type": "string", "default": ""},
+                "chosen": {"type":"string", "description":"Alias for chosen_option."},
                 "chosen_option": {"type": "string", "default": "", "description": "Selected option ID when action='choose'"},
                 "rationale": {"type": "string", "default": ""},
                 "actor": {"type": "string", "default": "user"},
@@ -675,6 +683,7 @@ TOOLS: list[dict[str, Any]] = [
                 "artifacts": {"type": "array", "items": {"type": "string"}, "default": []},
                 "run_id": {"type": "string", "default": ""},
                 "primary_metric": {"type": "string", "default": ""},
+                "diagnostic_baseline": {"type":"string","description":"Explain why the infeasible baseline is used solely to expose a constraint violation. No gain or innovation claims."},
                 "lower_is_better": {"type": "boolean", "default": True},
             },
             "required": ["workspace"],
@@ -682,7 +691,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "verify_claim_trace",
-        "description": "Verify `CLAIM_TRACE.md` and `PARAMETER_SOURCES.json` (L1-L4) against `EXPERIMENT_LEDGER.jsonl` and the paper manuscript ('claims'), score a workspace on the 100-point 6-dimension ModelingJudge rubric ('eval_judge'), list ModelingBench-Mini cases ('benchmarks'), or run the quantitative Recall@3/MRR modeling retrieval benchmark ('retrieval_eval').",
+        "description": "Verify `CLAIM_TRACE.md` and `PARAMETER_SOURCES.json` (L1-L4) against `EXPERIMENT_LEDGER.jsonl` and the paper manuscript ('claims'), report engineering evidence coverage and separate blocking findings, never award readiness ('eval_judge'), list ModelingBench-Mini cases ('benchmarks'), or run the quantitative Recall@3/MRR modeling retrieval benchmark ('retrieval_eval').",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -738,7 +747,8 @@ def _compact_intake_response(doc: dict[str, Any], *, full: bool = False) -> dict
         }
         if q.get("required_when"):
             item["required_when"] = q["required_when"]
-        for extra in ("gallery", "dimensions", "catalog", "example", "origin"):
+        item["applicable"] = q.get("applicable", True)
+        for extra in ("gallery", "dimensions", "catalog", "example", "origin", "parameters", "compatibility_only"):
             if q.get(extra):
                 item[extra] = q[extra]
         compact_questions.append(item)
@@ -758,6 +768,8 @@ def _compact_intake_response(doc: dict[str, Any], *, full: bool = False) -> dict
         "questions": compact_questions,
         "answers": dict(doc.get("answers") or {}),
         "errors": list(doc.get("errors") or []),
+        "preflight": doc.get("preflight") or doc.get("confirmation", {}).get("preflight", {}),
+        "history_reuse": doc.get("history_reuse") or doc.get("confirmation", {}).get("history_reuse", {}),
         "preset_info": doc.get("preset_info"),
         "official_rules": doc.get("official_rules"),
         "summary": doc.get("summary") or "",
@@ -782,7 +794,16 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         if not isinstance(args.get("workspace"), str) or not args["workspace"].strip():
             return [_compact_text_block({"ok":False,"error":"workspace required"})], True
         command = "workflow" if name=="manage_execution" else "evidence"
-        res = interfaces.project_action(command,args["workspace"],args.get("action"),args.get("payload",{}))
+        data = args.get("payload", {})
+        if not isinstance(data, dict):
+            return [_compact_text_block({"ok":False,"error":"payload must be an object"})], True
+        payload = {}
+        for key, val in [*data.items(), *((k,v) for k,v in args.items() if k not in ("workspace","action","payload"))]:
+            key = "task" if command == "workflow" and key == "task_id" else key
+            if key in payload and payload[key] != val:
+                return [_compact_text_block({"ok":False,"error":f"Conflicting {key} fields"})], True
+            payload[key] = val
+        res = interfaces.project_action(command,args["workspace"],args.get("action"),payload)
         return [_compact_text_block(res)], not res.get("ok")
     if name == "browse_capabilities":
         res = interfaces.check() if args.get("check") is True else registry.browse(**{k:v for k,v in args.items() if k!="check"})
@@ -815,6 +836,12 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
 
     if name == "get_startup_checklist":
         raw_answers = args.get("answers")
+        extra = {k:v for k,v in args.items() if k not in ("summary","full","answers")}
+        if extra and (raw_answers is None or isinstance(raw_answers, dict)):
+            for key, value in extra.items():
+                if key in (raw_answers or {}) and raw_answers[key] != value:
+                    return [_compact_text_block({"ok":False,"error":f"Conflicting {key} fields"})], True
+            raw_answers = {**(raw_answers or {}), **extra}
         full = args.get("full") is True
         block_fn = _text_block if full else _compact_text_block
         if raw_answers is not None and not isinstance(raw_answers, dict):
@@ -825,12 +852,24 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
                 "intake": _compact_intake_response(intake.describe_intake(None), full=full),
             }
             return [block_fn(res)], True
-        res = _compact_intake_response(intake.describe_intake(raw_answers), full=full)
-        return [block_fn(res)], not bool(res.get("ok", True))
+        doc = intake.describe_intake(raw_answers)
+        if args.get("summary") is True and not full:
+            from .startup import conversation
+            res = conversation(doc)
+        else:
+            res = _compact_intake_response(doc, full=full)
+        # Invalid answers are a normal conversation state, not a failed MCP transport.
+        return [block_fn(res)], False
 
     if name == "init_workspace":
         ws_raw = str(args.get("workspace") or "").strip()
         raw_intake = args.get("intake")
+        if isinstance(raw_intake, dict):
+            for key in ("allow_reinit","use_defaults","confirmed"):
+                if key in args:
+                    if key in raw_intake and args[key] != raw_intake[key]:
+                        return [_compact_text_block({"ok":False,"error":f"Conflicting {key} fields"})], True
+                    raw_intake = {**raw_intake, key:args[key]}
         if not ws_raw:
             res = {
                 "ok": False,
@@ -1014,6 +1053,10 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
                 timeout=90,
             )
         res = {"ok": proc.returncode == 0, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
+        diagnostic = (res["stdout"]+" "+res["stderr"]).lower()
+        if not res["ok"] or any(word in diagnostic for word in ("429","urlerror","timed out","timeout")):
+            res.update(verification_incomplete=True,
+                       recovery="保留已有记录，按 DOI 和原文核验。已获联网授权才可换来源或延后重试，离线时使用用户提供的文献。未核实不得当作已核实。")
         return [_text_block(res)], proc.returncode != 0
 
     if name == "get_contest_spec":
@@ -1106,6 +1149,10 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         return [_text_block(res)], not res["ok"]
 
     if name == "review_start":
+        if reason := config.service_restriction("reviewer", Path(args.get("workspace") or ".").resolve()):
+            return [_text_block({"ok":False,"error":reason,"external_started":False,
+                "fallback":{"mode":"host_self_review","output":"REVIEW.md",
+                            "instructions":"用原题、原始输入和结果独立复核。记录约束、反例、适用范围、未验证主张与修订，注明未进行外部审稿。"}})], True
         res = reviewer.start_review_async(
             args["prompt"],
             workspace=Path(args.get("workspace") or "."),
@@ -1331,11 +1378,13 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
                 recommended=args.get("recommended", ""),
                 context=args.get("context", ""),
             )
-        elif action == "choose":
+        elif action in ("choose","decide"):
+            if args.get("chosen") and args.get("chosen_option") and args["chosen"]!=args["chosen_option"]:
+                return [_text_block({"ok":False,"error":"Conflicting chosen_option and chosen."})], True
             res = decisions.record_decision(
                 ws,
                 args.get("decision_id", ""),
-                args.get("chosen_option", ""),
+                args.get("chosen_option") or args.get("chosen",""),
                 rationale=args.get("rationale", ""),
                 actor=args.get("actor", "user"),
                 rejected_reasons=args.get("rejected_reasons"),
@@ -1382,10 +1431,13 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
                 args.get("subproblem", "q1"),
                 primary_metric=args.get("primary_metric", ""),
                 lower_is_better=bool(args.get("lower_is_better", True)),
+                diagnostic_baseline=args.get("diagnostic_baseline", ""),
             )
             return [_text_block(res)], not bool(res.get("ok"))
         if action == "promote":
-            res = experiments.promote_experiment(ws, args.get("run_id", ""), notes=args.get("notes", ""))
+            res = experiments.promote_experiment(ws, args.get("run_id", ""), notes=args.get("notes", ""),
+                primary_metric=args.get("primary_metric"), lower_is_better=args.get("lower_is_better"),
+                diagnostic_baseline=args.get("diagnostic_baseline",""))
             return [_text_block(res)], not bool(res.get("ok"))
         if action == "check_arena":
             proc = runtime.run_python_script(paths.VENDOR_SCRIPTS_DIR / "baseline_arena_check.py", ["--root", str(ws), "--json"], cwd=ws, capture=True, timeout=60)
@@ -1461,6 +1513,23 @@ def _read_resource(uri: str) -> dict[str, Any]:
     }
 
 
+def _wire_tools():
+    """Keep action discovery cheap. Full intake choices remain available on demand."""
+    if os.environ.get("MATHAGENT_MCP_FULL_SCHEMA") == "1":
+        return TOOLS
+    wire = []
+    for tool in TOOLS:
+        key = {"get_startup_checklist":"answers", "init_workspace":"intake"}.get(tool["name"])
+        if key:
+            schema = tool["inputSchema"]
+            props = schema["properties"]
+            hint = props[key]["description"] + " Discover all fields with get_startup_checklist(full=true) or ask the active group with summary=true."
+            obj = {"type":"object", "additionalProperties":True, "description":hint}
+            tool = {**tool,"inputSchema":{**schema,"properties":{**props,key:obj}}}
+        wire.append(tool)
+    return wire
+
+
 def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
     method = msg.get("method")
     req_id = msg.get("id")
@@ -1478,8 +1547,9 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                     "Use math-modeling-orchestrator and browse_capabilities(section='routes') to scope the task. "
                     "For standalone work, confirm only applicable fields on the matching routes using get_startup_checklist as a catalog. "
                     "Do not initialize a competition project or run unrelated stages. "
-                    "For a complete competition workflow, first call get_startup_checklist "
+                    "For a complete competition workflow, first call get_startup_checklist(summary=true) "
                     "and get_credential_guide. Offer grouped, recommended, expert or history mode. Follow confirmation.ask_next across eight groups. "
+                    "Read preflight data limits, submission requirements and simulation conditions. Ask which validation applies per question. "
                     "Use browse_capabilities to inspect choices. Present origins, visual warnings and deferred decisions. "
                     "For each figure, set its own variants and types in figures. Use manage_execution with status and claim before writing, "
                     "manage_evidence to trace results and audit before delivery. "
@@ -1503,7 +1573,7 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": TOOLS}
+            result = {"tools": _wire_tools()}
         elif method == "tools/call":
             tname = str(params.get("name") or "")
             targs = params.get("arguments") or {}

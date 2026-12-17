@@ -90,8 +90,16 @@ def read_manifest(root: Path):
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        begin = re.search(r"<!--\s*BEGIN FIGURE_MANIFEST\s*-->", text)
-        end = re.search(r"<!--\s*END FIGURE_MANIFEST\s*-->", text)
+        # A named Markdown section is an alternative to HTML markers.
+        # End at the next heading of equal/higher rank, excluding examples below it.
+        if not re.search(r"<!--\s*BEGIN FIGURE_MANIFEST", text, re.I):
+            heading = re.search(r"(?im)^(#{1,6})[ \t]+(?:FIGURE_MANIFEST|图表清单)[ \t]*$", text)
+            if heading:
+                rest = text[heading.end():]
+                body = re.split(r"(?m)^#{1,"+str(len(heading[1]))+r"}[ \t]+",rest,maxsplit=1)[0]
+                text = "<!-- BEGIN FIGURE_MANIFEST -->\n"+body+"\n<!-- END FIGURE_MANIFEST -->"
+        begin = re.search(r"<!--\s*BEGIN FIGURE_MANIFEST\s*-->", text, re.I)
+        end = re.search(r"<!--\s*END FIGURE_MANIFEST\s*-->", text, re.I)
         if not begin or not end or end.start() <= begin.end():
             continue
         block = text[begin.end():end.start()]

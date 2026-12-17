@@ -3,7 +3,7 @@
 
 Built-in visual-encoding guardrails. Scans plotting scripts (gen_fig*.py / *plot*.py) in a workspace for common
 deceptive visual encodings:
-  1. Bar/area chart with truncated non-zero baseline (unless explicitly annotated with
+  1. Bar chart with truncated non-zero baseline (unless explicitly annotated with
      `# allow_nonzero_bar_baseline` for documented broken-axis plots).
   2. Decorative 3D pie charts or uncalibrated pie/bar distortions.
   3. Dual y-axis (`twinx`/`twiny`) without explicit legend/label guard or comment.
@@ -11,7 +11,7 @@ deceptive visual encodings:
 
 Exit codes:
   0 = clean
-  1 = honesty warnings detected (advisory by default in gates.py)
+  1 = honesty warnings detected (blocks the figures gate)
   2 = no plotting scripts found (skipped)
 """
 
@@ -20,7 +20,8 @@ from __future__ import annotations
 import argparse
 import ast
 import json
-import re
+import io
+import tokenize
 import sys
 from pathlib import Path
 from typing import Any
@@ -35,93 +36,127 @@ def _const_num(node: ast.AST | None) -> float | None:
     return None
 
 
+class _PlotScope(ast.NodeVisitor):
+    """Collect bar and limit calls by axes identity within one lexical scope."""
+
+    def __init__(self):
+        self.axes = {}
+        self.bars = set()
+        self.limits = []
+        self.fillna = []
+        self.twins = []
+        self.legend = False
+        self.nested = []
+
+    def visit_FunctionDef(self, node):
+        self.nested.append(node)
+
+    visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
+
+    def _axis(self, receiver):
+        if receiver is None:
+            return self.axes.get("plt", "plt")
+        if isinstance(receiver, ast.Subscript):
+            return self._axis(receiver.value), ast.unparse(receiver.slice)
+        if isinstance(receiver, ast.Call) and isinstance(receiver.func, ast.Attribute):
+            if receiver.func.attr == "gca":
+                return self._axis(receiver.func.value)
+        key = ast.unparse(receiver)
+        return self.axes.get(key, key)
+
+    def _bind(self, target, identity):
+        if isinstance(target, (ast.Tuple, ast.List)):
+            for i, child in enumerate(target.elts):
+                self._bind(child, (identity, str(i)))
+        else:
+            self.axes[ast.unparse(target)] = identity
+
+    def visit_Assign(self, node):
+        self.visit(node.value)
+        identity = (self._axis(node.value) if isinstance(node.value, (ast.Name, ast.Attribute, ast.Subscript))
+                    else (node.lineno, node.col_offset))
+        for target in node.targets:
+            self._bind(target, identity)
+            # A single axes returned by plt.subplots() is also pyplot's current axes.
+            if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
+                    and node.value.func.attr == "subplots" and isinstance(target, (ast.Tuple, ast.List))
+                    and len(target.elts) == 2 and isinstance(target.elts[1], ast.Name)
+                    and not node.value.args and not any(k.arg in {"ncols", "nrows"} for k in node.value.keywords)):
+                self.axes[ast.unparse(node.value.func.value)] = self._axis(target.elts[1])
+
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        if isinstance(node.func, ast.Attribute):
+            name, receiver = node.func.attr, node.func.value
+        elif isinstance(node.func, ast.Name):
+            name, receiver = node.func.id, None
+        else:
+            return
+        axis = self._axis(receiver)
+        kw = {k.arg: k.value for k in node.keywords}
+        if name in {"figure", "subplots", "subplot", "clf", "cla", "close", "clear", "sca"}:
+            key = ast.unparse(receiver) if receiver else "plt"
+            self.axes[key] = self._axis(node.args[0]) if name == "sca" and node.args else (node.lineno, node.col_offset)
+        elif name in {"bar", "barh"}:
+            self.bars.add((axis, "y" if name == "bar" else "x"))
+        elif name in {"ylim", "set_ylim", "xlim", "set_xlim", "set"}:
+            for dim, low, high in (("y", "bottom", "top"), ("x", "left", "right")):
+                if name == "set":
+                    first = kw.get(dim + "lim")
+                    second = None
+                elif name in {dim + "lim", "set_" + dim + "lim"}:
+                    first = node.args[0] if node.args else kw.get(low, kw.get(dim + "min"))
+                    second = node.args[1] if len(node.args) > 1 else kw.get(high, kw.get(dim + "max"))
+                else:
+                    continue
+                if isinstance(first, (ast.Tuple, ast.List)) and len(first.elts) == 2:
+                    first, second = first.elts
+                lo, hi = _const_num(first), _const_num(second)
+                if ((lo is not None and lo > 0 and (hi is None or hi > 0))
+                        or (hi is not None and hi < 0 and (lo is None or lo < 0))):
+                    self.limits.append(((axis, dim), node.lineno, lo, hi))
+        elif name in {"twinx", "twiny"}:
+            self.twins.append(node.lineno)
+        elif name == "legend":
+            self.legend = True
+        elif name == "fillna" and _const_num(node.args[0] if node.args else kw.get("value")) == 0:
+            self.fillna.append(node.lineno)
+
+
 def inspect_script(path: Path) -> list[dict[str, Any]]:
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
     findings: list[dict[str, Any]] = []
+
+    def flag(line, rule, message):
+        findings.append({"file": path.name, "line": line, "rule": rule, "severity": "warn", "message": message})
+
     try:
         tree = ast.parse(text, filename=str(path))
-    except SyntaxError:
+    except SyntaxError as exc:
+        flag(exc.lineno, "unreadable_plot_script", f"Cannot check plotting code: {exc.msg}")
         return findings
 
-    has_bar = False
-    has_barh = False
-    has_twinx = False
-    bar_nonzero_lines: list[tuple[int, float]] = []
-    fillna_zero_lines: list[int] = []
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            fn = node.func
-            attr = fn.attr if isinstance(fn, ast.Attribute) else (fn.id if isinstance(fn, ast.Name) else "")
-            if attr == "bar":
-                has_bar = True
-            elif attr == "barh":
-                has_barh = True
-            elif attr in ("twinx", "twiny"):
-                has_twinx = True
-            elif attr == "set_ylim" and node.args:
-                lo = _const_num(node.args[0])
-                if lo is not None and lo > 0:
-                    bar_nonzero_lines.append((node.lineno, lo))
-            elif attr == "set_ylim":
-                for kw in node.keywords:
-                    if kw.arg == "bottom":
-                        lo = _const_num(kw.value)
-                        if lo is not None and lo > 0:
-                            bar_nonzero_lines.append((node.lineno, lo))
-            elif attr == "ylim" and node.args:
-                lo = _const_num(node.args[0])
-                if lo is not None and lo > 0:
-                    bar_nonzero_lines.append((node.lineno, lo))
-            elif attr == "fillna" and node.args:
-                val = _const_num(node.args[0])
-                if val == 0.0:
-                    fillna_zero_lines.append(node.lineno)
-
-    if has_bar and bar_nonzero_lines and "allow_nonzero_bar_baseline" not in text:
-        for lineno, lo in bar_nonzero_lines:
-            findings.append({
-                "file": path.name,
-                "line": lineno,
-                "rule": "bar_nonzero_baseline",
-                "severity": "warn",
-                "message": (
-                    f"Bar chart sets positive y-axis baseline ({lo:g}) which exaggerates visual differences. "
-                    "Keep zero baseline for bar length encoding, switch to dot/lollipop/slope plot, "
-                    "or add `# allow_nonzero_bar_baseline` with explicit broken-axis disclosure."
-                ),
-            })
-
-    if has_barh and re.search(r"set_xlim\(\s*[1-9][0-9.]*", text) and "allow_nonzero_bar_baseline" not in text:
-        findings.append({
-            "file": path.name,
-            "line": 0,
-            "rule": "barh_nonzero_baseline",
-            "severity": "warn",
-            "message": "Horizontal bar chart appears to truncate x-axis baseline above 0.",
-        })
-
-    if fillna_zero_lines and "allow_fillna_zero" not in text:
-        findings.append({
-            "file": path.name,
-            "line": fillna_zero_lines[0],
-            "rule": "silent_missing_as_zero",
-            "severity": "warn",
-            "message": (
-                "Found `.fillna(0)` inside plotting script; distinguish missing observations from true zero "
-                "(leave gaps or plot explicit imputed style) or mark `# allow_fillna_zero`."
-            ),
-        })
-
-    if has_twinx and "dual_axis_justified" not in text and "legend" not in text.lower():
-        findings.append({
-            "file": path.name,
-            "line": 0,
-            "rule": "unlabeled_dual_axis",
-            "severity": "warn",
-            "message": "Dual axis (`twinx`/`twiny`) used without explicit legend; prefer aligned panels or clearly label both axes.",
-        })
-
+    comments = "\n".join(t.string for t in tokenize.generate_tokens(io.StringIO(text).readline)
+                         if t.type == tokenize.COMMENT)
+    scopes = [tree]
+    while scopes:
+        visitor = _PlotScope()
+        for statement in scopes.pop().body:
+            visitor.visit(statement)
+        scopes.extend(visitor.nested)
+        if "allow_nonzero_bar_baseline" not in comments:
+            for key, line, low, high in visitor.limits:
+                if key in visitor.bars:
+                    dim = key[1]
+                    rule = "bar_nonzero_baseline" if dim == "y" else "barh_nonzero_baseline"
+                    flag(line, rule, f"The bar chart's {dim}-axis limits ({low}, {high}) exclude zero. "
+                         "Keep zero for length encoding or disclose the broken axis with # allow_nonzero_bar_baseline.")
+        if visitor.fillna and "allow_fillna_zero" not in comments:
+            flag(visitor.fillna[0], "silent_missing_as_zero",
+                 "Found fillna(0). Distinguish missing values from true zero or document # allow_fillna_zero.")
+        if visitor.twins and not visitor.legend and "dual_axis_justified" not in comments:
+            flag(visitor.twins[0], "unlabeled_dual_axis",
+                 "Dual axis used without a legend. Use aligned panels or explicitly label the two axes.")
     return findings
 
 

@@ -38,7 +38,7 @@ except Exception:
 _IDENTITY_LEAK_RE = re.compile(
     r"(?:(?:参赛|所在)?学校\s*[:：]\s*\S+|队员\s*[123一二三]?\s*[:：]\s*[\u4e00-\u9fff]{2,4}|"
     r"指导教师\s*[:：]\s*[\u4e00-\u9fff]{2,4}|学号\s*[:：]\s*\d{6,}|"
-    r"(?:北京|清华|复旦|上海交通|浙江|南京|武汉|华中科技|哈尔滨工业|西安交通|中山|同济|南开|天津|山东|四川|吉林|厦门|中南|东南|大连理工|华南理工|电子科技|西北工业|北京航空航天|北京理工|中国人民)大学)",
+    r"(?:北京|清华|复旦|上海交通|浙江|南京|武汉|华中科技|哈尔滨工业|西安交通|中山|同济|南开|天津|山东|四川|吉林|厦门|中南|东南|大连理工|华南理工|电子科技|西北工业|北京航空航天|北京理工|中国人民)大学(?!\s*出\s*版\s*社))",
     re.I,
 )
 _COVER_SHEET_RE = re.compile(r"承诺书|编号专用页|赛区评阅编号|全国统一编号|control\s+sheet", re.I)
@@ -46,7 +46,48 @@ _AI_REPORT_HEADING_RE = re.compile(
     r"(?:report\s+on\s+use\s+of\s+ai|ai\s+use\s+report|人工智能(?:工具)?使用声明|ai\s*工具使用声明|ai\s*使用说明)",
     re.I,
 )
-_APPENDIX_HEADING_RE = re.compile(r"(?:^|\n)\s*(?:附\s*录|appendix|appendices)\b", re.I)
+_APPENDIX_HEADING_RE = re.compile(
+    r"^[ \t]*(?:附[ \t]*录(?:[ \t]*[A-ZＡ-Ｚ0-9一二三四五六七八九十]+)?|appendix|appendices)"
+    r"(?=[ \t\r\n:：.、·\-—]|$)(?![ \t]*(?:给出|提供|参见|说明了|显示了|中[的有]|contains\b|shows\b))",
+    re.I | re.M,
+)
+
+
+def _body_pages(paper: Path, pages: list[str], metrics: dict, warnings: list[str]) -> int:
+    """Use checked page labels first. A heading below prose shares that page with the body."""
+    appendix = None
+    for index, text in enumerate(pages[1:], 1):
+        for found in _APPENDIX_HEADING_RE.finditer(text):
+            line = text[found.start():].splitlines()[0].strip()
+            # Inline references or statements at a line break must not end the paper.
+            if len(line) > 80 or re.search(r"[。；，]|\.{3,}", line):
+                continue
+            before = text[:found.start()].strip()
+            appendix = index + int(bool(before and not before.isdigit()))
+            break
+        if appendix is not None:
+            break
+    if appendix is not None:
+        metrics["appendix_page"] = index + 1
+    aux = paper / "main.aux"
+    if aux.is_file() and not aux.is_symlink() and (paper / "main.tex").is_file():
+        try:
+            labels = re.findall(
+                r"(?m)^\\newlabel\{mh:body-(start|end)\}\{\{(?:[^{}\n]|\{[^{}\n]*\})*\}\{(\d+)\}",
+                aux.read_text(encoding="utf-8", errors="replace"),
+            )
+            markers = dict(labels)
+            start, end = int(markers.get("start", 0)), int(markers.get("end", 0))
+            if len(labels) == 2 and 1 <= start <= end <= len(pages) and (
+                    appendix is None or end == appendix):
+                metrics.update(body_page_source="main.aux", body_start_page=start, body_end_page=end)
+                return end - start + 1
+            if labels:
+                warnings.append("正文标签超出 PDF 范围或与附录标题不符。请重新编译并核对页码。")
+        except OSError as exc:
+            warnings.append(f"读取正文标签失败 {exc}")
+    metrics["body_page_source"] = "pdf_heading" if appendix is not None else "pdf_total"
+    return appendix if appendix is not None else len(pages)
 
 
 def _load_preset_rules(ws: Path) -> tuple[str, dict[str, Any]]:
@@ -137,12 +178,7 @@ def check_compliance(ws: Path) -> dict[str, Any]:
         # Body page limit (exclude appendix pages)
         body_lim = rules.get("body_page_limit")
         if body_lim:
-            app_idx = None
-            for idx, ptxt in enumerate(pages):
-                if idx >= 2 and _APPENDIX_HEADING_RE.search(ptxt[:300]):
-                    app_idx = idx
-                    break
-            body_pages = app_idx if app_idx is not None else counted_total
+            body_pages = _body_pages(pdf_p.parent, pages[:counted_total], metrics, warnings)
             metrics["body_pages"] = body_pages
             if body_pages > int(body_lim):
                 issues.append(f"正文页数 {body_pages} 页超过 {preset} 官方上限 {body_lim} 页")

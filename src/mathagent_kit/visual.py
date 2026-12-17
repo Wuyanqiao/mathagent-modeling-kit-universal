@@ -23,6 +23,9 @@ PROFILE_GROUPS = {
     "distribution": ("raincloud", "violin", "box", "beeswarm"),
     "optimization": ("pareto_front", "parallel", "convergence"),
     "spatial": ("layer_map", "china_map", "world_map", "spatial_dot"),
+    "field": ("heatmap", "surface", "spacetime"),
+    "pde": ("spacetime", "heatmap", "surface"),
+    "matrix": ("heatmap", "corr", "cluster_heatmap"),
     "explanation": ("importance", "pdp"),
     "sensitivity": ("sensitivity", "surface"),
     "classification": ("roc", "confusion", "calibration"),
@@ -188,6 +191,10 @@ def _suitability(profile: dict, labels: list[str]) -> dict:
             notes.append("单目标无法展示目标间权衡，建议展示收敛过程。")
         if profile.get("includes_infeasible") is not False:
             notes.append("单独标出不可行解，只在可行解中判断帕累托前沿。")
+    elif kind in ("field", "pde"):
+        notes.append("标明物理坐标、时间、单位和网格间距。非均匀网格按实际坐标绘制，分面比较统一色标。")
+    elif kind == "matrix":
+        notes.append("核对行列含义、排序和缺测位置。含正负值且有明确零点时可用以零为中心的发散色标。")
     elif kind == "spatial":
         if not profile.get("coordinate_system"):
             notes.append("叠加空间图层前确认各层坐标系。")

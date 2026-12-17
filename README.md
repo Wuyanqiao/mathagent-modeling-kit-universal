@@ -4,7 +4,7 @@
 
 **给通用 Agent 用的数学建模竞赛套件**
 
-[![版本](https://img.shields.io/badge/release-2.0.0rc1-2563eb)](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/tag/v2.0.0rc1)
+[![版本](https://img.shields.io/badge/version-2.0.0rc2-2563eb)](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/tag/v2.0.0rc2)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)
 [![许可证](https://img.shields.io/badge/license-MIT-22863a)](LICENSE)
@@ -12,6 +12,12 @@
 <img src="assets/logo.png" width="320" alt="MathAgent 蓝色变色龙">
 
 </div>
+
+## 对一个新模型做独立核验
+
+启动时可按题号选方程搜索、强基线回测、精确证明证书和热网络独立复算。先让 Agent 说明哪些输入可用、怎样推翻假设、何时放弃改动。用户确认后，开发数据与最终留出分开。请看 [研究设计与复算方法](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) 和 [逐问验证指南](skills/pack-modeling-core/math-modeling-orchestrator/references/verification.md)。
+
+> `$math-modeling-orchestrator` 请先读题和数据字典。逐问说明能否验证我的假设、哪一种强参照最可能推翻它，以及哪些信息必须等计算后才能确定。先给我开工确认单。独立复算后保留不利结果，论文中区分发现、猜测和已经证明的命题。
 
 ## Supported Agents
 
@@ -55,7 +61,7 @@
   <kbd>+ any CLI agent</kbd>
 </p>
 
-[下载 2.0.0rc1 预发布包](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc1/mathagent-modeling-kit-universal-v2.0.0rc1.zip) · [SHA-256 校验文件](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc1/mathagent-modeling-kit-universal-v2.0.0rc1.zip.sha256) · [历史发行版](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
+[下载 v2.0.0rc2](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip) · [SHA-256](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip.sha256) · [研究设计](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) · [完整工作流](WORKFLOW.md) · [发行说明](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
 
 安装后，技能列表里只会多出一个 `math-modeling-orchestrator`。你可以把整道赛题交给它，也可以只让它分析某一问、画图或检查论文。
 
@@ -63,7 +69,7 @@
 
 把下面这段话发给能操作本机终端的 Agent。
 
-> 请从 https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/tag/v2.0.0rc1 下载 MathAgent Modeling Kit 的 ZIP 和校验文件，核对 SHA-256 后解压到一个独立目录，按 README 安装依赖并配置本机检测到的 Agent，最后运行 `mma setup --check` 和 `mma doctor`，告诉我哪些功能还缺依赖。
+> 请使用我提供的 MathAgent Modeling Kit 2.0.0rc2 文件夹，或先校验同版 ZIP 的 SHA-256 并解压到独立目录。按 README 检查依赖和本机 Agent 配置，保留已有自定义内容。最后运行 `mma --version`、`mma setup --check` 和 `mma doctor`，告诉我哪些功能还缺依赖。
 
 ## 使用示例
 
@@ -85,12 +91,7 @@
 
 ### 获取套件
 
-下载页首的 ZIP 并解压，或用 Git 获取同一版本。Windows 下建议选用较短的路径，例如 `D:\Tools`。
-
-```bash
-git clone --branch v2.0.0rc1 https://github.com/Wuyanqiao/mathagent-modeling-kit-universal.git mathagent-modeling-kit
-cd mathagent-modeling-kit
-```
+下载 [`mathagent-modeling-kit-universal-v2.0.0rc2.zip`](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip) 和[校验文件](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip.sha256)，核对后解压进入 `mathagent-modeling-kit`。已有源码目录可直接使用。Windows 建议用较短的路径，例如 `D:\Tools`。安装后运行 `mma --version` 核对版本。
 
 <details>
 <summary>如何校验下载的 ZIP</summary>
@@ -98,13 +99,13 @@ cd mathagent-modeling-kit
 把 ZIP 和 `.sha256` 放在同一目录。Windows PowerShell 用户可将下面命令的输出与校验文件中的第一串字符比对。
 
 ```powershell
-Get-FileHash .\mathagent-modeling-kit-universal-v2.0.0rc1.zip -Algorithm SHA256
+Get-FileHash .\mathagent-modeling-kit-universal-v2.0.0rc2.zip -Algorithm SHA256
 ```
 
 macOS 和 Linux 用户可以直接校验。
 
 ```bash
-shasum -a 256 -c mathagent-modeling-kit-universal-v2.0.0rc1.zip.sha256
+shasum -a 256 -c mathagent-modeling-kit-universal-v2.0.0rc2.zip.sha256
 ```
 
 </details>
@@ -126,7 +127,7 @@ python -m pip install -r requirements.txt
 | 将 HTML 图示导出为 PDF | 本机 Chrome、Edge 或 Playwright 浏览器 |
 | 调用外部生图、看图或审稿服务 | 用 `mma config list` 查看配置，按项目授权。仅使用本地功能时可跳过 |
 
-编译时会先用本地宏包。遇到缺包，套件会尝试调用 MiKTeX 或 `tlmgr` 安装并重试，需要网络和写入权限。离线比赛前可设置 `MATHAGENT_OFFLINE=1`，或用 `MATHAGENT_TEX_AUTO_INSTALL=0` 单独关闭在线补包。缺失的正文章节、图片和参考文献文件仍需自行提供。
+默认使用本地 TeX 宏包。仅在获准联网、安装且本机具备写入权限时才设置 `MATHAGENT_TEX_AUTO_INSTALL=1`。设置 `MATHAGENT_OFFLINE=1` 会禁止在线补包。缺失的正文章节、图片和参考文献文件仍需自行提供。
 
 ### 安装到检测到的 Agent
 
@@ -173,7 +174,7 @@ mma doctor
 | 查找构图参考 | 2,535 张科研图例和 13,048 条 CNS 参考索引 |
 | 写作与交付 | 19 套 LaTeX 模板、Word 导出、论文数字溯源、匿名与格式检查 |
 
-[完整能力目录](CAPABILITIES.md) · [工作区操作示例](WORKFLOW.md) · [历史赛题测试范围](benchmarks/contest_cases/README.md)
+[完整能力目录](CAPABILITIES.md) · [工作区操作示例](WORKFLOW.md)
 
 ## 给通用 Agent 的起手指令与 CLI 用法
 
@@ -183,10 +184,17 @@ mma doctor
 
 已有工作区时，告诉 Agent 项目路径和本次要改的内容。想知道上次做到哪一步，可以在工作区运行 `mma workflow status`。
 
+### 确定每一问怎么验
+
+例如“第一问要证明界限，第二问做滚动预测，附件只有部分时段，不能上传”。先列出需要证明的边界、可见的历史信息、对照方法及数据缺口。确认后再运行。预测时核对各变量的实际发布时间，按同一批目标比较误差。若对照更好，保留这一结果。对尚未完成的全周期实验标明范围。
+
+详见[按题型复核与数值绑定](skills/pack-modeling-core/math-modeling-orchestrator/references/verification.md)。命令行用 `mma evidence help` 查看参数，运行 `mma evidence quality` 核对论文与实验范围。`mma workflow audit` 核对交付缺项。上述检查都不能替代独立的数学与学术评审。
+
 ### 先查选项，再建项目
 
 ```bash
 mma presets
+mma intake --summary
 mma intake --json
 mma figure catalog styles
 mma figure catalog palettes --limit 54
@@ -243,7 +251,7 @@ MCP 服务名为 `mathagent-modeling`。在终端里可以用 `mma <子命令> -
 
 | 任务 | CLI | MCP |
 |---|---|---|
-| 启动问卷 | `mma intake --json` | `get_startup_checklist` |
+| 分轮确认 / 全部启动项 | `mma intake --summary` / `mma intake --json` | `get_startup_checklist(summary=true)` / `get_startup_checklist(full=true)` |
 | 赛制与初始化 | `mma init ./contest --intake intake.json` / `mma presets` | `init_workspace` / `get_contest_spec` |
 | 模型推荐 | `mma model recommend "客流预测"` | `recommend_modeling_methods` |
 | 浏览图库 | `mma figure catalog` | `browse_figure_gallery` |
@@ -290,18 +298,4 @@ MCP 服务名为 `mathagent-modeling`。在终端里可以用 `mma <子命令> -
 
 也欢迎提交 [Pull Request](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/pulls)。请说明改动解决了什么问题、如何验证，以及是否影响旧项目。新增算法时附上输入、输出和一个能复算的例子。新增绘图配方时请一起提交示例代码、缩略图和适用数据说明。
 
-```bash
-python -m pip install pytest
-python -m pytest -q tests
-```
-
-按改动范围补做检查。
-
-| 改动 | 验证命令 |
-|---|---|
-| 绘图配方 | `python benchmarks/render_gallery.py --publication` |
-| 缩略图 | `python benchmarks/render_gallery.py --thumbnails new-thumbs` |
-| LaTeX 模板 | `python benchmarks/compile_templates.py` |
-| 能力目录或总控指令 | `python scripts/build_capabilities.py`，再运行 `mma capabilities --check` |
-
-绘图测试使用演示数据。模板测试会在临时目录填入示例正文，关闭在线补包后连续编译两轮。正式交稿前，仍要用自己的数据和完整论文复核。
+更新能力目录或总控指令后，运行 `python scripts/build_capabilities.py`，再用 `mma capabilities --check` 检查入口是否完整。

@@ -355,13 +355,18 @@ def find_sparse_pages(
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("pdf", type=Path)
+    parser.add_argument("pdf", type=Path, nargs="?", help="PDF 文件，或含 main.pdf 的论文目录、工作区根目录")
+    parser.add_argument("--workspace", type=Path)
     parser.add_argument("--academic", action="store_true",
                         help="学术论文：前置部分、前后置短节、双面排版空白偶数页只提示不判失败")
     parser.add_argument("--chapter-layout", action="store_true",
                         help="和 --academic 一起用：按章排版（有 \\chapter），章末页只提示不判失败")
     args = parser.parse_args(argv[1:])
-    pdf_path = args.pdf.resolve()
+    if args.workspace and args.pdf:
+        parser.error("只能指定 PDF 路径或 --workspace 之一")
+    pdf_path = (args.pdf or args.workspace or Path.cwd()).resolve()
+    if pdf_path.is_dir():
+        pdf_path = pdf_path / ("main.pdf" if pdf_path.name=="paper" or (pdf_path/"main.pdf").is_file() else "paper/main.pdf")
     if not pdf_path.is_file():
         print(f"FAIL: PDF 不存在: {pdf_path}")
         return 1

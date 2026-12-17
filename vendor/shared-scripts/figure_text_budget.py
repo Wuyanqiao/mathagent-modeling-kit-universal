@@ -771,7 +771,8 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(add_help=True)
-    ap.add_argument('root', nargs='?', default='.')
+    ap.add_argument('root', nargs='?')
+    ap.add_argument('--workspace', help='待检查的项目目录，也可使用位置参数 root')
     ap.add_argument('--max-w', type=int, default=DEFAULT_MAX_W)
     ap.add_argument('--short-max-w', type=int, default=SHORT_MAX_W,
                     help=f'限长档上限，默认 {SHORT_MAX_W}（按真实分布 P95 定）')
@@ -784,6 +785,11 @@ def main():
 
     if a.selftest:
         return selftest()
+    if a.workspace and a.root:
+        ap.error('请使用 root 或 --workspace 之一指定检查目录。')
+    a.root = a.workspace or a.root or '.'
+    if not os.path.isdir(a.root):
+        ap.error(f'找不到检查目录 {a.root}')
 
     files = []
     for dp, dn, fn in os.walk(a.root):
@@ -852,18 +858,14 @@ def main():
     by_kind = {}
     for f, k, s, w, why, ln in hits:
         by_kind.setdefault(k, []).append((w, f, ln, s, why))
-    for k in ('fig.text', 'ax.text', 'annotate'):
-        v = sorted(by_kind.get(k, []), reverse=True)
-        if not v:
-            continue
+    for k in sorted(by_kind):
+        v = sorted(by_kind[k], reverse=True)
         print(f'  ── {k}：{len(v)} 处')
-        for w, f, ln, s, why in v[:8]:
+        for w, f, ln, s, why in v:
             rel = f.replace('\\', '/')
             body = s.replace('\n', '⏎')[:64]
             print(f'     {rel}:{ln}  宽{w} [{why}]')
             print(f'       {body}')
-        if len(v) > 8:
-            print(f'     … 另有 {len(v) - 8} 处')
     return int(bool(hits))
 
 

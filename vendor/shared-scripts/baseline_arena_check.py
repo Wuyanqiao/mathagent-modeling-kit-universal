@@ -82,6 +82,18 @@ def evaluate_baseline_arena(ws: Path) -> dict[str, Any]:
     declared_subs, exempt_subs, global_exempt = _parse_exempt_and_declared_subs(ws)
     arena_files = sorted((ws / "figures").glob("problem_*_arena.json")) if (ws / "figures").is_dir() else []
 
+    spec_path = ws / ".mh" / "writing_spec.json"
+    if spec_path.is_file() and not spec_path.is_symlink():
+        answers = json.loads(spec_path.read_text(encoding="utf-8-sig")).get("intake") or {}
+        if answers.get("confirmed"):
+            for key, plan in answers.get("subproblem_plans", {}).items():
+                declared_subs.add(key)
+                if plan.get("baseline") == "exempt" and str(plan.get("reason", "")).strip():
+                    exempt_subs.add(key)
+                else:
+                    global_exempt = False
+                    exempt_subs.discard(key)
+
     if global_exempt:
         return {
             "status": "skipped",
@@ -110,6 +122,8 @@ def evaluate_baseline_arena(ws: Path) -> dict[str, Any]:
 
     by_sub: dict[str, list[dict[str, Any]]] = {}
     for e in entries:
+        if e.get("model_role") not in ("baseline", "candidate", "improved", "final"):
+            continue
         by_sub.setdefault(str(e.get("subproblem") or "q1"), []).append(e)
 
     # Also incorporate problem_*_arena.json if present
@@ -147,7 +161,13 @@ def evaluate_baseline_arena(ws: Path) -> dict[str, Any]:
 
         # Fallback: arena json
         if sub in arena_subs:
-            comps = arena_subs[sub].get("comparisons") or []
+            arena = arena_subs[sub]
+            comps = arena.get("comparisons") or []
+            if (isinstance(arena.get("diagnostic_baseline"), str) and arena["diagnostic_baseline"].strip()
+                    and any(r.get("model_role") == "baseline" and r.get("constraints_ok") is False
+                            and r.get("run_id") == arena.get("baseline_run_id") for r in runs)
+                    and has_imp):
+                has_base = True
             if any(c.get("model_role") == "baseline" and c.get("constraints_ok", True) for c in comps):
                 has_base = True
             if any(c.get("model_role") in ("improved", "final", "candidate") and c.get("constraints_ok", True) for c in comps):

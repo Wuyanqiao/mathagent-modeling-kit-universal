@@ -74,6 +74,10 @@ def _result_leak_reason(text):
         return None
     if _RESULT_CLAIM_RE.search(text):
         return "包含结论性判断"
+    # Problem identifiers name a method's scope, not numerical results.
+    # Remove just the identifier so a measured value in the same node still counts.
+    text = re.sub(r"(?i)(?:(?<![a-z0-9])(?:q|question|task|problem)|问题|第)\s*[1-9]\d*(?!\d|\.\d)(?:问|题)?",
+                  "", text)
     if _METHOD_SETTING_RE.search(text) and not _STRONG_RESULT_CUE_RE.search(text):
         return None
     if _RESULT_WITH_NUMBER_RE.search(text) or _RESULT_ASSIGNMENT_RE.search(text):
@@ -122,6 +126,7 @@ def _common_issues(content):
 
     boxes = {}
     tiny_fonts = 0
+    small_fonts = 0
     missing_html = 0
     for cell in cells:
         style_raw = cell.get("style", "")
@@ -133,8 +138,10 @@ def _common_issues(content):
             continue
         try:
             font_size = float(style.get("fontSize", "10"))
-            if font_size < 8:
+            if value.strip() and font_size < 8:
                 tiny_fonts += 1
+            elif value.strip() and font_size < 20:
+                small_fonts += 1
         except ValueError:
             pass
         geometry = next((child for child in cell if child.tag.endswith("mxGeometry")), None)
@@ -163,6 +170,9 @@ def _common_issues(content):
         issues.append(f"CRITICAL: {missing_html} 个含 HTML 标签的单元缺少 html=1")
     if tiny_fonts:
         issues.append(f"CRITICAL: {tiny_fonts} 个节点源字号小于 8px — 论文插入后将难以阅读")
+    if small_fonts:
+        issues.append(f"WARNING: {small_fonts} 个节点小于 20px。按最终插图宽度复核 PDF，印刷字号"
+                      "约为源字号(px) × 插图宽(in) × 72 ÷ 画布宽(px)，正文应至少为 8pt。")
 
     overlaps = []
     for siblings in boxes.values():

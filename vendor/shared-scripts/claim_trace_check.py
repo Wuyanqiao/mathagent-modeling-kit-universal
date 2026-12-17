@@ -6,7 +6,7 @@ Deterministic verification rules:
      | Claim ID | Claimed Value | Run ID | Result Key | Figure/Table | Notes |
      Verifies each claim against:
        - `EXPERIMENT_LEDGER.jsonl` (run_id exists & metrics match)
-       - `figures/all_results.json` & `figures/problem_*_results.json` (key resolves & value matches within rounding tol)
+       - JSON results in figures/ and results/ (explicit file key, matching run or ledger artifact)
        - `paper/main.tex` or `paper/main.md` (the claimed number actually appears accurately in the manuscript!)
   2. Audits `PARAMETER_SOURCES.json` (if present):
      Verifies every `L4` (assumed/scenario) parameter is covered by sensitivity analysis (`sensitivity_tested: true`
@@ -28,6 +28,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from paper_source_scope import ExpandedSource, expanded_documents
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
 except Exception:
@@ -47,6 +50,16 @@ _MALFORMED_NUM_RE = re.compile(
 _NUM_RE = re.compile(
     r"(?<![A-Za-z0-9_.,+-])[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?"
 )
+_SCI_EXPONENT = re.compile(
+    r"(?<=\d)(?:\s|\\[,;! ])*(?:\\times|\\cdot|[×·])(?:\s|\\[,;! ])*10\s*\^\s*"
+    r"(?:\{\s*([+-]?\s*\d+)\s*\}|([+-]?\d+))"
+)
+
+
+def _numeric_text(text: str) -> str:
+    return _SCI_EXPONENT.sub(lambda m: "e" + re.sub(r"\s+", "", m[1] or m[2]), text.replace("−", "-"))
+
+
 _MISSING_RUN_ID_TOKENS = {"", "-", "n/a", "na", "none", "null", "tbd"}
 _SENS_NAME_RE = re.compile(r"(?:sensitiv|robust|tornado|sobol|perturb|(?<![a-z])oat(?![a-z])|param(?:eter)?_sweep)", re.I)
 _SUB_CONTAINER_RE = re.compile(r"^(?:q|p|problem_?|subproblem_?)\d+$", re.I)
@@ -81,7 +94,7 @@ def _load_ledger_state(ws: Path) -> tuple[bool, dict[str, dict[str, Any]], dict[
     out: dict[str, dict[str, Any]] = {}
     counts: dict[str, int] = {}
     entries: list[dict[str, Any]] = []
-    for ln in lp.read_text(encoding="utf-8", errors="replace").splitlines():
+    for ln in lp.read_text(encoding="utf-8-sig", errors="replace").splitlines():
         ln = ln.strip()
         if not ln:
             continue
@@ -190,27 +203,13 @@ def _collect_sensitivity_params(ws: Path, ledger_entries: list[dict[str, Any]]) 
                 if isinstance(el, (dict, list)):
                     _walk_for_sens_sections(el)
 
-    fig_dir = ws / "figures"
-    json_files: list[Path] = []
-    seen_files: set[Path] = set()
-    if fig_dir.is_dir():
-        for pf in sorted(fig_dir.glob("*.json")):
-            rp = pf.resolve()
-            if rp not in seen_files:
-                seen_files.add(rp)
-                json_files.append(pf)
-    for ap in sorted(sens_artifact_paths):
-        if ap not in seen_files:
-            seen_files.add(ap)
-            json_files.append(ap)
-
-    for pf in json_files:
+    for pf in sorted(_result_files(ws) | sens_artifact_paths):
         stem_low = pf.stem.lower()
         if stem_low in _NON_RESULT_JSONS or stem_low.endswith("_arena"):
             continue
         try:
-            data = json.loads(pf.read_text(encoding="utf-8"))
-        except Exception:
+            data = json.loads(pf.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
             continue
         is_sens_file = bool(_SENS_NAME_RE.search(stem_low)) or (pf.resolve() in sens_artifact_paths)
         if is_sens_file:
@@ -220,20 +219,23 @@ def _collect_sensitivity_params(ws: Path, ledger_entries: list[dict[str, Any]]) 
     return tested
 
 
-def _load_results_pool(ws: Path) -> dict[str, Any]:
-    pool: dict[str, Any] = {}
-    fig_dir = ws / "figures"
-    if not fig_dir.is_dir():
-        return pool
-    for pf in sorted(fig_dir.glob("*.json")):
+def _result_files(ws: Path) -> set[Path]:
+    return {
+        path for folder in ("figures", "results") for path in (ws / folder).glob("*.json")
+        if path.is_file() and path.resolve().is_relative_to(ws) and not path.is_symlink()
+        and path.stem.lower() not in _NON_RESULT_JSONS and not path.stem.lower().endswith("_arena")
+    }
+
+
+def _load_results_pool(ws: Path) -> dict[Path, Any]:
+    pool = {}
+    for pf in sorted(_result_files(ws)):
         try:
-            d = json.loads(pf.read_text(encoding="utf-8"))
-            if isinstance(d, dict):
-                pool[pf.stem] = d
-                if pf.name == "all_results.json":
-                    pool.update(d)
-        except Exception:
+            data = json.loads(pf.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
             continue
+        if isinstance(data, (list, dict)):
+            pool[pf.relative_to(ws)] = data
     return pool
 
 
@@ -250,6 +252,30 @@ def _resolve_key(obj: Any, dotpath: str) -> Any:
         else:
             return None
     return cur
+
+
+def _result_value(pool, key: str, entry: dict | None) -> float | None:
+    """Keep bare keys scoped to the run. Never guess between conflicting values."""
+    values = set()
+    artifacts = {Path(name.replace("\\", "/")) for name in (entry or {}).get("artifacts", [])
+                 if isinstance(name, str)}
+    for path, data in pool.items():
+        # Support both the dotted legacy key and the file.json::key used by
+        # results_consistency_check. Keep folder names for duplicate filenames.
+        prefixes = (path.as_posix() + "::", path.name + "::", path.stem + ".",
+                    path.with_suffix("").as_posix() + ".", path.parent.name + "." + path.stem + ".")
+        prefix = next((p for p in prefixes if key.startswith(p)), "")
+        field = key[len(prefix):]
+        if entry is not None:
+            owner = data.get("run_id") if isinstance(data, dict) else None
+            if owner is not None and str(owner).strip() != str(entry["run_id"]).strip():
+                continue
+            if not (prefix or owner is not None or path in artifacts or Path(path.name) in artifacts):
+                continue
+        value = _resolve_key(data, field)
+        if _is_finite_number(value):
+            values.add(float(value))
+    return values.pop() if len(values) == 1 else None
 
 
 def _parse_claim_table(md_text: str) -> list[dict[str, str]]:
@@ -302,7 +328,7 @@ def _parse_claim_table(md_text: str) -> list[dict[str, str]]:
 
 
 def _extract_claimed_number(raw: str) -> tuple[float | None, str, int, str]:
-    text = (raw or "").strip()
+    text = _numeric_text((raw or "").strip())
     if not text:
         return None, "", 0, "empty claimed value"
     if _NONFINITE_RE.search(text):
@@ -342,29 +368,65 @@ def _numbers_match(claimed: float, actual: float, decimals: int) -> bool:
     return abs(claimed - actual) <= 0.5 * (10.0 ** (-eff_dec)) + math.ulp(actual)
 
 
+_BINDING_ID = r"([A-Za-z][A-Za-z0-9_]{0,63})"
+_BINDING_DEF = re.compile(r"(?m)^\\expandafter\\def\\csname maVal" + _BINDING_ID
+                          + r"\\endcsname\{(-?\d+(?:\.\d+)?)\}$")
+_BINDING_USE = re.compile(r"\\maVar\{" + _BINDING_ID + r"\}")
+
+
+def _bound_text(doc: ExpandedSource, paper: Path) -> str:
+    """Read only bindings.render's literal declarations from the imported file.
+
+    Declarations themselves are never manuscript claims. Reuse the expansion's
+    file offsets so unused files and arbitrary TeX definitions cannot supply values.
+    """
+    generated = paper / "_generated/vars.tex"
+    values = {}
+    parts = []
+    for index, (start, source, _) in enumerate(doc.origins):
+        stop = doc.origins[index + 1][0] if index + 1 < len(doc.origins) else len(doc.text)
+        chunk = doc.text[start:stop]
+        if source == generated:
+            values.update(_BINDING_DEF.findall(chunk))
+            continue
+        chunk = _BINDING_DEF.sub("", chunk)
+        parts.append(_BINDING_USE.sub(lambda match: values.get(match[1], " "), chunk))
+    return "".join(parts)
+
+
 def _read_manuscript(ws: Path) -> tuple[str, str]:
-    for rel in ("paper/main.tex", "paper/main.md"):
+    files = ["paper/main.tex", "paper/main.md"]
+    try:
+        spec = json.loads((ws / ".mh/writing_spec.json").read_text(encoding="utf-8-sig"))
+        if isinstance(spec, dict) and spec.get("output_mode") == "docx":
+            files.reverse()
+    except (OSError, ValueError):
+        pass
+    for rel in files:
         p = ws / rel
-        if p.is_file():
-            return rel, p.read_text(encoding="utf-8-sig", errors="replace")
+        if not p.is_file() or not p.resolve().is_relative_to(ws):
+            continue
+        if p.suffix == ".tex":
+            text = "\n".join(_bound_text(doc, p.parent) for doc in expanded_documents(p.parent))
+            text = text.split(r"\begin{document}", 1)[-1].split(r"\end{document}", 1)[0]
+            text = re.sub(r"\\(?:label|ref|eqref|cite|upcite|input|include|includegraphics)"
+                          r"(?:\[[^\]]*\])*\{[^{}]*\}", " ", text)
+        else:
+            from ai_tell_check import strip_noscan
+            text = strip_noscan(p.read_text(encoding="utf-8-sig", errors="replace"), markdown=True)
+        return rel, _numeric_text(text)
     return "", ""
 
 
 def _number_present_in_paper(paper_text: str, raw_num_tok: str, claimed_val: float, decimals: int) -> bool:
-    if not paper_text:
-        return True  # No manuscript yet -> skip paper substring check
-    for tok in (raw_num_tok, raw_num_tok.replace(",", "")):
-        if tok and re.search(rf"(?<![0-9.-]){re.escape(tok)}(?![0-9]|\.\d)", paper_text):
-            return True
-    # Numeric fallback scan (handles e.g. 12.30 vs 12.3, or 1.25e-3 vs 0.00125)
-    eff_dec = max(-300, min(300, decimals))
-    tol = max(0.55 * (10.0 ** (-eff_dec)), 1e-6)
+    # Match whole numeric tokens. A mantissa or exponent alone is not a
+    # result, and a fixed absolute tolerance makes small exponents meaningless.
     for m in _NUM_RE.finditer(paper_text):
         try:
             v = float(m.group(0).replace(",", ""))
         except ValueError:
             continue
-        if math.isfinite(v) and abs(v - claimed_val) <= tol:
+        if _numbers_match(claimed_val, v, decimals):
             return True
     return False
 
@@ -374,7 +436,6 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
     claim_p = ws / "CLAIM_TRACE.md"
     param_p = ws / "PARAMETER_SOURCES.json"
     ledger_present, ledger, duplicate_run_ids, ledger_entries = _load_ledger_state(ws)
-    results_pool = _load_results_pool(ws)
 
     if not claim_p.is_file() and not param_p.is_file() and not ledger:
         return {
@@ -410,7 +471,8 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
         })
 
     if claim_p.is_file():
-        claims = _parse_claim_table(claim_p.read_text(encoding="utf-8", errors="replace"))
+        claims = _parse_claim_table(claim_p.read_text(encoding="utf-8-sig", errors="replace"))
+        results_pool = _load_results_pool(ws)
         claims_checked = len(claims)
         if not claims:
             errors.append({
@@ -457,11 +519,8 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
                     if _is_finite_number(v):
                         actual_val = float(v)
 
-            # Only legacy workspaces without a ledger can use the unscoped JSON pool.
-            if not ledger_present and rkey and rkey != "-":
-                v = _resolve_key(results_pool, rkey)
-                if _is_finite_number(v):
-                    actual_val = float(v)
+            if not run_id_invalid and actual_val is None and rkey and rkey != "-":
+                actual_val = _result_value(results_pool, rkey, ledger.get(rid))
 
             if c_val is None:
                 errors.append({
@@ -483,7 +542,7 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
                             "code": "value_mismatch",
                             "message": f"Claimed value {c_val} != computed value {actual_val} (run_id='{rid}', key='{rkey}').",
                         })
-                if paper_text and not _number_present_in_paper(paper_text, c_tok, c_val, c_dec):
+                if paper_rel and not _number_present_in_paper(paper_text, c_tok, c_val, c_dec):
                     errors.append({
                         "claim_id": cid,
                         "code": "missing_in_manuscript",
@@ -493,7 +552,7 @@ def verify_workspace_claims(ws: Path) -> dict[str, Any]:
     # 3. Audit PARAMETER_SOURCES.json L4 assumptions
     if param_p.is_file():
         try:
-            pdata = json.loads(param_p.read_text(encoding="utf-8"))
+            pdata = json.loads(param_p.read_text(encoding="utf-8-sig"))
         except Exception as exc:
             param_errors.append({"parameter": "PARAMETER_SOURCES.json", "code": "invalid_json", "message": f"Invalid JSON: {exc}"})
             pdata = {}

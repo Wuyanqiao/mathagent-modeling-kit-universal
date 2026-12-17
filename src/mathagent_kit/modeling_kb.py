@@ -558,11 +558,27 @@ def recommend_modeling_methods(
         hits = sorted(hits,key=preference_score,reverse=True)
     if pinned:
         hits = [by_id[k] for k in pinned] + [r for r in hits if r["id"] not in pinned]
+    from . import design
+    selected = design.shortlist(query, eff_dom, pinned)
+    if selected:
+        special, detected_domain, reference, suggestions = selected
+        strategy = design.guidance(detected_domain,special)
+        if special == "proof":
+            return dict(ok=True, query=query, detected_domain="proof", research_strategy=strategy,
+                        primary_candidates=[], baseline_method=None, fallback_method=None,
+                        comparison_plan={"preference":preferred,"pinned":[],"baseline":None,"candidates":[],
+                                         "requires_ablation_for_innovation":False,"next":strategy["falsification"]},
+                        data_context=data_meta, applied_facets=sr.get("applied_facets",{}),
+                        matched_algorithms=[], matched_algorithm_specs=[], pre_risk_flags=[],
+                        recommended_triplet_recipe=None, recommended_palette=None,workflow_hint=strategy["question"])
+        hits = [by_id[mid] for mid in suggestions]
+    else:
+        strategy = design.guidance(detected_domain)
     slots = max(len(pinned), min(limit,5), 2 if preferences.get("baseline_strategy")=="multi_candidate_arena" else 1)
     primary_cands = hits[:slots]
 
     # Resolve transparent baseline from top candidate's baseline_pair
-    base_id = str(primary_cands[0].get("baseline_pair") or "")
+    base_id = reference if selected else str(primary_cands[0].get("baseline_pair") or "")
     baseline_method = by_id.get(base_id) or next(
         (m for m in idx.get("methods", []) if m.get("domain") == detected_domain and m.get("role_tier") == "baseline"),
         primary_cands[0],
@@ -649,11 +665,12 @@ def recommend_modeling_methods(
         "data_context": {**data_meta, "effective_sample_size": eff_sample_size},
         "baseline_method": baseline_method,
         "primary_candidates": primary_cands,
+        "research_strategy": strategy,
         "comparison_plan": {"preference":preferred, "pinned":pinned,
                             "baseline":baseline_method["id"],
                             "candidates":[c["id"] for c in primary_cands if c["id"]!=baseline_method["id"]],
                             "requires_ablation_for_innovation":True,
-                            "next":"使用同一数据、划分和指标，分别登记实验后用 mma evidence compare 复核。"},
+                            "next":"先用校准样本诊断失效原因，再冻结方案。用独立样本和相同条件比较，分别登记实验后用 mma evidence compare 复核。"},
         "fallback_method": fallback_method,
         "matched_algorithms": [f"_utils.algorithms.{r}" for r in algo_refs],
         "matched_algorithm_specs": algo_specs,

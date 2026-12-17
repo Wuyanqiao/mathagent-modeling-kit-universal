@@ -369,7 +369,7 @@ def search_figure_templates(
 
     scored: list[tuple[float, dict[str, Any]]] = []
     for tpl in templates:
-        if choices.get("diagram_engine") == "drawio" and "drawio" not in tpl.get("engines", []):
+        if choices.get("diagram_engine") in ("drawio", "tikz", "ai-schematic") and choices["diagram_engine"] not in tpl.get("engines", []):
             continue
         if pinned and tpl["id"] not in pinned:
             continue
@@ -1308,7 +1308,7 @@ def _plot_defaults():
     return module
 
 
-def _rendering_plan(spec: dict[str, Any] | None, figure_name: str = "") -> dict[str, Any]:
+def _rendering_plan(spec: dict[str, Any] | None, figure_name: str = "", workspace: Path | None = None) -> dict[str, Any]:
     """Read only confirmed answers, especially for target-specific comparisons."""
     from . import intake, visual
 
@@ -1352,7 +1352,9 @@ def _rendering_plan(spec: dict[str, Any] | None, figure_name: str = "") -> dict[
     prefs.setdefault("illustration_style", "auto")
     prefs.setdefault("journal_profile", "preset_auto")
     if prefs["journal_profile"] != "preset_auto":
-        prefs["journal_width_in"] = _plot_defaults().publisher_width_in(prefs["journal_profile"])
+        renderer = _plot_defaults()
+        prefs["requested_journal_width_in"] = renderer.publisher_width_in(prefs["journal_profile"])
+        prefs["journal_width_in"] = renderer.project_publisher_width_in(prefs["journal_profile"], workspace)
     if spec:
         prefs["figure_reference"] = _reference_policy(answers)
         if prefs.get("figure_language", "follow_preset") == "follow_preset":
@@ -1470,7 +1472,7 @@ def plan_figure_pack(
 
     spec = config.project_spec(workspace)
     try:
-        plan = _rendering_plan(spec, figure_name)
+        plan = _rendering_plan(spec, figure_name, workspace)
     except ValueError as exc:
         return {"ok": False, "error": str(exc), "unresolved_selections": {"figures": [str(exc)]}}
     single = plan.get("figure_layout") == "single_panel_only"
@@ -1511,10 +1513,14 @@ def plan_figure_pack(
 
     references = _selected_references(plan, cns_res.get("items", []), domain)
     pinned_templates = plan.get("diagram_templates", [])
-    tpl_res = search_figure_templates(
-        "" if pinned_templates else f"{query} {cfg['diagram_query']}", scene="" if pinned_templates else scene,
-        palette=plan["resolved_diagram_palette"], limit=len(pinned_templates) or 3, workspace=workspace,
-    )
+    tpl_res = {}
+    if plan.get("diagram_engine") == "tikz":
+        plan["diagram_hint"] = "按已确认版心编写 TikZ 源码，图中文字沿用论文字体。编译后核对标签、箭头、印刷字号和边界。"
+    elif plan.get("diagram_engine") != "ai-schematic":
+        tpl_res = search_figure_templates(
+            "" if pinned_templates else f"{query} {cfg['diagram_query']}", scene="" if pinned_templates else scene,
+            palette=plan["resolved_diagram_palette"], limit=len(pinned_templates) or 3, workspace=workspace,
+        )
     pal = _recommended_project_palette(spec, workspace, disc)
     is_cns = bool(pal and pal.get("roles"))
     target = plan.get("figure_plan", {})
@@ -1523,6 +1529,10 @@ def plan_figure_pack(
         data_profile=target.get("data_profile"), series_count=target.get("series_count"),
         background="#F7F8FA" if plan.get("figure_style_custom", {}).get("bg") == "graytint" else "#FFFFFF",
     )
+    if plan.get("journal_width_in") and plan["journal_width_in"] < plan["requested_journal_width_in"]:
+        review.setdefault("warnings", []).append(
+            f"期刊目标宽度 {plan['requested_journal_width_in']:.3f} in 超出版心，"
+            f"按当前可用栏宽 {plan['journal_width_in']:.3f} in 估计插图字号。")
     if figure_name:
         manifest = f"- {figure_name} — {target.get('purpose', query)}"
         if plan["figure_types"] == ["auto"]:

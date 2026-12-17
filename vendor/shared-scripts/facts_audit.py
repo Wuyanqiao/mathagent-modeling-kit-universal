@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 import sys
+import ast
 import os
 import re
 import json
@@ -33,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paper_source_scope import active_sources, strip_comments
+from claim_code_check import _code_only
 
 
 try:
@@ -88,9 +90,10 @@ WHITELIST = {0, 1, 2, 3, 4, 5, 10, 100, 1000, 60, 24, 0.5, 1.5, -1}
 def compute_source_hash(file_path) -> str:
     """计算文件 sha256，作为防篡改证据。"""
     p = Path(file_path)
-    if not p.exists():
+    if not p.is_file():
         return ''
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+    with p.open('rb') as source:
+        return hashlib.file_digest(source, 'sha256').hexdigest()
 
 
 def _cn_numeral(s: str):
@@ -217,18 +220,18 @@ def _result_source_paths(results_path='results.json'):
     """Return existing authoritative result files in stable priority order."""
     candidates = []
     rp = Path(results_path)
-    if rp.exists():
+    if rp.is_file():
         candidates.append(rp)
-    candidates.extend(Path(alt) for alt in (
-        'figures/all_results.json', 'figures/results.json',
-    ))
-    fig = Path('figures')
+    result_dir = rp if rp.is_dir() else rp.parent / 'results'
+    candidates.extend(sorted(result_dir.glob('*.json')))
+    fig = rp.parent / 'figures'
+    candidates.extend([fig / 'all_results.json', fig / 'results.json'])
     if fig.is_dir():
         candidates.extend(sorted(fig.glob('problem_*_results.json')))
     result = []
     seen = set()
     for path in candidates:
-        if not path.exists():
+        if not path.is_file():
             continue
         try:
             key = path.resolve()
@@ -246,7 +249,7 @@ def _load_result_objects(results_path='results.json'):
     loaded = []
     for path in _result_source_paths(results_path):
         try:
-            loaded.append((path, json.loads(path.read_text(encoding='utf-8'))))
+            loaded.append((path, json.loads(path.read_text(encoding='utf-8-sig'))))
         except Exception:
             continue
     return loaded
@@ -255,7 +258,7 @@ def _load_result_objects(results_path='results.json'):
 def _load_results_sources(results_path='results.json'):
     """统一加载所有权威结果 JSON，返回 (拼接 JSON 字符串, 数字集合)。
 
-    数据源顺序：根 results.json + figures/all_results.json + figures/results.json
+    数据源顺序：根 results.json + results/*.json + figures/all_results.json + figures/results.json
     + 所有 figures/problem_*_results.json（逐问题全精度真值）。
 
     ⛔ 关键：字面匹配(用返回的字符串)与容差匹配(用返回的数字集合)必须共用这同一批数据源——
@@ -527,6 +530,11 @@ def _attachment_numbers(path: Path):
 def _attachment_support(facts: dict, root='user_data'):
     """数字 → 点名它的附件列表（条目 source 字段指向 user_data 下的文件；子条目继承父条目的 source）。"""
     files = _user_data_files(root)
+    for entry in (facts.get('_meta') or {}).get('source_files', []):
+        if isinstance(entry, dict) and entry.get('path'):
+            path = Path(entry['path'])
+            if path.is_file() and path not in files:
+                files.append(path)
     claims = {}
     if not files:
         return claims
@@ -609,6 +617,21 @@ _OCR_RULE_NOTE = (
     + '、'.join(_fmt_num(v) for v in sorted(WHITELIST)) + ' 不参与比较')
 
 
+def _source_text(path: Path) -> str:
+    """Never decode an attachment container as UTF-8. Spreadsheet cells have their own reader."""
+    suffix = path.suffix.lower()
+    if suffix == '.pdf':
+        return _pdf_text_layer_text(path)
+    if suffix not in _ATTACHMENT_TEXT_SUFFIXES | {'.tex', '.rst', '.html', '.xml', '.yaml', '.yml', ''}:
+        return ''
+    with path.open('rb') as stream:
+        header = stream.read(1024)
+        if b'\x00' in header or header.startswith((b'%PDF-', b'PK\x03\x04', b'\xd0\xcf\x11\xe0')):
+            return ''
+        stream.seek(0)
+        return stream.read().decode('utf-8-sig')
+
+
 def _verified_source_texts(facts: dict) -> list:
     """_meta.source_files 里哈希一致的原文（从第一个「## 第 N 页」起）及同名原 PDF 的文本层。"""
     texts = []
@@ -622,8 +645,10 @@ def _verified_source_texts(facts: dict) -> list:
         if declared and compute_source_hash(path) != declared:
             continue
         try:
-            text = Path(path).read_text(encoding='utf-8')
-        except Exception:
+            text = _source_text(Path(path))
+            if not text:
+                continue
+        except (OSError, UnicodeError):
             continue
         first_page = re.search(r'(?m)^## 第 \d+ 页\s*$', text)
         texts.append(text[first_page.start():] if first_page else text)
@@ -704,7 +729,7 @@ def audit_facts_against_ocr(facts: dict, stage: str = 'prob') -> list:
     for src in declared:
         path = src.get('path', '')
         declared_hash = src.get('sha256', '')
-        if not Path(path).exists():
+        if not Path(path).is_file():
             fails.append(f'{upstream_sev} source_files 声明的 {path} 不存在（OCR 文件被删？路径写错？）')
             continue
         actual = compute_source_hash(path)
@@ -723,7 +748,13 @@ def audit_facts_against_ocr(facts: dict, stage: str = 'prob') -> list:
     source_texts = []
     for fp in valid_paths:
         try:
-            text = Path(fp).read_text(encoding='utf-8')
+            path = Path(fp)
+            text = _source_text(path)
+            if not text:
+                if path.suffix.lower() not in {'.xlsx', '.xlsm', '.xls', '.docx'}:
+                    fails.append(f'⚠ {fp} 无可读取文本层，请提供已核对的文本或 OCR 结果')
+                # Values from named spreadsheets are checked against the actual cells below.
+                continue
             # 图像识别结果的开头是系统写的说明（原文页数、识别成功页数、核对计数），不是原文：
             # 只从第一个"## 第 N 页"起抽数字，免得恰好等于这些计数的编造值过闸
             first_page = re.search(r'(?m)^## 第 \d+ 页\s*$', text)
@@ -990,31 +1021,40 @@ def audit_quote_alignment(facts: dict) -> list:
     return fails
 
 
+def _numeric_literals(node):
+    """Inspect executable Python values only, keeping signs and excluding calendar arguments."""
+    if isinstance(node, ast.Call):
+        name = getattr(node.func, 'id', None) or getattr(node.func, 'attr', None)
+        if name in {'date', 'datetime', 'Timestamp'}:
+            return
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        if isinstance(node.operand, ast.Constant) and type(node.operand.value) in (int, float):
+            yield node.lineno, ast.literal_eval(node)
+            return
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        yield node.lineno, node.value
+    for child in ast.iter_child_nodes(node):
+        yield from _numeric_literals(child)
+
+
 def audit_code_against_facts(facts: dict, code_dir='code') -> list:
-    """扫 code/*.py 数字字面量，找不到 facts 来源的标为可疑虚构。"""
+    """扫 code/*.py 的数字字面量，排除注释、日期、字符串与文档示例。"""
     p = Path(code_dir)
-    if not p.exists():
-        return []
     fact_nums = extract_numbers_from_facts(facts)
     susp = []
-    for f in p.rglob('*.py'):
+    for f in sorted(p.rglob('*.py')):
         try:
-            for i, line in enumerate(f.read_text(encoding='utf-8').splitlines(), 1):
-                s = line.strip()
-                if s.startswith('#') or s.startswith('//') or s.startswith('import') or s.startswith('from'):
+            source = f.read_text(encoding='utf-8-sig')
+            lines = source.splitlines()
+            for i, literal in _numeric_literals(ast.parse(source)):
+                v = float(literal)
+                if v in WHITELIST or round(v, 4) in fact_nums:
                     continue
-                for m in NUM_RE.finditer(line):
-                    try:
-                        v = float(m.group(1))
-                    except ValueError:
-                        continue
-                    if v in WHITELIST or round(v, 4) in fact_nums:
-                        continue
-                    susp.append(f'⚠ {f.relative_to(p.parent)}:{i} 值={v} {s[:80]}')
-                    if len(susp) >= 20:
-                        return susp
-        except Exception:
-            pass
+                susp.append(f'⚠ {f.relative_to(p.parent)}:{i} 值={v} {lines[i - 1].strip()[:80]}')
+                if len(susp) >= 20:
+                    return susp
+        except (SyntaxError, OSError, UnicodeError, OverflowError) as exc:
+            susp.append(f'⚠ {f} 无法审计数字字面量: {exc}')
     return susp
 
 
@@ -1028,7 +1068,7 @@ def audit_figure_scripts(fig_dir='figures') -> list:
     SAFE_KW = ('xticks', 'yticks', 'xlim', 'ylim', 'colors=', 'bbox_to_anchor', 'figsize', 'gridspec')
     for f in p.glob('*.py'):
         try:
-            for i, line in enumerate(f.read_text(encoding='utf-8').splitlines(), 1):
+            for i, line in enumerate(_code_only(f.read_text(encoding='utf-8-sig')).splitlines(), 1):
                 s = line.strip()
                 if s.startswith('#'):
                     continue
@@ -1195,7 +1235,7 @@ def audit_modeling_vs_code(facts: dict, report_path='MODELING_REPORT.md', code_d
     all_code = ''
     for f in cp.rglob('*.py'):
         try:
-            all_code += '\n' + f.read_text(encoding='utf-8')
+            all_code += '\n' + _code_only(f.read_text(encoding='utf-8-sig'))
         except Exception:
             pass
 
@@ -1462,10 +1502,8 @@ def audit_params_py_enforced(code_dir='code') -> list:
     """Step 3 强制检查：code/params.py 必须存在且其他 .py 必须 from params import。"""
     fails = []
     p = Path(code_dir)
-    if not p.exists():
-        return []
     params_py = p / 'params.py'
-    if not params_py.exists():
+    if not params_py.is_file():
         fails.append('⛔ code/params.py 不存在（参数密集型题目必须生成，从 PROBLEM_FACTS.json 自动展开）')
         return fails
     # 其他 .py 必须 import params
@@ -1473,8 +1511,13 @@ def audit_params_py_enforced(code_dir='code') -> list:
     no_import = []
     for f in other_py:
         try:
-            txt = f.read_text(encoding='utf-8')
-            if 'from params' not in txt and 'import params' not in txt:
+            tree = ast.parse(f.read_text(encoding='utf-8-sig'))
+            if not any(
+                (isinstance(n, ast.ImportFrom) and (n.module or '').split('.')[-1] == 'params')
+                or (isinstance(n, (ast.Import, ast.ImportFrom)) and
+                    any(alias.name.split('.')[-1] == 'params' for alias in n.names))
+                for n in ast.walk(tree)
+            ):
                 no_import.append(f.name)
         except Exception:
             pass
@@ -1598,18 +1641,13 @@ def audit_figure_data_source(fig_dir='figures') -> list:
         return []
     for f in p.glob('*.py'):
         try:
-            txt = f.read_text(encoding='utf-8')
-            # 去掉注释行后再判断（防止注释里出现 json.load 把审计骗过去）
-            non_comment = '\n'.join(
-                line for line in txt.splitlines()
-                if not line.strip().startswith('#')
-            )
+            non_comment = _code_only(f.read_text(encoding='utf-8-sig'))
             # 排除明显不需要读 JSON 的脚本（如生成示意图、坐标轴示例）
             if 'plt.plot' not in non_comment and 'plt.scatter' not in non_comment \
                     and 'plt.bar' not in non_comment and 'plt.hist' not in non_comment:
                 continue
             # 必须含 json.load( 或 read_json( 或 pd.read_csv(（带括号，是函数调用而非字面文字）
-            if 'json.load(' not in non_comment and 'read_json(' not in non_comment \
+            if 'json.load(' not in non_comment and 'json.loads(' not in non_comment and 'read_json(' not in non_comment \
                     and 'pd.read_csv(' not in non_comment and 'np.load(' not in non_comment:
                 fails.append(f'⚠ {f.name} 含绘图代码但未从 JSON/CSV 读数据（疑似硬编码数据）')
                 if len(fails) >= 20:
@@ -1713,6 +1751,11 @@ def run_audit(stage='full') -> int:
         if not fails:
             print('  ✅ 通过 / MODELING_REPORT.md 暂未生成')
         all_fails.extend(fails)
+
+    if facts and stage == 'modeling' and not Path('code/params.py').is_file():
+        notice = '⚠ 编码前请根据 PROBLEM_FACTS.json 生成 code/params.py 并导入求解脚本，编码验收将检查参数来源。'
+        print(f'  {notice}')
+        all_fails.append(notice)
 
     # 模块 5-8: code stage 才跑（需要 facts）
     if facts and stage in ('code', 'full'):

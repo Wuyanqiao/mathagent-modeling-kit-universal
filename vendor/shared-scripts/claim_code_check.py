@@ -4,10 +4,12 @@
 METHOD_CLAIMS_MACHINE 的 must/forbid 帮助定位候选函数；缺少签名、
 备选方法、基线和别名均需结合实际调用与能力验收证据核对。
 内置规则覆盖整数规划、队列模拟和一般蒙特卡洛，不混淆它们的适用条件。
-退出码：0=检索完成（可能仍有待核实项）；2=材料不足，未完成核对。
+退出码：0=检索完成（可能仍有待核实项），1=严格模式存在待核实项，2=材料不足。
 """
 from __future__ import annotations
 import sys
+import io
+import tokenize
 import re
 import argparse
 from pathlib import Path
@@ -28,17 +30,32 @@ def _read(p: Path) -> str:
         return ""
 
 
+def _code_only(source: str) -> str:
+    """Keep solver keyword literals, but never count prose, examples or comments as API calls."""
+    tokens = []
+    previous = []
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        kind, value = token.type, token.string
+        if kind == tokenize.COMMENT:
+            continue
+        if kind == tokenize.STRING:
+            keep = previous in (["cat", "="], ["vtype", "="]) and re.fullmatch(
+                r"""['"](?:Integer|Binary|I|B)['"]""", value, re.I)
+            if not keep:
+                token = token._replace(string='""')
+        if kind not in (tokenize.NL, tokenize.INDENT, tokenize.DEDENT):
+            previous = [*previous[-1:], value]
+        tokens.append(token)
+    return tokenize.untokenize(tokens)
+
+
 def _load_code(codedir: Path) -> str:
-    """把 code/ 下所有 .py 拼成一坨源码文本（去掉注释行，避免注释里的词造成误判）。"""
     buf = []
-    if not codedir.is_dir():
-        return ""
     for f in sorted(codedir.rglob("*.py")):
-        for line in _read(f).splitlines():
-            s = line.strip()
-            if s.startswith("#"):        # 整行注释跳过（防注释里写 poisson 骗过检测）
-                continue
-            buf.append(line)
+        try:
+            buf.append(_code_only(_read(f)))
+        except (tokenize.TokenError, SyntaxError) as exc:
+            print(f"  [WARN] {f}: 无法解析代码，未将其计为实现证据 ({exc})")
     return "\n".join(buf)
 
 
@@ -49,7 +66,7 @@ def _load_code(codedir: Path) -> str:
 RULES = [
     {
         "name": "整数规划(整数决策变量)",
-        "claim_kw": [r"整数规划", r"混合整数", r"\bMILP\b", r"\bMIP\b", r"integer program"],
+        "claim_kw": [r"整数规划", r"混合整数", r"(?a:\bMILP\b)", r"(?a:\bMIP\b)", r"integer program"],
         "need_any": [r"LpInteger", r"cat\s*=\s*['\"]Integer['\"]", r"GRB\.INTEGER",
                      r"GRB\.BINARY", r"vtype\s*=\s*['\"]?[IB]", r"integrality\s*=", r"cp_model", r"NewIntVar",
                      r"Bool(ean)?Var", r"LpBinary", r"cat\s*=\s*['\"]Binary['\"]"],
@@ -92,10 +109,31 @@ def _hit_any(patterns, text) -> int:
     return sum(1 for p in patterns if re.search(p, text, re.IGNORECASE))
 
 
+_NEGATION = re.compile(
+    r"(?:并非|并不|并未|没有|不再|未曾|不|未|无须|无需|不必|不需)(?:再|直接|实际|显式|额外|需要|会|使用)*"
+    r"(?:采用|选用|使用|考虑|引入|建立|构建|进行|包含|涉及|需要|依赖|设置|求解|实施|实现|运行|套用|做|用)"
+    r"|避免|绕开|排除|放弃|否决|拒绝|舍弃|而非|而不是|无需|无须|不必|并非"
+    r"|\b(?:avoid(?:s|ed|ing)?|without|instead\s+of|rather\s+than|reject(?:ed|s)?|"
+    r"(?:do(?:es)?|did)n['’]t\s+(?:use|adopt|choose|include|require)|"
+    r"not\s+(?:us(?:e|ing|ed)|adopt(?:ed)?|cho(?:ose|sen)|include[sd]?|require[sd]?|select(?:ed)?))\b",
+    re.I,
+)
+_REJECTED_SUFFIX = re.compile(
+    r"(?:未被(?:采用|选择|使用)|被(?:排除|否决|放弃)|不适用|不予采用|[未不](?:采用|使用)\s*$)"
+    r"|\b(?:was|is|were|are)\s+(?:not\s+(?:used|adopted|selected)|rejected|avoided)\b", re.I,
+)
+
+
 def _active_claim_text(text: str) -> str:
-    # Discard explicitly rejected alternatives, not the selected next clause.
-    return "\n".join(part for part in re.split(r"[。；;，,\n]", text)
-                     if not re.search(r"未采用|不采用|未使用|不使用|不考虑|放弃|否决|不选用|not\s+(?:use|adopt)|rather than", part, re.I))
+    """Drop rejected alternatives while retaining affirmative clauses on either side."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    active = []
+    for clause in re.split(r"[。；;，\n！？!?]|,(?!\d{3}\b)|\.(?=\s|$)|但(?:是)?|然而|改用|改为|转而|而采用|而使用|"
+                           r"\b(?:but|however)\b", text, flags=re.I):
+        if _REJECTED_SUFFIX.search(clause):
+            continue
+        active.append(_NEGATION.split(clause, maxsplit=1)[0])
+    return "\n".join(active)
 
 
 def _safe_search(pat: str, text: str) -> bool:
@@ -163,10 +201,11 @@ def main() -> int:
         return 2
 
     # 关键词命中/缺失都不是语义证明（基线、对照、封装函数都会造成两类误判），
-    # 所以本脚本只产出 WARN 候选证据，不返回 1；方法是否真实现由能力验收的运行证据判定。
+    # 普通模式仅提示，严格模式要求复核。实际实现由能力验收的运行证据判定。
     warns, checked = [], 0
+    active_claims = _active_claim_text(claim_text)
     for rule in RULES:
-        claimed = _hit_any(rule["claim_kw"], _active_claim_text(claim_text))
+        claimed = _hit_any(rule["claim_kw"], active_claims)
         if not claimed:
             continue                      # 没声称这类方法 → 不检查（宁漏勿误的第一道门）
         checked += 1

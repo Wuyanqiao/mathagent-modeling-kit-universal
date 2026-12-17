@@ -1,8 +1,9 @@
 # Mermaid Diagram Generator
 
+> 逐图计划优先。先核对 `.mh/figure_plan.json` 的 `figures`，按目标使用已确认的类型和总数。没有点名的目标只出一版。下文 `figure_variants` 与 `variant_targets` 只适用于没有逐图计划的旧项目。
 > **Startup Confirmation Gate & Cross-Agent Compatibility Note (MathAgent Modeling Kit)**:
 > - **Resumed initialized project**: First check `.mh/writing_spec.json`. If it exists with `intake.confirmed == true`, strictly follow the saved plan (`preset`, `diagram_engine`, `figure_language`, `figure_variants`, `variant_targets`, etc.) without re-asking from scratch.
-> - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (bundled 254+ pkg scientific runtime); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
+> - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (check the local runtime and dependencies with `mma doctor`); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
 
 Generate high-quality Mermaid diagram code based on user requirements, with file output and verification.
 

@@ -4,9 +4,10 @@
 
 ## 先看范围，再选参与程度
 
-新任务先取 `get_startup_checklist` 和 `get_credential_guide`，需要单项细节时用 `browse_capabilities` 或 `browse_figure_gallery`。命令行可使用以下只读命令。
+完整竞赛先取 `get_startup_checklist(summary=true)` 和 `get_credential_guide`，需要单项细节时用 `browse_capabilities` 或 `browse_figure_gallery`。命令行可使用以下只读命令。
 
 ```sh
+mma intake --summary
 mma intake --json
 mma config list
 mma capabilities modeling --limit 10
@@ -54,7 +55,7 @@ mma capabilities --check
 
 ### 读懂图库里的数量
 
-274 条配方各有独立绘图示例和本地缩略图。运行 `python benchmarks/render_gallery.py` 可逐条用演示数据绘制并检查非空画布。追加 `--thumbnails 新目录` 可重新导出全部 WebP。测试还会忽略随机种子和导出文件名比较语法树。选用多个候选时仍须根据真实数据区分图型、数据编码与表达目的。
+274 条配方各有独立绘图示例和本地缩略图。选用多个候选时仍须根据真实数据区分图型、数据编码与表达目的。
 
 期刊配方 `journal #149` 至 `journal #156` 分别演示空间点阵、国内投影、双层图和全球点位。世界地图可在工作区提供 `data/world_countries.geojson` 或 `data/world_land.geojson`。输入为经纬度坐标，分国着色需有匹配的 ISO_A3 等代码。缺少边界时显示带说明的经纬网和点位。示例点位和数值只用于演示，正式制图需使用已核对的地理数据及边界。
 
@@ -83,6 +84,34 @@ mma workflow audit
 
 `.mh/confirmed_plan.md` 和同名 JSON 保存确认单。`execution_plan.json`、`task_graph.json` 和 `state.json` 分别记录验收规则、依赖关系和执行状态。`checkpoints/` 与 `handoff.md` 用于换人续跑。输入与产物的摘要变化会标记受影响任务。已失效的上游应先复核。工作流约束通过套件认领的任务，宿主仍负责执行脚本、分派代理及停止旧进程。文件系统没有被强制锁成只读。旧工作区需先核对已有确认单，再用 `mma workflow initialize` 建立兼容计划。更换配置前先确认差异。
 
+## 逐问确定验证方式
+
+启动时提供用户给出的题面和数据目录。确认前只做有限的只读抽样，不能把 preflight 当成完整数据审计。检查题面识别出的提交文件、工作表及模拟条件。遇到扫描件、专有格式、规则版本不明等情况，把须核实的具体问题列给用户。给建议前先解释影响，明确采用后才能填入 accepted_groups 或 accepted_fields。
+
+例如两问任务，可把以下片段合入已有答案。保留未解决的问题，展示最终确认单前不要设置 confirmed。
+
+```json
+{
+  "problem_scope": "1,2",
+  "subproblem_plans": {
+    "q1": {"validation":"proof","baseline":"exempt","reason":"推导充分条件，需独立检查边界与反例"},
+    "q2": {"validation":"paired_forecast","baseline":"strict_arena"}
+  }
+}
+```
+
+[总控步骤](skills/pack-modeling-core/math-modeling-orchestrator/references/full-workflow.md)说明开工、选图与恢复方式。[验算指南](skills/pack-modeling-core/math-modeling-orchestrator/references/verification.md)说明各类验证文件、正式测试日志和数值绑定。用 `mma evidence verify --payload verify.json` 在工作区复核。先看反例和警告，再决定能写到哪一步。同一组观测的误差比较无法证明模型普遍更好。
+
+## 验证方案是否有独立贡献
+
+问卷中 model_depth=advanced 表示预先逐问登记假设、对照和有实际意义的改进门槛。model_preference=innovation 还需核验消融和不利工况。混合题可在 subproblem_plans 下给单问指定 contribution 为 comparison 或 ablation。证明题可按已确认的理由免除基准。普通项目没有强制增加设计表。
+
+1. 先用 `mma model recommend` 取研究思路。看清假设、强参照和反例条件。必要时指定模型域，避免把问题中的一个词当成建模目标。
+若选择精确证书，建模阶段锁定待证命题。选择模型发现或强参照回测时，先确认留出策略，开发数据完成选式后再提供最终观测。独立验证证据须与同一问的实际对照关联。正式模式下由用户核对原始回执，归档模式仅能检查现有日志。
+
+2. 参考 [研究设计指南](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md)，用校准集运行 `mma evidence diagnose --payload diagnose.json`，在 modeling 阶段用 `mma evidence design` 核对 MODEL_DESIGN.json。求解前固定主指标、对照与改动。
+3. 按 `mma evidence help` 的 innovation 示例登记逐次输出，并在独立案例上 compare。提交给 design 的 payload 为 `{"final":true}` 时，将以完成的比较复查改进方向、对照编号和改进门槛。未达标也要保留实测结果。用 quality 检查论文主张。
+
 ## 从原始输入核对到论文
 
 用 `mma evidence help` 查看可执行参数示例。对应 MCP 为 `manage_evidence`。登记时通过 `--payload` 提交各步骤的 JSON。
@@ -93,25 +122,4 @@ mma workflow audit
 4. 按 `.mh/writing_plan.json` 组织论文。参考范文仅读取结构，PDF 无书签等情形需人工核对。用 review 核对本地论文与文献记录，另行确认原文真实性、数学论证与赛制要求。
 5. 交付前检查 `mma workflow audit`。缺失的比较、图表、审批、审稿或强制验收不能当成已完成。不要将未复核的数字或未经用户选择的候选写入最终稿。
 
-开发者改动能力定义后，运行 `python scripts/build_capabilities.py` 更新目录和 总控入口中的任务表和公共约定，再用 `mma capabilities --check` 和 `python -m pytest -q tests` 验证。历史赛题验证范围见[离线回归说明](benchmarks/contest_cases/README.md)。
-
-## 怎样复验
-
-在解压目录运行下面的命令。整库渲染只运行套件内置示例，需具备完整的绘图依赖与中文字体。
-
-```powershell
-.\mma.cmd capabilities --check
-.\runtime\python\python.exe -B -m pytest -q tests
-.\runtime\python\python.exe -B benchmarks/render_gallery.py
-.\mma.cmd setup --check
-```
-
-| 验收范围 | 判定依据 |
-|---|---|
-| 接口一致 | 启动字段、CLI、MCP 参数、图库、技能说明和生成目录之间的缺口列表为空 |
-| 全库绘图 | 逐项读取代码，使用本地绘图函数完成小尺寸 Agg 渲染，输出非空画面。独立核对缩略图格式、解码和尺寸。印刷尺寸、文字避让和投稿规范需另验 |
-| 写入权限 | 只有被点名的图允许多个图型，旧凭据不可提交，未授权的外部操作和跨任务写入在对应测试中应被拒绝 |
-| 离线预测 | [代码交付测试](tests/test_offline_delivery_v2.py) 从八期合成序列的前五期预测后三期，独立复算基准和改进误差，走完所选阶段。改动原始文件后原交付应失效 |
-| 案例和文档 | [历史题测试](tests/test_contest_cases_v2.py) 覆盖两道第一问。[统计与科学计算测试](tests/test_science_cases_v2.py) 使用可核对数据。[编译测试](tests/test_document_delivery_v2.py) 编译中英文短样稿并读回 PDF。实际论文另需安装相应模板依赖 |
-
-复核一条配方可用 `python benchmarks/render_gallery.py "journal #79"`。加 `--thumbnails 新目录` 可以另存示例缩略图。更新随包缩略图时调用 `scripts.build_recipe_thumbnails.refresh_index()` 同步目录版本与图像尺寸，再运行 `tests/test_recipe_thumbnails.py`。这些命令不会向竞赛项目写入候选图。
+开发者改动能力定义后，运行 `python scripts/build_capabilities.py` 更新目录和总控入口，再用 `mma capabilities --check` 核对。

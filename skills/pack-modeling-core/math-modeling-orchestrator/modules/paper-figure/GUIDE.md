@@ -1,9 +1,10 @@
 # Paper Figure: Publication-Quality Figure Generation
 
+> 逐图计划优先。先核对 `.mh/figure_plan.json` 的 `figures`，按目标使用已确认的类型和总数。没有点名的目标只出一版。下文 `figure_variants` 与 `variant_targets` 只适用于没有逐图计划的旧项目。
 > **Startup Confirmation Gate & Cross-Agent Compatibility Note (MathAgent Modeling Kit)**:
 > - **Resumed initialized project**: First check `.mh/writing_spec.json`. If it exists with `intake.confirmed == true`, strictly follow the saved plan (`preset`, `figure_style`, `figure_palette`, `figure_language`, `figure_layout`, `figure_format`, `figure_types`, `figure_variants`, `variant_targets`, `ai_diagram_opt_in`, `vision_qc_mode`, `fast_mode`, etc.) without re-asking from scratch.
-> **开工前展示图库选择**。全新任务按总控 §0.4 第 3 批执行。用 `mma figure catalog` 展开所有适用目录，主动在对话展示 `browse_figure_gallery(section="styles", include_images=true)` 和 `browse_figure_gallery(section="palettes", include_images=true, limit=54)` 的离线编号样图。版式每排两项，色卡每排三套，从 01 逐行自左向右。按名称、编号或行列把选择映射为条目 ID 并回显。其余目录可用 `query` 检索、`next_offset` 翻页。开工前不联网、不生成赛题结果图。续跑按已确认配置执行。
-> - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (bundled 254+ pkg scientific runtime); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
+> **开工前展示图库选择**。全新任务按总控的数据图和图示确认步骤执行。用 `mma figure catalog` 展开所有适用目录，主动在对话展示 `browse_figure_gallery(section="styles", include_images=true)` 和 `browse_figure_gallery(section="palettes", include_images=true, limit=54)` 的离线编号样图。版式每排两项，色卡每排三套，从 01 逐行自左向右。按名称、编号或行列把选择映射为条目 ID 并回显。其余目录可用 `query` 检索、`next_offset` 翻页。开工前不联网、不生成赛题结果图。续跑按已确认配置执行。
+> - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (check the local runtime and dependencies with `mma doctor`); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
 
 Generate figures and tables from data: **$ARGUMENTS**
 
@@ -46,7 +47,7 @@ plot_utils functions: `setup_style`, `save_fig`, `set_paper_placement` (supports
 
 **Figure references**
 - Read the confirmed plan with `mma figure recommend "<subject>" --workspace .` or `plan_figure_pack(workspace=...)`. Keep `figure_types`, `figure_layout`, `figure_roles` and the specified variant count.
-- Cover the planned `[RESULT]`, `[COMPARE]` and `[VALIDATE]` evidence for each modeling subproblem. Combine views only when `figure_layout` allows it. The selected alternative replaces the target figure in the manuscript.
+- Select views by purpose. Only triplet_required and triplet_plus_eda require [RESULT], [COMPARE] and [VALIDATE]. Respect the confirmed figure_layout and per-figure totals.
 - Follow `reference_domain` and `reference_ids` in the confirmed plan. With `figure_reference=none`, skip reference retrieval and use only the requested recipes or templates. With `offline_gallery`, keep all lookups local. Fetch online CNS references only for an explicit request with `cns_contact_sheet` enabled.
 - Use the selected data palette. A reference image never overrides an explicit palette or the diagram style.
 

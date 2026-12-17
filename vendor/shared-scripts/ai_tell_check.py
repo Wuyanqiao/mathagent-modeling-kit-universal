@@ -23,7 +23,7 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paper_source_scope import active_sources, strip_comments
+from paper_source_scope import active_sources
 
 # ⛔ 强制 UTF-8 输出：Windows 控制台默认 GBK，重定向到文件后中文与 ❌ 变成 GBK 字节，
 #    调用方用 grep 按 UTF-8 找就全落空（实测 writing_check.sh 因此只打印提示、丢了明细）。
@@ -168,41 +168,34 @@ EXCLUDE_NAME = re.compile(
 
 
 def find_targets(args_paths, source_format="auto"):
-    if args_paths:
-        return [Path(p) for p in args_paths if Path(p).is_file()]
-    if source_format == "markdown":
-        return [Path("paper/main.md")] if Path("paper/main.md").is_file() else []
-    if source_format == "latex":
-        return active_sources(Path("paper"))
-    # ⛔ 有 paper/ 就【只】扫 paper/，不要回落到根目录：
-    #    根目录散落着 _format_reference.md、_s123.md 这类工作文件，
-    #    它们本就该用工程语汇，扫了全是误报（实测踩到）。
-    paper_mode = Path("paper").is_dir()
-    if paper_mode and Path("paper/main.tex").is_file():
-        return active_sources(Path("paper"))
-    if paper_mode and Path("paper/main.md").is_file():
-        return [Path("paper/main.md")]
-    dirs = [Path("paper")] if paper_mode else [Path(".")]
-    out = []
-    for d in dirs:
-        if not d.is_dir():
-            continue
-        for pat in ("*.md", "*.tex"):
-            iterator = d.rglob(pat) if paper_mode else d.glob(pat)
-            for f in sorted(iterator):
-                # ⛔ 排除 _ 开头的临时/工作文件（_writing_context.md、_s123.md 等）
-                # paper/ 内的 2_analysis.tex 等是合法正文，不得因文件名含 ANALYSIS 被误跳过。
-                if f.name.startswith("_") or (not paper_mode and EXCLUDE_NAME.search(f.name)):
-                    continue
-                out.append(f)
-    # 去重保序
-    seen, uniq = set(), []
-    for f in out:
-        k = f.resolve()
-        if k not in seen:
-            seen.add(k)
-            uniq.append(f)
-    return uniq
+    """Accept individual files, a paper directory or a workspace root."""
+    def sources(path):
+        if path.is_file():
+            if source_format == "auto" or path.suffix.lower() in (
+                    (".md", ".markdown") if source_format == "markdown" else (".tex",)):
+                yield path
+            return
+        if not path.is_dir():
+            return
+        paper = path / "paper" if (path / "paper").is_dir() else path
+        if source_format == "latex" or (source_format == "auto" and (paper / "main.tex").is_file()):
+            yield from active_sources(paper)
+        elif (paper / "main.md").is_file():
+            yield paper / "main.md"
+        elif source_format == "auto":
+            # Pre-assembly drafts only. Once a main exists, ignore old drafts.
+            inside_paper = paper.resolve().name == "paper"
+            for pat in ("*.md", "*.tex"):
+                files = paper.rglob(pat) if inside_paper else paper.glob(pat)
+                for f in sorted(files):
+                    if not f.name.startswith("_") and (inside_paper or not EXCLUDE_NAME.search(f.name)):
+                        yield f
+
+    unique = {}
+    for item in args_paths or ["."]:
+        for source in sources(Path(item)):
+            unique.setdefault(source.resolve(), source)
+    return list(unique.values())
 
 
 def strip_noscan(text: str, *, markdown: bool = False) -> str:
@@ -214,18 +207,27 @@ def strip_noscan(text: str, *, markdown: bool = False) -> str:
     def blank(m):
         return re.sub(r"[^\n]", " ", m.group(0))
 
-    # ⛔ 先挖【更长的围栏】：Markdown 允许 ```` 包裹 ```，若先挖 ``` 会把外层拆散，
-    #    残留的内层内容被当成正文（对抗测试实测误报）。从 6 个反引号往下试。
-    for n in range(6, 2, -1):
-        f = "`" * n
-        text = re.sub(re.escape(f) + r".*?" + re.escape(f), blank, text, flags=re.S)
-    for n in range(6, 2, -1):
-        f = "~" * n
-        text = re.sub(re.escape(f) + r".*?" + re.escape(f), blank, text, flags=re.S)
-    # 未闭合围栏：从起始处挖到文末（否则后面全被当正文，或反之）
-    text = re.sub(r"(?m)^\s*(?:`{3,}|~{3,}).*\Z", blank, text, flags=re.S)
+    if markdown:
+        # Only a line consisting of the same marker, at least as long, closes
+        # a fence. Code may itself contain a string with three backticks.
+        lines = text.splitlines(keepends=True)
+        fence = ""
+        for index, line in enumerate(lines):
+            stripped = line.strip()
+            if fence:
+                if stripped.startswith(fence) and not stripped.strip(fence[0]):
+                    fence = ""
+            elif opener := re.match(r"^(?:\x60{3,}|~{3,})", stripped):
+                fence = opener[0]
+            elif re.fullmatch(r"\x60(?:python|py|r|matlab|cpp|c\+\+|java|julia|sql|bash|json)", stripped, re.I):
+                # Same single-marker listing repaired by docx_export.
+                fence = chr(96)
+            else:
+                continue
+            lines[index] = re.sub(r"[^\n]", " ", line)
+        text = "".join(lines)
     text = re.sub(
-        r"\\begin\{(?P<env>lstlisting|verbatim|minted)\}.*?"
+        r"\\begin\{(?P<env>lstlisting|verbatim\*?|minted|comment)\}.*?"
         r"\\end\{(?P=env)\}",
         blank,
         text,
@@ -246,7 +248,7 @@ def strip_noscan(text: str, *, markdown: bool = False) -> str:
 
 def scan(path: Path, academic: bool = False):
     try:
-        raw = path.read_text(encoding="utf-8", errors="ignore")
+        raw = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return [], [], []
     txt = strip_noscan(raw, markdown=path.suffix.lower() in (".md", ".markdown"))
@@ -279,7 +281,6 @@ def main():
     ap.add_argument("--source-format", choices=("auto", "markdown", "latex"), default="auto")
     a = ap.parse_args()
 
-    academic = academic_workspace()
     targets = find_targets(a.paths, a.source_format)
     if not targets:
         print("⚠ 未找到论文正文文件（paper/*.md 或 paper/sections/*.tex）— 跳过，不阻塞")
@@ -292,7 +293,9 @@ def main():
     print("扫描 %d 个正文文件（已排除代码块/注释/报告类文件）\n" % len(targets))
 
     for f in targets:
-        hard, marks, soft = scan(f, academic)
+        parent = f.resolve().parent
+        paper = next((p for p in (parent, *parent.parents) if p.name == "paper"), parent)
+        hard, marks, soft = scan(f, academic_workspace(paper))
         if not (hard or marks or soft):
             continue
         # Bounded diagnostics must show the actionable defect before a long

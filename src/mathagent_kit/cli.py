@@ -70,6 +70,10 @@ def _format_intake_checklist(intake_doc: dict[str, Any]) -> str:
     if intake_doc.get("summary"):
         lines.append(f"  Summary  : {intake_doc['summary']}")
 
+    confirmation = intake_doc.get("confirmation", {})
+    lines.append("本轮先确认 " + ("、".join(confirmation.get("ask_next", [])) or "请查看校验结果"))
+    for notice in confirmation.get("preflight", {}).get("notices", []):
+        lines.append("  " + notice)
     core_fields = intake_doc.get("core_required_fields") or []
     if core_fields:
         lines.append(
@@ -451,7 +455,10 @@ def _cmd_intake(args: argparse.Namespace) -> int:
     if overrides:
         answers_data = {**(answers_data or {}),**overrides}
     res = intake.describe_intake(answers_data)
-    if args.json:
+    if args.summary:
+        from .startup import conversation
+        _print_json(conversation(res))
+    elif args.json:
         _print_json(res)
     else:
         print(_format_intake_checklist(res))
@@ -825,6 +832,11 @@ def _cmd_model(args: argparse.Namespace) -> int:
             print(f"Error: {res.get('error')}", file=sys.stderr)
             return 1
         print(f"Modeling Recommendation [domain={res['detected_domain']}] for: {res['query']}")
+        for item in (res.get("research_strategy") or {}).values():
+            if item:
+                print("  -", " / ".join(item) if isinstance(item,list) else item)
+        if res["detected_domain"] == "proof":
+            return 0
         bm = res["baseline_method"]
         fb = res["fallback_method"]
         print(f"  Baseline  : {bm['id']} — {bm['name']} ({bm['en']})")
@@ -1000,6 +1012,7 @@ def _cmd_exp(args: argparse.Namespace) -> int:
             args.subproblem,
             primary_metric=args.primary_metric or "",
             lower_is_better=not args.higher_is_better,
+            diagnostic_baseline=args.diagnostic_baseline,
         )
         if args.json:
             _print_json(res)
@@ -1018,7 +1031,7 @@ def _cmd_exp(args: argparse.Namespace) -> int:
         return 0
 
     if act == "promote":
-        res = experiments.promote_experiment(ws, args.run_id, notes=args.notes or "")
+        res = experiments.promote_experiment(ws, args.run_id, notes=args.notes or "", diagnostic_baseline=args.diagnostic_baseline)
         if args.json:
             _print_json(res)
         elif res.get("ok"):
@@ -1078,7 +1091,10 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     if args.json:
         _print_json(res)
         return 0
-    print(f"ModelingJudge Score: {res['total_score']}/{res['max_score']} — {res['grade']}")
+    print(f"ModelingJudge 工程完整度 {res['total_score']}/{res['max_score']} — {res['grade']}")
+    print(res["score_scope"])
+    for issue in res.get("blocking_findings", []):
+        print(f"  [待核对] {issue}")
     for dim, info in res["dimensions"].items():
         notes = f" | {'; '.join(info['notes'])}" if info.get("notes") else ""
         print(f"  {dim:26s}: {info['score']:2d}/{info['max']:2d}{notes}")
@@ -1655,6 +1671,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_in = sub.add_parser("intake", help="Inspect or validate the startup intake checklist (no side effects)")
     sp_in.add_argument("--answers", default="", help="Optional path to a partial or full intake JSON file (or '-' for stdin)")
     sp_in.add_argument("--json", action="store_true")
+    sp_in.add_argument("--summary", action="store_true", help="Only this turn's questions and decision context (JSON)")
     interfaces.add_intake_flags(sp_in)
     sp_in.set_defaults(func=_cmd_intake)
     sp_registry = sub.add_parser("capabilities",help="Read the local capability registry and verify reachability")
@@ -2092,6 +2109,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_ep = exp_sub.add_parser("promote", help="Promote a feasible run_id to official `final` status for its subproblem")
     sp_ep.add_argument("run_id")
     sp_ep.add_argument("--notes", default="")
+    for experiment_parser in (sp_ec, sp_ep):
+        experiment_parser.add_argument("--diagnostic-baseline", default="", help="Explain an infeasible control. Never compute gains against it.")
     sp_ep.add_argument("--workspace", default=".")
     sp_ep.add_argument("--json", action="store_true")
     sp_ep.set_defaults(func=_cmd_exp)
@@ -2110,7 +2129,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_evl = ev_sub.add_parser("list", help="List the 6-domain ModelingBench-Mini benchmark cases")
     sp_evl.add_argument("--json", action="store_true")
     sp_evl.set_defaults(func=_cmd_eval)
-    sp_evr = ev_sub.add_parser("run", help="Evaluate workspace modeling quality on the 6-dimension 100-point ModelingJudge rubric")
+    sp_evr = ev_sub.add_parser("run", help="Report engineering coverage and unresolved delivery evidence")
     sp_evr.add_argument("--workspace", default=".")
     sp_evr.add_argument("--json", action="store_true")
     sp_evr.set_defaults(func=_cmd_eval)

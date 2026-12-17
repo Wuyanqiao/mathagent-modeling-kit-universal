@@ -102,10 +102,12 @@ def _reset_para_state(text):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != '--dry-run']
-    dry = '--dry-run' in sys.argv
-    if not args:
-        print('用法: python normalize_cjk_quotes.py [--dry-run] <file.tex> ...'); sys.exit(1)
+    import argparse
+    parser = argparse.ArgumentParser(description="规范化中文 LaTeX 引号。默认写回指定源文件。")
+    parser.add_argument("--dry-run",action="store_true",help="只报告，不写回。")
+    parser.add_argument("files",nargs="+")
+    options = parser.parse_args()
+    args, dry = options.files, options.dry_run
     grand = 0
     for path in args:
         try:

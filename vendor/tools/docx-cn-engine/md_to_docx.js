@@ -452,6 +452,34 @@ function parseInlineWithMath(text, textStyle, opts) {
   let lastIdx = 0;
   let m;
 
+  // Pair emphasis before math splits the text into runs. Ignore literal stars
+  // inside equations, code, escaped characters and significance annotations.
+  if (text.includes('**') && !opts?.strongParsed) {
+    const free = text.replace(re, token => 'x'.repeat(token.length));
+    const marks = [...free.matchAll(/(?<![\\*])\*\*(?!\*)/g)];
+    let start = 0;
+    for (let i = 0; i + 1 < marks.length; i++) {
+      const a = marks[i].index, b = marks[i+1].index;
+      if (b <= a+2 || /\s/.test(free[a+2]) || /\s/.test(free[b-1])) continue;
+      const sub = (from, to, style) => {
+        if (to <= from) return;
+        parts.push(...parseInlineWithMath(text.slice(from, to), style,
+          {...opts, strongParsed: true, edges: {
+            lead: from > 0 || opts?.edges?.lead, trail: to < text.length || opts?.edges?.trail
+          }}));
+      };
+      sub(start, a, ts);
+      sub(a+2, b, {...ts, bold:true});
+      start = b+2;
+      i++;
+    }
+    if (start) {
+      if (start < text.length) parts.push(...parseInlineWithMath(text.slice(start), ts,
+        {...opts, strongParsed:true, edges:{...opts?.edges, lead:true}}));
+      return parts;
+    }
+  }
+
   const renderMath = renderNativeMath;
 
   const makeTextRun = (txt, extraStyle) => new TextRun({
@@ -743,7 +771,64 @@ function tableFontPtFor(profile) {
   return (profile && profile.table && profile.table.font_size_pt) || 10.5;
 }
 
-function threeLineTable(headers, rows) {
+// Word clips a non-wrapping equation at the cell edge, even with a valid
+// fixed table width. Reserve space for the widest math token in each column.
+// Units here are twips. Estimate Cambria Math at the body size, since Word
+// can ignore a cell's text size on native OMML runs.
+function mathCellWidth(value) {
+  const formula = /\$([^$\n]+)\$|\\\((.*?)\\\)|\\\[(.*?)\\\]/g;
+  const pt = Math.max(tableFontPtFor(PROFILE), PROFILE.body.font_size_pt || 12);
+  let required = 0;
+  for (const [,a,b,c] of String(value).matchAll(formula)) {
+    const visible = (a || b || c || '')
+      .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname|left|right|displaystyle)\b/g, '')
+      .replace(/\\([a-zA-Z]+)/g, 'X').replace(/\\(?:,|;|:|!| )/g, ' ')
+      .replace(/\\%/g,'%').replace(/[{}_^]/g, '');
+    let em = 0;
+    for (const ch of visible) {
+      em += /[\u3000-\u9fff%MW]/.test(ch) ? 1 : /[\s.,]/.test(ch) ? 0.3 :
+        /[+−=\-<>]/.test(ch) ? 1.0 : /[\d]/.test(ch) ? 0.59 : 0.68;
+    }
+    required = Math.max(required, Math.ceil(em * pt * 20) + 280);
+  }
+  return required;
+}
+
+function tableSections(headers, rows) {
+  const available = colBodyWidthTwips();
+  const required = headers.map((header, i) => rows.reduce(
+    (width, row) => Math.max(width, mathCellWidth(row[i])), mathCellWidth(header)));
+  if (!required.some(Boolean)) return [threeLineTable(headers, rows)];
+  const widths = required.map(w => Math.max(w, 4 * 20 * tableFontPtFor(PROFILE) + 180));
+  const groups = [];
+  let chosen = [0], used = widths[0];
+  for (let i = 1; i < headers.length; i++) {
+    if (used + widths[i] > available && chosen.length > 1) {
+      groups.push(chosen);
+      chosen = [0];
+      used = widths[0];
+    }
+    chosen.push(i);
+    used += widths[i];
+  }
+  groups.push(chosen);
+  const blocks = [];
+  for (const [j, indices] of groups.entries()) {
+    const floors = indices.map(i => widths[i]);
+    if (floors.reduce((a,b) => a+b, 0) > available) {
+      throw new Error('DOCX_TABLE_ERROR: ' + indices.map(i => headers[i]).join(' / '));
+    }
+    if (j) {
+      const title = headers.some(h => /[\u4e00-\u9fff]/.test(h)) ? '续表' : 'Table continued';
+      blocks.push(captionParagraph(title + ' (' + (j+1) + '/' + groups.length + ')', true));
+    }
+    const project = row => indices.map(i => row[i]);
+    blocks.push(threeLineTable(project(headers), rows.map(project), floors));
+  }
+  return blocks;
+}
+
+function threeLineTable(headers, rows, floors = null) {
   const colCount = headers.length;
   // ⛔ 双栏时表宽必须锁到单栏栏宽，否则冲破栏界。colBodyWidthTwips 单栏=正文宽（无回归）。
   const tableW = colBodyWidthTwips();
@@ -980,6 +1065,14 @@ function threeLineTable(headers, rows) {
     }
   }
 
+  if (floors) {
+    // Spread the remaining room without taking width away from math cells.
+    const spare = tableW - floors.reduce((a,b) => a+b, 0);
+    const wishes = floors.map((w, i) => Math.max(0, colWidths[i] - w));
+    const total = wishes.reduce((a,b) => a+b, 0);
+    colWidths = floors.map((w, i) => w + Math.floor(spare * (total ? wishes[i]/total : 1/floors.length)));
+    colWidths[colCount-1] += tableW - colWidths.reduce((a,b) => a+b, 0);
+  }
   const tableFontPt = PROFILE.table.font_size_pt;
   const headerBold = PROFILE.table.header_bold !== false;
   const topSize = Math.round(PROFILE.table.top_border_pt * 8);
@@ -1734,7 +1827,12 @@ function parseMarkdown(content, workspace) {
     const rows = [];
     for (const tl of tableLines) {
       // \| 是单元格里的竖线，不是分列（cleanInline 再还原成 |）
-      const cells = tl.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim());
+      const protectedTokens = [];
+      const cells = tl.trim().replace(/^\||(?<!\\)\|$/g, '')
+        .replace(/\$[^$\n]+\$|\\\(.*?\\\)|\x60[^\x60]*\x60/g, token =>
+          '\x00' + (protectedTokens.push(token) - 1) + '\x00')
+        .split(/(?<!\\)\|/)
+        .map(c => c.trim().replace(/\x00(\d+)\x00/g, (_,i) => protectedTokens[i]));
       if (cells.every(c => /^[-:]+$/.test(c))) continue;
       rows.push(cells);
     }
@@ -1747,7 +1845,7 @@ function parseMarkdown(content, workspace) {
       }
       const paddedHeaders = headers.concat(Array(maxCols - headers.length).fill(''));
       const paddedData = dataRows.map(r => r.concat(Array(maxCols - r.length).fill('')));
-      elements.push(threeLineTable(paddedHeaders, paddedData));
+      elements.push(...tableSections(paddedHeaders, paddedData));
       noteAnchor = elements[elements.length - 1];
     }
     tableLines = [];

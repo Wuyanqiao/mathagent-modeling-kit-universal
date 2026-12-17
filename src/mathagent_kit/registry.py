@@ -42,7 +42,7 @@ def _gallery_questions() -> list[dict[str, Any]]:
     families.update({k: gallery.STYLE_LABELS.get(k, k) for k in gallery.renderer().STYLE_FAMILIES})
     goals = gallery.index("recipes").get("fits", [])
     return [
-        question("figure_style_family", "标准学术版式", "选择具体版式，或按工作区自动匹配。", "auto",
+        question("figure_style_family", "标准学术版式", "可直接在 figure_style 选具体版式。仅需细化 academic 时填写，Nature 不使用此项。", "auto",
                  families, section="styles", when="figure_style == academic"),
         question("figure_style_custom", "高级版式", "需要微调边框、网格、线宽、字号、图例或背景吗？"
                  "空对象沿用已选择的版式。Nature 只开放网格和线宽。", {},
@@ -80,7 +80,7 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
         for pid, spec in presets.items()
     }
     bigdata_default = bool(preset_id and presets.get(preset_id, {}).get("bigdata", False))
-    ai_diag_default = "external_if_configured" if diagram_engine == "ai-schematic" else "offline_vector"
+    ai_diag_default = None if diagram_engine == "ai-schematic" else "offline_vector"
 
     return [
         # --- Group 1: task_and_deliverables ---
@@ -143,9 +143,9 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
                 "paper": "主论文成稿（按预设生成 PDF 或 DOCX）",
                 "code": "可复现求解代码与结果 JSON/CSV",
                 "figures": "出版级核心图表与图表报告",
-                "tables": "独立导出三线表 / Markdown/CSV 汇总表",
+                "tables": "独立导出表格至 tables/ 或 output/",
                 "slides_pptx": "可编辑架构/机制图 PPTX",
-                "submission_data": "赛题指定格式结果提交文件（如大数据 CSV/XLSX）",
+                "submission_data": "按指定文件名和格式写入 submission/（如 CSV、XLSX）",
                 "support_zip": "按官方上限整理支撑材料清单",
             },
             "default": ["paper", "code", "figures"],
@@ -173,7 +173,7 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
             "key": "template_path",
             "group": "task_and_deliverables",
             "label": "自定义模板路径 / Template File",
-            "prompt": "选择自定义模板时，请给出本地 LaTeX 主文件 .tex 或 Word 模板 .docx / .dotx 的路径。内置模板无需填写。",
+            "prompt": "自定义模板须为本地 .tex 或 .docx / .dotx。旧版 .doc 格式说明放入 rules_documents，内置模板无需填写路径。",
             "type": "string",
             "required": False,
             "required_without_default": True,
@@ -291,7 +291,7 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
             ],
             "choice_labels": {
                 "classic": "经典稳健模型", "mechanistic": "数学推导与机理优先",
-                "innovation": "有基准和消融验证的创新方案", "ensemble": "多模型融合",
+                "innovation": "从失效原因提出改动，预先登记强参照与阈值，核对独立消融及不利情景", "ensemble": "多模型融合",
                 "efficient": "优先考虑时间与资源成本",
                 "auto_hmml": "按题面 6 维分面自动路由最匹配方法（推荐）",
                 "interpretable_first": "机理/解析/白盒可解释模型优先",
@@ -498,7 +498,7 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
                 "ai-schematic": "AI 概念示意图/机制图（须启用 ai_diagram_opt_in=external_if_configured，严禁画定量数据图）",
             },
             "default": "html",
-            "notes": "如需对比多种图型，请使用 figure_variants 与 variant_targets。",
+            "notes": "有多种候选需求时，先确认各目标图的 figures 配置。",
         },
         {
             "key": "diagram_style",
@@ -541,12 +541,13 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
             "required": True,
             "required_without_default": False,
             "required_when": None,
-            "choices": ["triplet_required", "triplet_plus_eda"],
+            "choices": ["purpose_driven", "triplet_required", "triplet_plus_eda"],
             "choice_labels": {
-                "triplet_required": "每核心子问题必配 [RESULT]+[COMPARE]+[VALIDATE] 三件套 + 技术路线总览（推荐）",
+                "purpose_driven": "依据每问结论与证据选图。证明、表格或公式更清楚时不凑图（推荐）",
+                "triplet_required": "每核心子问题明确要求结果、对比、验证和技术路线图",
                 "triplet_plus_eda": "三件套 + 额外规划专用 [EDA] 数据探索分布图",
             },
-            "default": "triplet_required",
+            "default": "purpose_driven",
             "notes": "每张图默认只出一种。仅对确认的目标图，按约定的总数生成不同图型供选择。",
         },
         {
@@ -758,11 +759,11 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
             "required_when": None,
             "choices": ["free_public", "aminer_if_configured", "offline_provided"],
             "choice_labels": {
-                "free_public": "使用 5 个免费免 Key 公开学术源（OpenAlex / CrossRef / DBLP / Semantic Scholar / arXiv，推荐）",
+                "free_public": "使用 5 个免费免 Key 公开学术源（OpenAlex / CrossRef / DBLP / Semantic Scholar / arXiv，需明确同意联网）",
                 "aminer_if_configured": "优先叠加已配置的 AMiner 中文检索（~/.mathagent/config.toml），未配置则自动走免费源",
                 "offline_provided": "仅使用赛题/本地已提供文献，不联网检索（仍执行真实性门禁）",
             },
-            "default": "free_public",
+            "default": "offline_provided",
             "notes": "本清单绝不收集 AMiner Key；如需配置请另行运行 mma config set scholar。",
         },
         {
@@ -772,7 +773,7 @@ def _core_questions(preset_id: str | None = None, diagram_engine: str | None = N
             "prompt": "是否允许在概念示意图/3D 无字底图环节调用外部 [image] 模型？",
             "type": "enum",
             "required": True,
-            "required_without_default": False,
+            "required_without_default": ai_diag_default is None,
             "required_when": None,
             "choices": ["offline_vector", "external_if_configured"],
             "choice_labels": {
@@ -917,6 +918,32 @@ WRITING_STEPS = (
     ("integrity", "核对原始数据、实验、摘要、结论与 AI 披露记录"),
 )
 
+SOLVERS = {"auto":"按本机可用环境和授权推荐", "python":"Python 开源工具",
+           "scipy_highs":"SciPy / HiGHS", "ortools":"OR-Tools", "gurobi":"Gurobi（需本机授权）",
+           "matlab":"MATLAB（需本机授权）", "r":"R"}
+from . import diagnostics
+
+SUBPROBLEM_OPTIONS = {
+    "validation": ("proof", "model_discovery", "simulation", "temporal_holdout", "optimization", "continuous_system", "evaluation",
+                   "cv_and_diagnostics", "mechanistic_conservation", "comprehensive") + diagnostics.KINDS,
+    "baseline": ("strict_arena", "multi_candidate_arena", "exempt"),
+    "solver": tuple(SOLVERS),
+    "sensitivity": ("oat_and_l4", "global_sobol_mc"),
+    "contribution": ("comparison", "ablation"),
+}
+SUBPROBLEM_SCHEMA = {
+    "type": "object", "description": "Per-question choices, for example q1 and q2. Baseline exemptions require a reason.",
+    "propertyNames": {"pattern": "^[qQ]?[1-9][0-9]{0,5}$"},
+    "additionalProperties": {"type":"object", "additionalProperties":False,
+        "anyOf": [{"required":[field]} for field in SUBPROBLEM_OPTIONS],
+        "if": {"required":["baseline"], "properties":{"baseline":{"const":"exempt"}}},
+        "then": {"required":["reason"]}, "properties":{
+        **{k:{"type":"string","enum":list(v)} for k,v in SUBPROBLEM_OPTIONS.items()},
+        "reason":{"type":"string","minLength":1,"maxLength":500},
+    }},
+}
+
+
 def _extra_questions():
     def q(group, key, label, prompt, default, choices=None, *, kind="enum", when=None, **extra):
         return dict(key=key, group=INTAKE_GROUPS[group-1]["id"], label=label, prompt=prompt,
@@ -928,6 +955,10 @@ def _extra_questions():
         q(1, "control_mode", "交互方式", "先选择参与程度。推荐项需要确认，任何一组都可展开或返回修改。", "grouped",
           {"recommended":"集中查看并确认建议", "grouped":"分组配置", "expert":"展开全部适用参数", "history":"从已确认的本地项目复用偏好"}),
         q(1, "contest_year", "竞赛年份", "采用预设标注的规则版本，或给出年份。超出收录范围需另核原文。", "preset", kind="string"),
+        q(1, "rules_documents", "赛制文件", "另有格式、提交细则或 AI 使用规范吗？可指定本地 .doc、.docx、PDF 等文件，仅作为核对依据。", [], kind="string_list"),
+        q(2, "simulation_mode", "模拟器和实测条件", "是否依赖官方平台、实验设备或本地仿真？核实开放时间、账号是否可用和操作边界，勿发送账号或口令。", "none",
+          {"none":"本题不依赖外部环境", "local":"仅本地研究，不能替代官方测试",
+           "archived":"只核对已有正式日志", "official":"需要正式验证，先核对资格、时限和另行授权，完成后由用户核对平台原始回执"}),
         q(2, "cleaning_policy", "数据清洗", "保留原始文件，如何记录异常和清洗？", "traceable",
           {"traceable":"保存清洗脚本、前后统计和日志", "inspect_only":"只检查并列出问题，处理前确认", "provided":"采用用户给定的清洗规范"}),
         q(2, "missing_policy", "缺失值", "数据核查后按何种原则处理缺失？", "diagnose",
@@ -935,9 +966,13 @@ def _extra_questions():
         q(2, "additional_data", "外部数据", "是否允许补充数据？仍需遵守比赛和来源限制。", "provided_only",
           {"provided_only":"限已提供数据","ask":"发现缺口时询问","public":"可查公开可追溯数据"}),
         q(3, "model_depth", "建模复杂度", "希望如何权衡推导难度与验证成本？", "balanced",
-          {"compact":"简明可复核","balanced":"均衡","advanced":"深入推导并增加对照"}),
+          {"compact":"简明可复核","balanced":"均衡","advanced":"深入推导。求解前逐问登记可反驳假设、主指标、参照和门槛，交付前复算"}),
+        q(3, "subproblem_plans", "分问验证", "不同子问题需要不同验证方法、对照、灵敏度或求解器吗？可指定论证、真实模拟、时序留出、优化可行性、连续系统、网格加密、静态圆覆盖证书、同信息预测对照、参数反演、移动控制体、在线任务回放、跨期储能调度、多因素交叉试验、精确证明证书、热网络独立复算、强基线回测、方程结构搜索与独立留出。贡献检验可选 comparison（可比对照）或 ablation（机制消融）。基准豁免需给出理由，未填项沿用全局。", {},
+          kind="object", example={"q1":{"validation":"proof","baseline":"exempt","reason":"纯数学证明"},
+                                  "q3":{"validation":"simulation","baseline":"strict_arena"}}),
         q(3, "method_ids", "指定方法", "可按领域查看全部方法卡，留空由数据与假设决定。", [], kind="string_list", catalog="modeling"),
         q(3, "algorithm_ids", "指定算法", "选择可调用的算法实现，留空按任务推荐。", [], kind="string_list", catalog="algorithms"),
+        q(4, "solver_stack", "求解工具", "是否限制软件或求解器？选择商业求解器不会自动安装或授权。", "auto", SOLVERS),
         q(4, "deadline", "交付时间", "填写包含时区的 ISO 时间，如 2027-09-01T20:00+08:00，留空则未设定。", "", kind="string"),
         q(4, "budget_minutes", "总耗时预算", "允许多少分钟？0 表示未另设上限。", 0, kind="integer", minimum=0),
         q(4, "max_parallel", "并发上限", "最多允许同时执行多少项任务？关闭子代理时实际为 1。", 3, kind="integer", minimum=1),
@@ -953,6 +988,12 @@ def _extra_questions():
         q(7, "writing_reference", "结构参考", "指定本地 PDF、DOCX、Markdown、TXT 或 TeX 范文。只参考结构，不复制内容。",
           None, kind="string", when="writing_style == reference"),
         q(7, "paper_sections", "论文章节", "是否指定自定义章节顺序？空列表随赛制规划，保留所有必需章节。", [], kind="string_list"),
+        q(8, "submission_channel", "提交场景", "电子稿、纸质稿或赛后研究？按本届要求分开处理承诺书、编号页、匿名稿与支撑材料。", "electronic",
+          {"electronic":"电子提交","paper":"纸质提交","both":"分别准备纸质稿与电子稿","research":"赛后研究或练习"}),
+        q(8, "submission_files", "指定提交文件", "按题面复核附件中的必交文件名，列出 submission 目录内的精确文件名。未规定则留空。", [],
+          kind="string_list", example=["result1.xlsx", "result2.xlsx"]),
+        q(8, "ai_disclosure", "AI 使用记录", "按本届规定核实可用范围及披露位置。记录实际工具、版本、用途、人工复核和必要材料，不填写身份或凭据。", "record",
+          {"record":"按当届规则如实记录", "template":"按指定声明模板记录", "verify":"规则待核，先核对允许范围与披露要求"}),
         q(7, "citation_style", "引用样式", "在模板允许的范围内选择引用样式。", "preset",
           {"preset":"随赛制模板","numeric":"顺序编码","author_year":"作者年份"}),
     ]
@@ -962,6 +1003,21 @@ def questions(preset_id: str | None = None, diagram_engine: str | None = None) -
     visible = _extra_questions() + _core_questions(preset_id, diagram_engine)
     for question in visible:
         key = question["key"]
+        if key in ("figure_types","figure_variants","variant_targets"):
+            question["compatibility_only"] = True
+            if key != "variant_targets":
+                question.update(required=False, required_when="compatibility mode and figures is empty")
+            question["label"] = "兼容配置 · " + question["label"]
+        if key == "subproblem_plans":
+            question["parameters"] = {k:list(v) for k,v in SUBPROBLEM_OPTIONS.items()}
+        if key == "figures":
+            from .visual import PROFILE_GROUPS
+            question["parameters"] = {"data_profile.kind":list(PROFILE_GROUPS)}
+            question["notes"] = "物理场用 field 或 pde，矩阵用 matrix，地理数据用 spatial。来源建议写 results/ 或 data/ 下的相对路径，论文位置写可定位的章节或标签。"
+        if key == "diagram_templates":
+            question.update(required=False, required_when="diagram_engine in (html, drawio)")
+        if key == "default_variants":
+            question.update(required=False, fixed=True)
         if key in ("diagram_engine", "diagram_style", "diagram_templates", "diagram_palette",
                    "illustration_style", "flow_per_problem", "editable_pptx", "figure_3d_mode"):
             question["group"] = "diagrams"
@@ -990,6 +1046,7 @@ def _records(section):
     if section == "startup":
         for q in questions():
             parameters = {"type":q["type"], "choices":q["choices"], "catalog":q.get("catalog",q.get("gallery"))}
+            parameters.update({k:q[k] for k in ("minimum","maximum","fixed","compatibility_only","parameters") if k in q})
             yield dict(id=q["key"],name=q["label"],description=q["prompt"],scenario=q["group"],
                        conditions=q.get("required_when"),recommended=q["default"],parameters=parameters,
                        example=q.get("example",q["default"]),cli_flag="--"+q["key"].replace("_","-"))
@@ -1071,6 +1128,8 @@ def markdown():
             choices = q.get("choices") or []
             label = "、".join(str(v) for v in choices) if choices else q["type"]
             lines.append(f"- **{q['label']}** `{q['key']}`　{label}。{q['prompt']}")
+            for name, options in q.get("parameters", {}).items():
+                lines.append(f"  - `{name}` 可选 " + "、".join(options))
     lines.extend(["", "## 技能入口", ""])
     for row in _records("skills"):
         lines.append(f"- [{row['id']}]({row['example']})")
@@ -1085,7 +1144,10 @@ def skill_instructions():
 
 {routing.table()}
 
-- 新的完整竞赛任务先用 `get_startup_checklist`、`get_credential_guide` 和 `browse_capabilities`（CLI 对应 `mma intake --json`、`mma config list`、`mma capabilities`）。先选集中推荐、分组配置（建议）、专业自定义或历史偏好。依次核对 {groups}。按 `confirmation.ask_next` 分轮询问，可展开、看示例或返回。仅在用户勾选或明确同意后填 `accepted_groups` 或 `accepted_fields`。逐项回显来源、待定条件和外部授权，收到最终确认再初始化。无明确授权不联网、不付费、不传数据。
-- 看图先用 `browse_figure_gallery` 和 `inspect_visual`（CLI 用 `mma figure catalog` 与 `mma figure inspect`）。已有项目先读取 `.mh/figure_plan.json`。以 `figures[图名].variants` 和 `types` 为准，逐图确认总数。未点名的图只出一种。下文统一参数 `figure_variants`、`variant_targets` 的规则仅适用于逐图计划为空的兼容模式。多种图型时在对话展示本地文件，等用户选定。无需启动服务。
+- 新的完整竞赛任务先用 `get_startup_checklist(summary=true)`、`get_credential_guide` 和 `browse_capabilities`（CLI 对应 `mma intake --summary`、`mma config list`、`mma capabilities`）。先选集中推荐、分组配置（建议）、专业自定义或历史偏好。依次核对 {groups}。按 `confirmation.ask_next` 分轮询问，可展开、看示例或返回。仅在用户勾选或明确同意后填 `accepted_groups` 或 `accepted_fields`。逐项回显来源、待定条件和外部授权，收到最终确认再初始化。无明确授权不联网、不付费、不传数据。
+- 看图先用 `browse_figure_gallery` 和 `inspect_visual`（CLI 用 `mma figure catalog` 与 `mma figure inspect`）。已有项目先读取 `.mh/figure_plan.json`。以 `figures[图名].variants` 和 `types` 为准，逐图确认总数。未点名的图只出一种。统一参数 `figure_variants`、`variant_targets` 的规则仅适用于逐图计划为空的兼容模式。多种图型时在对话展示本地文件，等用户选定。无需启动服务。
 - 完整竞赛续跑先用 `manage_execution`（或 `mma workflow`）的 status。按 ready 领取 claim，声明读写文件，只写本人负责的输出，用 owner 和 lease 提交 complete。上游只读，需批准时等待用户。额度不足时 handoff，换人用 takeover。通过 `manage_evidence`（或 `mma evidence`）登记原始数据、比较、图表和论文断言。交付前检查 workflow audit 的 unmet 和 evidence。不能把未验证的内容写成已完成。
+- 先按问题目标和信息结构选择方法。参考 `references/research.md`，用 `recommend_modeling_methods` 的 research_strategy 找反例，再做校准诊断。深入推导或创新偏好须先核对 MODEL_DESIGN.json，用 manage_evidence 的 design、diagnose、compare 区分改进假设与可复现贡献。连续响应可用 propose 搜索方程，独立留出用 verify 的 model_discovery。可用 baseline_arena 先冻结强参照，用 proof_certificate 验证限定命题。先调 help 看输入及范围，机理题按适用性选 physical_replay。写作前按 references/research.md 复查先例、独立证据和关键推导。不要反复查看最终测试集挑方案。
+- 先说明对用户指定的本地输入只读抽样。核对 preflight 中的数据抽样、题面、逐问范围、指定提交文件和模拟条件。按 subproblem_plans 为不同问题选择验证方式，列出决策时可获得的信息、评估范围、比较对象及失败标准。证明题须写出论证和豁免理由。涉及物理模型要复核单位、守恒、收敛和边界，优化要回代所有约束，预测须按决策时间隔离训练和测试，代理或局部仿真须明示范围。审稿人从原题与原始结果独立复核，主动寻找反例。
+- 逐问复核先读 `references/verification.md`，TikZ 读 `references/tikz.md`。模块长文只按小节查例，按题面和已确认的需求选择模型、图表及章节。通过 manage_evidence 的 help 取样例，verify 按题型回算，bind 和 render 把结果字段绑定到论文。先 quality 再 audit 检查，package 打包后核对依赖。工程分不能代表数学正确或获奖能力。组图按表达目的决定，只有明确选择 triplet_required 或 triplet_plus_eda 才要求三种角色。禁止为过检查填假数据、假运行、假引用或额外图。
 <!-- MMA2:END -->"""

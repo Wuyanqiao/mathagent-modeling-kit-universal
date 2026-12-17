@@ -25,19 +25,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from claim_code_check import _active_claim_text
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
 except Exception:
     pass
 
-_DEEP_METHODS_RE = re.compile(r"\b(lstm|gru|transformer|tft|pinn|neural\s*network|deep\s*learning|cnn|gnn)\b|深度学习|神经网络|长短期记忆", re.I)
-_SEM_METHODS_RE = re.compile(r"\b(sem|structural\s*equation)\b|结构方程", re.I)
-_ARIMA_RE = re.compile(r"\b(s?arima|var|vecm|garch)\b", re.I)
-_EXACT_INT_RE = re.compile(r"\b(milp|integer\s*program|branch[\s-]and[\s-]bound|exact\s*solver)\b|混合整数|整数规划", re.I)
-_DECOMP_HEUR_RE = re.compile(r"\b(heuristic|nsga|genetic|annealing|tabu|benders|column\s*generation|lagrangian|greedy|alns)\b|启发式|遗传|退火|分解|列生成|松弛|禁忌", re.I)
-_DIAG_TEST_RE = re.compile(r"\b(adf|kpss|vif|shapiro|ljung|durbin|hausman|cr\s*<|spearman|kmo|bartlett|cross[\s-]val|cv|loocv|placebo|parallel[\s-]trend|cfl|residual|feasib)\b|残差|检验|一致性|交叉验证|平稳|共线性|平行趋势|安慰剂|可行性|置信区间", re.I)
-_SENS_RE = re.compile(r"\b(sensitivit|robust|tornado|sobol|monte\s*carlo|bootstrap|perturbation|stress\s*test)\b|灵敏度|敏感性|鲁棒|稳健|龙卷风|蒙特卡洛|扰动|压力测试", re.I)
-_BASELINE_RE = re.compile(r"\b(baseline|benchmark|ablation|improved|v1|v2|compare|comparison)\b|基线|对照|基准|改进模型|优化后|消融|对比实验", re.I)
+_DEEP_METHODS_RE = re.compile(r"(?a:\b)(lstm|gru|transformer|tft|pinn|neural\s*network|deep\s*learning|cnn|gnn)(?a:\b)|深度学习|神经网络|长短期记忆", re.I)
+_SEM_METHODS_RE = re.compile(r"(?a:\b)(sem|structural\s*equation)(?a:\b)|结构方程", re.I)
+_ARIMA_RE = re.compile(r"(?a:\b)(s?arima|var|vecm|garch)(?a:\b)", re.I)
+_EXACT_INT_RE = re.compile(r"(?a:\b)(milp|integer\s*program|branch[\s-]and[\s-]bound|exact\s*solver)(?a:\b)|混合整数|整数规划", re.I)
+_DECOMP_HEUR_RE = re.compile(r"(?a:\b)(heuristic|nsga|genetic|annealing|tabu|benders|column\s*generation|lagrangian|greedy|alns)(?a:\b)|启发式|遗传|退火|分解|列生成|松弛|禁忌", re.I)
+_DIAG_TEST_RE = re.compile(r"(?a:\b)(adf|kpss|vif|shapiro|ljung|durbin|hausman|cr\s*<|spearman|kmo|bartlett|cross[\s-]val|cv|loocv|placebo|parallel[\s-]trend|cfl|residual|feasib)(?a:\b)|残差|检验|一致性|交叉验证|平稳|共线性|平行趋势|安慰剂|可行性|置信区间", re.I)
+_SENS_RE = re.compile(r"(?a:\b)(sensitivity|robust(?:ness)?|tornado|sobol|monte\s*carlo|bootstrap|perturbation|stress\s*test)(?a:\b)|灵敏度|敏感性|鲁棒|稳健|龙卷风|蒙特卡洛|扰动|压力测试", re.I)
+_BASELINE_RE = re.compile(r"(?a:\b)(baseline|benchmark|ablation|improved|v1|v2|compare|comparison)(?a:\b)|基线|对照|基准|改进模型|优化后|消融|对比实验", re.I)
 _MULTI_OBJ_RE = re.compile(r"多目标|双目标|multi[\s-]*objective|pareto|帕累托", re.I)
 _NORM_OR_PARETO_RE = re.compile(r"无量纲|归一化|标准化|帕累托|pareto|epsilon|ε-约束|nsga|乌托邦|膝点|normaliz", re.I)
 _SCALE_NUM_RE = re.compile(
@@ -101,6 +104,7 @@ def probe_workspace_risks(ws: Path, *, write_report: bool = True) -> dict[str, A
             "dimensions": {},
         }
 
+    combined = _active_claim_text(combined)
     data_profile = _load_json(ws / "DATA_PROFILE.json")
     param_sources = _load_json(ws / "PARAMETER_SOURCES.json")
     dag = _load_json(ws / "SUBPROBLEM_DAG.json")

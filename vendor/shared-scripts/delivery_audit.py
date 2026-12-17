@@ -37,9 +37,17 @@ except Exception:
 
 
 def _read(p: Path) -> str:
+    """Read audit inputs only. Check binary deliverables by file metadata."""
+    if p.suffix.lower() not in {".json", ".py", ".md", ".txt", ".tex", ".rst"}:
+        return ""
     try:
-        return p.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+        with p.open("rb") as stream:
+            header = stream.read(1024)
+            if b"\x00" in header or header.startswith((b"%PDF-", b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+                return ""
+            stream.seek(0)
+            return stream.read().decode("utf-8-sig")
+    except (OSError, UnicodeError):
         return ""
 
 
@@ -69,21 +77,27 @@ def _audit_deliverables(deliv_path: Path):
     try:
         data = json.loads(_read(deliv_path))
         items = data.get("deliverables", data) if isinstance(data, dict) else data
-        if not isinstance(items, list):
-            return [f"{deliv_path.name} 格式非法：deliverables 应为列表"], []
+        if not isinstance(items, list) or not items:
+            return [f"{deliv_path.name} 的 deliverables 应为非空列表"], []
     except (json.JSONDecodeError, ValueError) as e:
         return [f"{deliv_path.name} 不是合法 JSON：{e}"], []
 
     hard, warn = [], []
-    for it in items:
+    root = deliv_path.parent.resolve()
+    for index, it in enumerate(items, 1):
         rel = it.get("path") if isinstance(it, dict) else it
         desc = (it.get("desc", "") if isinstance(it, dict) else "") or ""
-        if not rel:
+        if not isinstance(rel, str) or not rel.strip():
+            hard.append(f"{deliv_path.name} 第 {index} 项缺少有效 path")
             continue
-        p = Path(rel)
-        if not p.exists():
+        p = (root / rel).resolve()
+        if not p.is_relative_to(root):
+            hard.append(f"交付路径超出工作区范围 {rel}")
+        elif not p.exists():
             hard.append(f"声称产出「{rel}」({desc}) —— 但工作区里根本不存在。声称与产物不符，"
                         "要么把它真产出来，要么从 DELIVERABLES.json 删掉这条声称。")
+        elif p.is_dir() and not any(f.is_file() and f.stat().st_size for f in p.rglob("*")):
+            hard.append(f"交付目录「{rel}」中没有非空文件。")
         elif p.is_file() and p.stat().st_size == 0:
             hard.append(f"声称产出「{rel}」({desc}) —— 文件存在但为空(0 字节)，等于没产出。")
     return hard, warn

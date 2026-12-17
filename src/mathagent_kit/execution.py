@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import time
 from typing import Any
@@ -35,17 +36,8 @@ def _now():
 @contextmanager
 def _lock(ws):
     """OS locks are released even when a client crashes. Do not remove the shared lock path."""
-    with _meta(ws, "execution.lock").open("a+b") as stream:
-        if os.name == "nt":
-            import msvcrt
-            if not stream.tell():
-                stream.write(b"\0")
-                stream.flush()
-            stream.seek(0)
-            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    from .local_lock import acquire
+    with acquire(_meta(ws, "execution.lock")):
         yield
 
 
@@ -225,9 +217,53 @@ def _fingerprints(ws, names, cache):
     result = {}
     for name in names:
         if name not in cache:
-            cache[name] = fingerprint(local(ws, name))
+            path = local(ws, name)
+            if name == "PARAMETER_SOURCES.json":
+                params = checks.read_json(path)
+                for row in params.get("parameters", []):
+                    if isinstance(row, dict):
+                        row.pop("sensitivity_tested", None)
+                cache[name] = digest(params)
+            else:
+                cache[name] = fingerprint(path)
         result[name] = cache[name]
     return result
+
+
+# A compiler may adjust table spacing or suggest a line break after review.
+# Preserve every other command, numeric value, formula and paragraph boundary.
+_TEX_LAYOUT = re.compile(
+    r"(?<!\\)\\(?:"
+    r"(?:small|footnotesize|scriptsize|normalsize|allowbreak)(?![A-Za-z@])"
+    r"|setlength\s*\{\\tabcolsep\}\s*\{\s*[0-9.]+(?:pt|mm|cm|em)\s*\}"
+    r"|renewcommand\s*\{\\arraystretch\}\s*\{\s*[0-9.]+\s*\}"
+    r")"
+)
+
+
+def _layout_digest(path):
+    source = path.read_text(encoding="utf-8-sig")
+    normalized = []
+    for line in source.splitlines():
+        new = _TEX_LAYOUT.sub("", line)
+        if line == new or new.strip():
+            normalized.append(new.rstrip())
+    return digest(normalized)
+
+
+def _layout_change(ws, task, changed, actual, compiler):
+    """Allow only audited TeX presentation edits inside an active compile cycle."""
+    if compiler.get("status") not in ("running", "failed"):
+        return False
+    known = task.get("layout_digests", {})
+    if not all(name in known and _layout_digest(local(ws, name)) == known[name] for name in changed):
+        return False
+    for name in changed:
+        task.setdefault("layout_revisions", []).append({
+            "file": name, "before": task["files"][name], "after": actual[name], "at": _now(),
+        })
+        task["files"][name] = actual[name]
+    return True
 
 
 def _reference_hash(spec, key):
@@ -286,11 +322,15 @@ def _refresh(ws, spec, state, model):
                 observed = _gather(ws, rule, spec, state)
                 if key == "solve":
                     # Later validators and plotters may add their own scripts.
-                    observed = {f for f in observed if not f.startswith("code/") or f in files}
+                    observed = {f for f in observed if not f.startswith(("code/", "results/")) or f in files}
                 if observed != task["files"].keys():
                     raise ValueError("产物或输入清单已变化。")
                 if key == "delivery":
                     checks.check_evidence(ws, spec)
+                if key == "validation" and any(task.get("checks", {}).get(k) for k in ("validators", "simulation")):
+                    # A revised source log or proof review must invalidate downstream tasks.
+                    # Registering unrelated figures and comparisons must not.
+                    checks.verify(ws, spec, rule, rule["outputs"])
                 if key == "figures":
                     choice = _meta(ws, "figure_variants.json")
                     if (fingerprint(choice) if choice.is_file() else "") != task.get("selection", ""):
@@ -302,7 +342,7 @@ def _refresh(ws, spec, state, model):
                         raise ValueError("用户确认记录需重新核对。")
             actual = _fingerprints(ws, files, cache)
             changed = [f for f in files if files[f] != actual[f]]
-            if changed:
+            if changed and not (key == "writing" and _layout_change(ws, task, changed, actual, items.get("compile", {}))):
                 raise ValueError("文件已变化 " + ", ".join(changed))
         except (OSError, ValueError) as e:
             _stale(task, str(e))
@@ -319,6 +359,7 @@ def _status(state, model, audit=False):
     ready = []
     keys = state["tasks"]
     running = [k for k, v in keys.items() if v["status"] == "running"]
+    blocked = [k for k in running if keys[k].get("blocked_reason")]
     full = len(running) >= budget["max_parallel"]
     for name, rule in model["tasks"].items():
         record = keys[name]
@@ -335,6 +376,12 @@ def _status(state, model, audit=False):
     result = dict(ok=not unmet if audit else True, finished=not unmet, ready=ready, tasks=tasks, unmet=unmet,
                   plan_id=model["id"], budget=budget, resources=state["resources"], revision=state["revision"],
                   handoff=state.get("handoff", ""))
+    if blocked:
+        result["stop_required"] = [
+            {"task": key, "owner": keys[key]["owner"], "reason": keys[key]["blocked_reason"],
+             "next_action": "请原执行者停止写入，用原 owner、lease、task 和 reason 执行 fail 释放占用，再处理上游。"}
+            for key in blocked
+        ]
     if audit:
         requirements = {}
         for key, entry in model["requirements"].items():
@@ -468,6 +515,14 @@ def _complete(ws, spec, state, model, key, payload, action):
             checks.build(ws, spec)
         files = sorted(_gather(ws, rule, spec, state))
         before = _fingerprints(ws, files, {})
+        if key == "writing":
+            task["layout_digests"] = {f: _layout_digest(local(ws, f)) for f in files
+                                      if f.startswith("paper/") and f.endswith(".tex")}
+        if key == "compile" and spec.get("output_mode") != "docx":
+            revisions = state["tasks"]["writing"].get("layout_revisions", [])
+            if revisions and any(local(ws, row["file"]).stat().st_mtime_ns >
+                                 local(ws, "paper/main.pdf").stat().st_mtime_ns for row in revisions):
+                raise ValueError("版式调整后请重新编译论文，当前 PDF 早于 TeX 修改。")
         report = checks.verify(ws, spec, rule, files)
         if _fingerprints(ws, files, {}) != before:
             raise ValueError("检查期间产物发生变化，请重新验收。")

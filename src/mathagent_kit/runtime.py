@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -472,6 +473,17 @@ def _is_miktex(binary: str) -> bool:
     return "miktex" in str(path).lower() or (path.parent / ("miktex" + path.suffix)).is_file()
 
 
+def _binding_error(ws):
+    if (ws / "paper").is_dir() or (ws / ".mh" / "evidence.json").is_file():
+        from . import bindings
+        try:
+            report = bindings.render(ws)
+            if not report["ok"]:
+                return report
+        except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
+            return {"ok": False, "error": f"无法核对绑定数值 {exc}"}
+
+
 def compile_latex_paper(
     workspace: Path,
     *,
@@ -482,6 +494,8 @@ def compile_latex_paper(
     from . import progress
 
     ws = workspace.resolve()
+    if error := _binding_error(ws):
+        return error
     main_tex = (ws / main).resolve()
     if not main_tex.is_file():
         return {"ok": False, "error": f"LaTeX main file not found: {main_tex}"}
@@ -508,7 +522,10 @@ def compile_latex_paper(
         }
 
     bib_bin = find_binary("bibtex")
-    env = config.build_tool_env(workspace=ws)
+    env = dict(config.build_tool_env(workspace=ws))
+    # A missing package is not permission to contact an external package manager.
+    if env.get("MATHAGENT_TEX_AUTO_INSTALL", "").strip().lower() not in {"1", "true", "yes", "on"}:
+        env["MATHAGENT_TEX_AUTO_INSTALL"] = "0"
     tex_dir = main_tex.parent
     stem = main_tex.stem
 
@@ -521,14 +538,20 @@ def compile_latex_paper(
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=180,
+            timeout=600,
         )
 
     from .tex_packages import run_with_repair
     repairs = []
 
     def compile_step(cmd):
-        return run_with_repair(cmd, run_step, env, repairs)
+        try:
+            result = run_with_repair(cmd, run_step, env, repairs)
+        except subprocess.TimeoutExpired as exc:
+            return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]} 单步超时 {exc.timeout} 秒，请检查日志和依赖。")
+        if result.returncode < 0 or result.returncode >= 0x80000000:
+            result.stderr = (result.stderr or "") + f"\n{cmd[0]} 异常终止 0x{result.returncode & 0xffffffff:08X}，请检查 TeX 日志和本机发行版。"
+        return result
 
     # Try local packages before querying the distribution's own installer.
     flags = ["--disable-installer", "--disable-write18"] if _is_miktex(tex_bin) else ["-no-shell-escape"]
@@ -536,17 +559,47 @@ def compile_latex_paper(
     pdf_out = tex_dir / f"{stem}.pdf"
     previous = pdf_out.stat().st_mtime_ns if pdf_out.is_file() else None
     step = compile_step(tex_cmd)
-    if step.returncode == 0 and bib_bin and (tex_dir / f"{stem}.aux").is_file():
+    if step.returncode == 0 and (tex_dir / f"{stem}.aux").is_file():
         aux_txt = (tex_dir / f"{stem}.aux").read_text(encoding="utf-8", errors="replace")
-        if "\\bibdata" in aux_txt:
-            bib_flags = ["--disable-installer"] if _is_miktex(bib_bin) else []
-            step = compile_step([bib_bin, *bib_flags, stem])
+        if r"\bibdata" in aux_txt:
+            if not bib_bin:
+                step = subprocess.CompletedProcess(["bibtex"], 127, "", "文献数据需要 BibTeX，但本机未找到可执行文件。")
+            else:
+                bib_flags = ["--disable-installer"] if _is_miktex(bib_bin) else []
+                bbl = tex_dir / f"{stem}.bbl"
+                old = bbl.stat().st_mtime_ns if bbl.is_file() else None
+                step = compile_step([bib_bin, *bib_flags, stem])
+                if step.returncode == 0 and (
+                        not bbl.is_file() or bbl.stat().st_mtime_ns == old or not bbl.read_bytes().strip()):
+                    step = subprocess.CompletedProcess(step.args, 1, step.stdout,
+                        (step.stderr or "") + f"\nBibTeX 没有生成新的非空 {bbl.name}。请核对数据库、样式和 .blg 日志。")
     for _ in range(2):
         if step.returncode != 0:
             break
         step = compile_step(tex_cmd)
 
-    ok = step.returncode == 0 and pdf_out.is_file() and pdf_out.stat().st_mtime_ns != previous
+    # Earlier passes usually have unresolved references even in a valid document.
+    # Only act on diagnostics from the final successful pass, never on an old log.
+    issues = []
+    if step.returncode == 0:
+        for match in re.finditer(
+                r"(?im)^(?:LaTeX|Package (?:natbib|biblatex|hyperref)) Warning:\s*(?:"
+                r"(?:Citation|Reference)\b[^\n]*?\bundefined\b|There were undefined (?:citations|references)"
+                r"|There were multiply-defined labels|Please \(re\)run Biber)[^\n]*",
+                (step.stdout or "") + "\n" + (step.stderr or "")):
+            if len(issues) < 8:
+                issues.append(match[0].strip())
+        if not pdf_out.is_file() or pdf_out.stat().st_mtime_ns == previous or not pdf_out.stat().st_size:
+            issues.append("没有生成新的非空 PDF，请核对输出目录和日志。")
+    else:
+        unresolved = [item for item in repairs if not item.get("resolved")]
+        if unresolved:
+            issues.extend(f"缺少 {item['file']}。{item.get('error') or '请检查本机宏包或镜像。'}"
+                          for item in unresolved[-3:])
+        else:
+            summary = (step.stderr or step.stdout or "").strip()
+            issues.append(f"{Path(step.args[0]).name} 执行失败（退出码 {step.returncode}）。{summary[-420:]}")
+    ok = step.returncode == 0 and not issues
     progress.append_event(
         ws,
         "compile",
@@ -559,6 +612,8 @@ def compile_latex_paper(
         "engine": eff_engine,
         "main_tex": str(main_tex),
         "package_repairs": repairs,
+        "diagnostics": issues,
+        **({"error": "编译未完成。" + " ".join(issues)} if issues else {}),
         "pdf": str(pdf_out) if ok else None,
         "returncode": step.returncode,
         "tail_log": ((step.stdout or "") + (step.stderr or ""))[-1500:],
@@ -577,6 +632,8 @@ def export_docx_paper(
     from . import progress
 
     ws = workspace.resolve()
+    if error := _binding_error(ws):
+        return error
     src_p = (ws / source).resolve()
     out_p = (ws / output).resolve()
     if not src_p.is_file():
@@ -613,6 +670,7 @@ def export_docx_paper(
         if prof_path.is_file():
             args += ["--profile", str(prof_path)]
 
+    old = out_p.stat().st_mtime_ns if out_p.is_file() else None
     proc = run_python_script(
         paths.VENDOR_TOOLS_DIR / "docx_export.py",
         args,
@@ -620,7 +678,14 @@ def export_docx_paper(
         capture=True,
         timeout=180,
     )
-    ok = proc.returncode == 0 and out_p.is_file()
+    ok = (proc.returncode == 0 and out_p.is_file() and out_p.stat().st_mtime_ns != old
+          and zipfile.is_zipfile(out_p))
+    if ok:
+        try:
+            with zipfile.ZipFile(out_p) as archive:
+                ok = archive.getinfo("word/document.xml").file_size > 0
+        except (OSError, KeyError, zipfile.BadZipFile):
+            ok = False
     progress.append_event(
         ws,
         "compile",
@@ -631,7 +696,8 @@ def export_docx_paper(
     return {
         "ok": ok,
         "source": str(src_p),
-        "docx": str(out_p) if out_p.is_file() else None,
+        "docx": str(out_p) if ok else None,
+        **({"error": "未生成新的有效 DOCX。请检查导出日志与文件占用情况。"} if not ok else {}),
         "profile": eff_profile or "default",
         "precheck": precheck_res,
         "returncode": proc.returncode,

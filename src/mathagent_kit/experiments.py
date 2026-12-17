@@ -5,6 +5,7 @@ Tracks reproducible Baseline -> Candidate -> Improved -> Final experiment progre
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import math
@@ -51,9 +52,77 @@ def _sha256_file(path: Path | None) -> str:
     if not path or not path.is_file():
         return ""
     try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()[:16]
     except OSError:
         return ""
+
+
+def _dependencies(ws, script, artifacts):
+    """Track local imports and recorded outputs, without executing the solver."""
+    from .evidence import _path
+    hashes = {}
+    for name in artifacts or ():
+        path = _path(ws, name)
+        if path.is_file():
+            with path.open("rb") as stream:
+                hashes[path.relative_to(ws).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+    if not script or not script.is_relative_to(ws) or script.suffix.lower() != ".py":
+        return hashes
+    queue = [script.relative_to(ws)]
+    seen = set()
+    while queue:
+        rel = queue.pop()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        path = _path(ws, rel.as_posix())
+        if not path.is_file():
+            continue
+        body = path.read_bytes()
+        if path != script:
+            hashes[rel.as_posix()] = hashlib.sha256(body).hexdigest()
+        try:
+            tree = ast.parse(body)
+        except (SyntaxError, UnicodeError, RecursionError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                modules = [item.name for item in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                prefix = node.module or ""
+                modules = [prefix] if prefix else []
+                modules.extend((prefix + "." + item.name).lstrip(".") for item in node.names if item.name != "*")
+            else:
+                continue
+            level = getattr(node, "level", 0)
+            if level > len(rel.parents):
+                continue
+            roots = (rel.parents[level-1],) if level else (rel.parent, Path("code"), Path())
+            for module in modules:
+                for root in roots:
+                    candidate = root / module.replace(".", "/")
+                    for item in (candidate.with_suffix(".py"), candidate / "__init__.py"):
+                        if item not in seen and (ws / item).is_file():
+                            queue.append(item)
+    return hashes
+
+
+def _changed_inputs(ws, run, cache):
+    from .evidence import _path
+    tracked = {run[k + "_file"]: run.get(k + "_sha256") for k in ("code", "data") if run.get(k + "_file")}
+    tracked.update(run.get("dependency_sha256", {}))
+    changed = []
+    for name, expected in tracked.items():
+        if name not in cache:
+            path = _path(ws, name)
+            cache[name] = None
+            if path.is_file():
+                with path.open("rb") as stream:
+                    cache[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+        if not cache[name] or expected not in (cache[name], cache[name][:16]):
+            changed.append(name)
+    return changed
 
 
 def _ledger_path(ws: Path) -> Path:
@@ -103,7 +172,25 @@ def _write_summary(ws: Path, entries: list[dict[str, Any]]) -> None:
     out.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def log_experiment(
+def _serialized(fn):
+    from functools import wraps
+    from .local_lock import acquire
+    @wraps(fn)
+    def locked(ws, *args, **kwargs):
+        from .evidence import _path
+        ws=Path(ws).resolve()
+        try:
+            lock=_path(ws,".mh/experiments.lock")
+            lock.parent.mkdir(exist_ok=True,parents=True)
+            _path(ws,"EXPERIMENT_LEDGER.jsonl")
+            with acquire(lock):
+                return fn(ws,*args,**kwargs)
+        except (OSError,ValueError) as e:
+            return {"ok":False,"error":str(e)}
+    return locked
+
+
+def _log_experiment(
     ws: Path,
     subproblem: str,
     model_role: str,
@@ -159,6 +246,7 @@ def log_experiment(
         "code_sha256": _sha256_file(code_p),
         "data_file": data_file,
         "data_sha256": _sha256_file(data_p),
+        "dependency_sha256": _dependencies(ws, code_p, artifacts),
         "artifacts": list(artifacts or []),
         "notes": notes.strip(),
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -181,14 +269,19 @@ def log_experiment(
     return {"ok": True, "entry": record, "ledger_path": str(lp)}
 
 
+log_experiment = _serialized(_log_experiment)
+
+
 def list_experiments(ws: Path, *, subproblem: str = "", role: str = "") -> dict[str, Any]:
     """List experiment runs optionally filtered by subproblem and/or role."""
     ws = ws.resolve()
     entries = _read_entries(ws)
     sub_f = _norm_sub(subproblem) if subproblem else ""
     role_f = (role or "").strip().lower()
+    active = {e["subproblem"]: e["run_id"] for e in entries if e.get("model_role")=="final"}
     filtered = [
         e for e in entries
+        if e.get("model_role")!="final" or e["run_id"]==active[e["subproblem"]]
         if (not sub_f or e.get("subproblem") == sub_f)
         and (not role_f or e.get("model_role") == role_f)
     ]
@@ -197,6 +290,7 @@ def list_experiments(ws: Path, *, subproblem: str = "", role: str = "") -> dict[
         "count": len(filtered),
         "total_runs": len(entries),
         "ledger_path": str(_ledger_path(ws)),
+        "active_final": active,
         "items": filtered,
     }
 
@@ -208,28 +302,38 @@ def _feasible_baseline(runs: list[dict[str, Any]]) -> dict[str, Any] | None:
     return None
 
 
-def compare_subproblem(
+def _compare_subproblem(
     ws: Path,
     subproblem: str,
     *,
     primary_metric: str = "",
     lower_is_better: bool | None = True,
+    diagnostic_baseline: str = "",
 ) -> dict[str, Any]:
     """Compare all candidate/improved/final runs for a subproblem against its feasible Baseline run."""
     ws = ws.resolve()
     sub = _norm_sub(subproblem)
-    runs = [e for e in _read_entries(ws) if e.get("subproblem") == sub]
+    runs = list_experiments(ws, subproblem=sub)["items"]
     if not runs:
         return {"ok": False, "error": f"No experiment runs logged for subproblem '{sub}'"}
 
     if len({r.get("run_id") for r in runs}) != len(runs):
         return {"ok": False, "error": f"Duplicate run_id in subproblem '{sub}'"}
+    cache = {}
+    stale = {r["run_id"]: paths for r in runs if (paths := _changed_inputs(ws, r, cache))}
+    runs = [r for r in runs if r["run_id"] not in stale]
     base = _feasible_baseline(runs)
+    if base is None and isinstance(diagnostic_baseline, str) and diagnostic_baseline.strip():
+        # A deliberate failing control can show a violation, never a percentage gain.
+        base = next((r for r in reversed(runs) if r.get("model_role") == "baseline"
+                     and r.get("constraints_ok") is False), None)
     if base is None:
-        return {"ok": False, "error": f"No feasible baseline run (constraints_ok=True) logged for subproblem '{sub}'"}
+        return {"ok": False, "stale_runs": stale,
+                "error": f"No current feasible baseline run (constraints_ok=True) logged for subproblem '{sub}'"}
+    diagnostic = not base.get("constraints_ok", True)
     base_metrics = base.get("metrics") or {}
 
-    arena_runs = [r for r in runs if str(r.get("model_role") or "").strip().lower() in _ARENA_ROLES]
+    arena_runs = [r for r in runs if r.get("model_role") in (*_ARENA_ROLES, "ablation")]
     comparisons: list[dict[str, Any]] = []
     for r in arena_runs:
         role_norm = str(r.get("model_role") or "").strip().lower()
@@ -240,6 +344,8 @@ def compare_subproblem(
                 bv = float(base_metrics[k])
                 diff = float(v) - bv
                 pct = (diff / abs(bv) * 100.0) if abs(bv) > 1e-12 else None
+                if diagnostic:
+                    continue
                 deltas[k] = {
                     "value": round(float(v), 6),
                     "baseline": round(bv, 6),
@@ -272,7 +378,7 @@ def compare_subproblem(
         ]
         if feasible_alternatives:
             choose = min if lower_is_better else max
-            winner = choose([base, *feasible_alternatives], key=lambda c: c["metrics"][metric_key])
+            winner = choose(feasible_alternatives if diagnostic else [base, *feasible_alternatives], key=lambda c: c["metrics"][metric_key])
             best_run_id = winner["run_id"]
 
     arena = {
@@ -280,9 +386,11 @@ def compare_subproblem(
         "subproblem": sub,
         "baseline_run_id": base["run_id"],
         "has_explicit_baseline": True,
+        "diagnostic_baseline": diagnostic_baseline.strip() if diagnostic else None,
         "primary_metric": metric_key,
         "lower_is_better": lower_is_better,
         "recommended_winner": best_run_id,
+        "stale_runs": stale,
         "comparisons": comparisons,
     }
     arena_p = _arena_path(ws, sub)
@@ -292,6 +400,10 @@ def compare_subproblem(
     return arena
 
 
+compare_subproblem = _serialized(_compare_subproblem)
+
+
+@_serialized
 def promote_experiment(
     ws: Path,
     run_id: str,
@@ -299,6 +411,7 @@ def promote_experiment(
     notes: str = "",
     primary_metric: str | None = None,
     lower_is_better: bool | None = None,
+    diagnostic_baseline: str = "",
 ) -> dict[str, Any]:
     """Promote an existing feasible candidate/improved run as the official `final` run for its subproblem."""
     ws = ws.resolve()
@@ -322,6 +435,10 @@ def promote_experiment(
     if len({r.get("run_id") for r in runs}) != len(runs):
         return {"ok": False, "error": f"Duplicate run_id in subproblem '{sub}'"}
     base = _feasible_baseline(runs)
+    if base is None and isinstance(diagnostic_baseline, str) and diagnostic_baseline.strip():
+        # A deliberate failing control can show a violation, never a percentage gain.
+        base = next((r for r in reversed(runs) if r.get("model_role") == "baseline"
+                     and r.get("constraints_ok") is False), None)
     if base is None:
         return {"ok": False, "error": f"No feasible baseline run logged for subproblem '{sub}'"}
     prev_arena = _read_arena(ws, sub) or {}
@@ -339,7 +456,18 @@ def promote_experiment(
         if isinstance(prev_arena.get("lower_is_better"), bool):
             eff_lower = prev_arena["lower_is_better"]
 
-    promoted = log_experiment(
+    cache = {}
+    for run in (target, base):
+        changed = _changed_inputs(ws, run, cache)
+        if changed:
+            return {"ok":False,"error":f"{changed} 已改变，复算并登记新运行后才能选为最终方案。"}
+    latest = next((r for r in reversed(runs) if r["model_role"]=="final"),None)
+    previous_id = f"{sub}_final_from_{rid}"
+    if latest and (latest["run_id"]==previous_id or latest["run_id"].startswith(previous_id+"__rev")):
+        return dict(ok=False, error="该运行已经是当前最终方案，未重复登记。", promoted_from=rid, final_entry=latest, arena=prev_arena, unchanged=True)
+    if any(r["run_id"]==previous_id for r in runs):
+        previous_id+=f"__rev{len(runs)+1}"
+    promoted = _log_experiment(
         ws,
         sub,
         "final",
@@ -353,7 +481,7 @@ def promote_experiment(
         runtime_sec=target.get("runtime_sec"),
         notes=notes or f"Promoted from {rid}",
         artifacts=list(target.get("artifacts") or []),
-        run_id=f"{sub}_final_from_{rid}",
+        run_id=previous_id,
     )
     if not promoted.get("ok"):
         return {
@@ -362,7 +490,8 @@ def promote_experiment(
             "promoted_from": rid,
         }
 
-    arena = compare_subproblem(ws, sub, primary_metric=eff_primary, lower_is_better=eff_lower)
+    arena = _compare_subproblem(ws, sub, primary_metric=eff_primary, lower_is_better=eff_lower,
+                                diagnostic_baseline=diagnostic_baseline)
     if not arena.get("ok"):
         arena.setdefault("arena_json", None)
     return {

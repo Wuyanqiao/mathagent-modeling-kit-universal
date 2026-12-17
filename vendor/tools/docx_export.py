@@ -1110,9 +1110,39 @@ def _split_reference_entries(content: str) -> str:
     return "\n".join(out)
 
 
+def _repair_code_fences(content: str) -> str:
+    """Repair paired single-backtick language blocks on lines of their own.
+
+    Inline code and genuine fenced blocks are untouched. Never silently convert
+    an unterminated source listing to prose.
+    """
+    lines = content.splitlines(keepends=True)
+    pending = None
+    fence = None
+    for i, raw in enumerate(lines):
+        line = raw.strip()
+        if fence:
+            if line.startswith(fence) and line.strip(fence[0]) == "":
+                fence = None
+            continue
+        if pending is not None:
+            if line == chr(96):
+                lines[pending] = chr(96) * 2 + lines[pending].lstrip(" \t")
+                lines[i] = chr(96) * 2 + raw.lstrip(" \t")
+                pending = None
+            continue
+        if match := re.match(r"^(\x60{3,}|~{3,})", line):
+            fence = match[1]
+        elif re.fullmatch(r"\x60(?:python|py|r|matlab|cpp|c\+\+|java|julia|sql|bash|json)", line, re.I):
+            pending = i
+    if pending is not None:
+        raise ValueError(f"第 {pending + 1} 行的程序块缺少闭合标记，请在源码前后各使用三个反引号。")
+    return "".join(lines)
+
+
 def _normalize_for_export(content: str) -> str:
     """导出前对私有副本做的结构整理：伪标记还原 + 参考文献逐条成段。"""
-    return _split_reference_entries(_normalize_pseudo_markup(content))
+    return _split_reference_entries(_normalize_pseudo_markup(_repair_code_fences(content)))
 
 
 # ---------------------------------------------------------------------------
@@ -1332,6 +1362,8 @@ def _markdown_to_docx_unchecked(
         except Exception as e:
             # Syntax failures can be repaired in source. Infrastructure failures
             # cannot be fixed by spending model tokens rewriting a paper.
+            if "DOCX_TABLE_ERROR" in str(e):
+                raise ValueError("表格存在无法在栏内显示的公式，请拆分或改写该列。" + str(e)) from e
             if "DOCX_FORMULA_ERROR" in str(e):
                 raise ValueError("Word 公式转换失败，请修正源稿中的公式：" + str(e)) from e
             raise DocxEngineUnavailable("Word 转换引擎执行失败，保留旧版且未降级；请检查导出环境。" + str(e)) from e

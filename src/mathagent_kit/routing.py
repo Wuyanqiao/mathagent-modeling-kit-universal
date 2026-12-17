@@ -34,6 +34,10 @@ def records(questions):
     for task, (label, names, groups, fields) in ROUTES.items():
         guides = ([f"modules/{name}/GUIDE.md" for name in names.split()]
                   or ["references/full-workflow.md"])
+        if task in ("full", "solve", "analysis", "review"):
+            guides.extend(("references/verification.md", "references/research.md"))
+        if task == "diagram":
+            guides.append("references/tikz.md")
         keys = [q["key"] for q in questions if groups == "*" or q["group"] in groups.split()
                 or q["key"] in fields.split()]
         yield dict(id=task, name=label, scenario=label, description="按任务筛选开工确认项，按需要读取对应指南。",

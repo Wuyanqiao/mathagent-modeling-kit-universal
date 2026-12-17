@@ -1,4 +1,4 @@
-"""ModelingJudge — 6-Dimension 100-Point Deterministic Modeling Quality Evaluator.
+"""ModelingJudge — Engineering evidence coverage (not a competition grade).
 
 Scores any competition workspace objectively across 6 dimensions (total = 100 pts):
   1. problem_and_constraints (15 pts): PROBLEM_ANALYSIS/TOPIC_PLAN, SUBPROBLEM_DAG, PARAMETER_SOURCES, DECISION_LOG
@@ -78,7 +78,7 @@ def evaluate_workspace(ws: Path) -> dict[str, Any]:
     else:
         p2_notes.append("Risk probe skipped")
     sanity_mod = _import_shared_script("math_sanity_check")
-    sanity_res = sanity_mod.run_math_sanity(ws)
+    sanity_res = sanity_mod.run_math_sanity(ws, require_results=True)
     if sanity_res.get("returncode") == 0:
         p2 += 6
     elif sanity_res.get("returncode") == 1:
@@ -157,17 +157,23 @@ def evaluate_workspace(ws: Path) -> dict[str, Any]:
     breakdown["figure_evidence_chain"] = {"score": min(15, p6), "max": 15, "notes": p6_notes}
 
     total = sum(v["score"] for v in breakdown.values())
-    grade = "A+ (National 1st / O-Award Ready)" if total >= 90 else (
-        "A (Strong Competitive)" if total >= 78 else (
-            "B (Solid Baseline, Needs Refinement)" if total >= 60 else "C (Incomplete Modeling Pipeline)"
-        )
-    )
+    from . import execution_checks, gates
+    spec = gates._detect_spec(ws)
+    if spec.get("intake", {}).get("confirmed") is True:
+        review = execution_checks.audit_evidence(ws, spec)
+    else:
+        review = {"ok": False, "findings": [{"code": "unconfirmed_workspace"}]}
+    score_band = "A+" if total >= 90 else "A" if total >= 78 else "B" if total >= 60 else "C"
+    grade = score_band + (" (工程完整度)" if review["ok"] else " (工程完整度，交付证据未通过)")
     return {
         "ok": True,
         "workspace": str(ws),
         "total_score": total,
         "max_score": 100,
         "grade": grade,
+        "score_scope": "工程完整度。未衡量假设合理性、原创性、真实泛化效果或获奖水平。",
+        "evidence_ready": review["ok"],
+        "blocking_findings": review.get("findings", []),
         "dimensions": breakdown,
         "evaluated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }

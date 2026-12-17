@@ -1,9 +1,10 @@
 # Paper Figure — HTML/CSS 矢量图（Sub-step）
 
+> 逐图计划优先。先核对 `.mh/figure_plan.json` 的 `figures`，按目标使用已确认的类型和总数。没有点名的目标只出一版。下文 `figure_variants` 与 `variant_targets` 只适用于没有逐图计划的旧项目。
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`diagram_engine`、`figure_palette`、`figure_language`、`figure_variants`、`variant_targets`、`editable_pptx`、`figure_3d_mode`、`ai_diagram_opt_in`、`fast_mode` 等），不重复发问。
-> **开工前展示图库选择**。全新任务按总控 §0.4 第 3 批执行。用 `mma figure catalog` 展开所有适用目录，主动在对话展示 `browse_figure_gallery(section="styles", include_images=true)` 和 `browse_figure_gallery(section="palettes", include_images=true, limit=54)` 的离线编号样图。版式每排两项，色卡每排三套，从 01 逐行自左向右。按名称、编号或行列把选择映射为条目 ID 并回显。其余目录可用 `query` 检索、`next_offset` 翻页。开工前不联网、不生成赛题结果图。续跑按已确认配置执行。
-> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（内置 254+ 科学计算包）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
+> **开工前展示图库选择**。全新任务按总控的数据图和图示确认步骤执行。用 `mma figure catalog` 展开所有适用目录，主动在对话展示 `browse_figure_gallery(section="styles", include_images=true)` 和 `browse_figure_gallery(section="palettes", include_images=true, limit=54)` 的离线编号样图。版式每排两项，色卡每排三套，从 01 逐行自左向右。按名称、编号或行列把选择映射为条目 ID 并回显。其余目录可用 `query` 检索、`next_offset` 翻页。开工前不联网、不生成赛题结果图。续跑按已确认配置执行。
+> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 >
 > **Enhanced Kit Capabilities**:
 > - 使用 `plan_figure_pack(workspace=...)` 核对 `diagram_templates`、`rendering_plan.resolved_diagram_palette` 与 `illustration_style`。按 `mma figure get <id> --workspace .` 指定模板获取源码。模板明确选了 `diagram_palette` 时用该色板（`ink/blue/mist/print`），优先于下文 A/B/C 颜色默认值。仅 `auto` 时跟随 `diagram_style`。手绘结构图仍按该风格族的约定。若用户同时要求纯黑白和彩色模板，先澄清。

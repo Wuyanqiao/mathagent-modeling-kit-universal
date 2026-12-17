@@ -77,7 +77,7 @@ INTERNAL_MODULES = {
 }
 RANDOM_LIBS = {"random", "numpy", "sklearn", "torch", "lightgbm", "xgboost", "catboost",
                "tensorflow", "keras", "torchvision", "ultralytics", "timm"}
-SEED_PATTERN = re.compile(r"(seed\s*\(|random_state\s*=|manual_seed|set_seed|set_all_seeds|seed\s*=|SEED\s*=)")
+SEED_PATTERN = re.compile(r"(default_rng\s*\(\s*(?!None\b)[\w+-]|seed\s*\(|random_state\s*=|manual_seed|set_seed|set_all_seeds|seed\s*=|SEED\s*=)")
 ABS_PATH = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]{1,2}[^\\/]|(?:^|[\"'])/(?:Users|home|root)/|\\\\Users\\\\")
 
 
@@ -192,7 +192,11 @@ def check(root: Path, code_rel: str = "code") -> tuple[list[str], list[str], dic
         errors.append(f"缺一键运行入口 {code_rel}/main.py")
     third_party = {}
     for top, where in sorted(imports.items()):
-        if top in stdlib or top in local or top.startswith("_"):
+        if top == "_utils":
+            if not (utils_dir / "__init__.py").is_file():
+                errors.append(f"{where[0]} 引用了 _utils，缺少本地包，请随支撑材料提供。")
+            continue
+        if top in stdlib or top in local:
             continue
         if top in internal:
             errors.append(f"代码引用了 Modex 内部工具 {top}（{where[0]}）：评委那边没有这个文件，"
@@ -219,7 +223,7 @@ def check(root: Path, code_rel: str = "code") -> tuple[list[str], list[str], dic
             errors.append(f"requirements.txt 漏写了代码用到的库：{'、'.join(sorted(set(missing)))}")
         optional_missing = sorted({
             PIP_NAMES.get(top, top) for top in optional_imports
-            if top not in stdlib and top not in local and top not in internal and top not in third_party
+            if top != "_utils" and top not in stdlib and top not in local and top not in internal and top not in third_party
             and not ({_norm(PIP_NAMES.get(top, top)), _norm(top)} & listed)
         })
         if optional_missing:

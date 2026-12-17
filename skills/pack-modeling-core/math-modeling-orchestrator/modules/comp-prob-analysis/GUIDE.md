@@ -2,7 +2,7 @@
 
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`problem_scope`、`figure_style`、`diagram_engine`、`figure_types`、`figure_variants`、`variant_targets` 等），不重复发问。
-> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（内置 254+ 科学计算包）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
+> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 >
 > **建模业务强化协议（Phase M1–M2）**：① 子问题拆解完毕后同步产出 `SUBPROBLEM_DAG.json`（声明各问 `id`/`depends_on`/`outputs` 供多代理调度与风险探测校验）及 `PARAMETER_SOURCES.json`（将所有参数按 `L1 题面给定 / L2 权威文献年鉴（必填 source/doi） / L3 数据拟合反演 / L4 合理假定（必填 sensitivity_range）` 分级建档）；② 拟定每问候选建模路线时调用 `mma model recommend "<子问题关键词>" --workspace .`（MCP `recommend_modeling_methods`），从 96 套离线 HMML-Lite 方法卡中获取「Baseline + Primary + Fallback + 对应 `_utils/algorithms/` 纯 Python 算法 + 数据量/缺失率预风险提示」；③ 遇到重大审题歧义时调用 `mma decide propose/choose`（MCP `record_modeling_decision`）写入 `DECISION_LOG.md` 等待用户确认并留痕。
 
@@ -182,17 +182,6 @@ if grep -q '<!-- BEGIN FIGURE_MANIFEST -->' PROBLEM_ANALYSIS.md 2>/dev/null \
         PASS=false
     else
         echo "数据图 $DATA_COUNT 张（总图 $TOTAL_COUNT）；数量不作为推导完整性结论"
-    fi
-    # 图数预算（防范围膨胀）：清单里每张图下游都要付费画、占正文。预算 = 页数参考 × 0.4（四舍五入），
-    # 没有页数参考按 30 页算；用户指定的 MIN_FIGURES 更大时以它为准。超了只提醒，不阻塞。
-    PAGE_REF=${SUBMISSION_PAGE_REFERENCE:-${MAX_PAGES:-30}}
-    case "$PAGE_REF" in ''|*[!0-9]*) PAGE_REF=30 ;; esac
-    FIG_BUDGET=$(( (PAGE_REF * 4 + 5) / 10 ))
-    if [ -n "$MIN_FIGURES" ] && [ "$MIN_FIGURES" -gt "$FIG_BUDGET" ] 2>/dev/null; then FIG_BUDGET=$MIN_FIGURES; fi
-    if [ "$DATA_COUNT" -gt "$FIG_BUDGET" ] 2>/dev/null; then
-        echo "⚠ 数据图 $DATA_COUNT 张超过预算 $FIG_BUDGET 张（页数参考 $PAGE_REF 页 × 0.4）：每张都要付费画、占正文篇幅。"
-        echo "   先合并：同一组结果换图型重画的只留一张，同类对比并成多面板；每问数据图一般不超过 4 张；"
-        echo "   只作交叉验证/备选的方法、optional 能力项不配专属图。确需超出，在「图表预规划」里逐张写明理由。"
     fi
 else
     echo "❌ PROBLEM_ANALYSIS.md 缺少 FIGURE_MANIFEST 区块 — 必须按本 SKILL 「图表预规划」一节追加完整的 <!-- BEGIN/END FIGURE_MANIFEST --> 区块"
@@ -485,7 +474,7 @@ cat DATA_PROFILE.json    # 看清每个文件的 total_rows / n_sheets / 各 she
 
 ### Step 5.5: 范例感知 + 图表预规划
 
-开工前按总控 §0.4 第 3 批展示 `browse_figure_gallery` 的离线版式样图与 54 套色卡，提供全量目录入口。确认后先调用 `plan_figure_pack(workspace=...)`，把已指定的 `figure_purposes`、`figure_groups`、`figure_recipes`、`diagram_templates` 和 `diagram_palette` 传给下游。按用户确认的图数规划，选择多个偏好不能自行加图。若 `figure_reference=none`，跳过额外范例和参考检索，保留用户已指定的本地模板与配方。其余模式遵循 `reference_domain` 和 `reference_ids`。
+开工前按总控的数据图和图示确认步骤展示 `browse_figure_gallery` 的离线版式样图与 54 套色卡，提供全量目录入口。确认后先调用 `plan_figure_pack(workspace=...)`，把已指定的 `figure_purposes`、`figure_groups`、`figure_recipes`、`diagram_templates` 和 `diagram_palette` 传给下游。按用户确认的图数规划，选择多个偏好不能自行加图。若 `figure_reference=none`，跳过额外范例和参考检索，保留用户已指定的本地模板与配方。其余模式遵循 `reference_domain` 和 `reference_ids`。
 
 ```bash
 # 1. 读范例和套餐：了解各方法类型推荐的图表组合
@@ -535,12 +524,12 @@ ls _utils/figure_recipes_*.md 2>/dev/null || ls skills/shared-scripts/figure_rec
 **美赛图表数量参考（CLAUDE.md 有 `- template: comp_mcm` 时，建议、不是硬限）**：官方题面以 25 页为参考（摘要页、目录、正文、题目要求的备忘录/信件、参考文献、附录都算，只有 AI 使用报告不算）。FIGURE_MANIFEST 全部图（数据图 + 流程/架构图 + TikZ + 概念示意图）一般 12–16 张就够（O 奖论文中位约 14 张），表格 5 张左右；该有的图一张不少——每问的关键结果图、结果验证图、灵敏度图要有。同一问里相关的小视图优先合成一张多面板图（遵守下文组合规则），不为"多样"而加重复的同类图。
 
 **硬规则（只有这几条必须遵守）：**
-- ⛔ **确定性规划与图数预算（无额外备选图池）**：数据图预算约为页数参考的 0.4 倍（国赛 30 页 → 12 张，美赛/APMCM 25 页 → 10 张，华为杯 50 页 → 20 张；用户明确要求数量时以用户确认计划为准），每问数据图一般不超过 4 张。**规划即定稿**：同一组结果默认只保留 1 张最清晰的定稿图，仅在 `figure_layout` 允许时将同类对比合成多面板，不规划额外备选池；**仅当** `.mh/writing_spec.json` 中用户显式设置了 `figure_variants >= 2` 且指定了无后缀目标图名 `variant_targets` 时，才对这些指定目标图在制图阶段产出 `figure_variants` 种真正不同的图表类型供用户在对话挑选。只作交叉验证或备选的方法、标了 `optional` 的能力项，不规划专属图。确需超出，在本节逐张写明理由。
+- 数据图按题面、论证需要、用户确认的目标与页数规划。能用解析式或表格解释清楚时可以不出图，临时增加候选前先询问。
 - 图型选择优先遵循用户在 `.mh/writing_spec.json` 中确认的 `figure_types`（若为 `["auto"]` 则按数据语义从配方库选型）；同质可比实验可复用相同图型以保持阅读连贯，不强行为了凑花样而换图型，也不对无必要场景连续堆砌单一低信息图。
 - 每张图必须指定具体类型（不能写"对比图"，要写"分组柱状图"或"发散柱状图"或"雷达图"）
 - 至少 1 张技术路线图（放问题重述章节末尾 `1_restatement.tex`），按已确认的 `diagram_engine`（默认 `html`，或 `drawio` / `tikz` / 授权 `ai-schematic`）产出，默认只画 1 张清晰单版式，不强制画两套布局
 - 如果涉及空间数据，优先规划空间分布可视化（地图热力图/LISA图）
-- 如果涉及模型对比（≥3 个模型），默认用 **1 种**最清晰展示差异的对比图型即可（不强制对同一组对比数据画 2 种图）；仅当不同维度各自承担独立证据角色、或用户在 `variant_targets` 中显式要求多图型对比时，才按需规划多种图型
+- 如果涉及模型对比（≥3 个模型），默认用 **1 种**最清晰展示差异的对比图型即可（不强制对同一组对比数据画 2 种图）；仅当不同维度各自承担独立证据角色、或用户在逐图计划中显式要求多图型对比时，才按需规划多种图型
 - 如果涉及前后/分组对比，考虑发散柱状图、Back-to-Back Bar、配对点图等方向性图表
 - ⛔ **逐个子问题评估 TikZ 高级图**：对每一问，检查其核心方法是否命中 `figure_exemplars.md`「TikZ 不止架构图」触发表（线性规划→可行域图、微分方程→相平面图、物理力学→受力分析、几何→几何示意、光学→光路图、神经网络→架构图、PINN→PINNs 图等）。命中就为该问规划一张 `tikz_xxx`（如问题二用线性规划 → `tikz_feasible_q2`），写进 FIGURE_MANIFEST 的 TIKZ 类。这类图精确渲染公式+几何，是体现专业度的加分项；只在内容真正匹配时加，不要硬塞。
   - ⛔ **纯几何计算/多步几何推导的子问题必评估「几何推导构造图」**：若某问核心是**一步步几何推导**（建坐标系→角度/弦长递推→交点/临界几何，如螺线排布、板凳龙、覆盖宽度、几何最优、临界位置），**一张静态示意图撑不起**——评委要看"怎么推出来的"。为该问规划一张 `tikz_<问>_derive` 几何推导构造图：坐标系+已知量+关键辅助线，**分步标注中间量**（$\theta_i, L_i, \Delta\varphi_i, r=b\theta$…），呈现"建系→递推→临界"的推导链。⛔ 推导步骤多时用**主图 + 局部放大 inset**（不把十几步硬塞一张糊掉）；⛔ 推导公式写正文/图下窄 parbox，图只画几何构造（见 `tikz_rules.md` 铁律第 5 条，防长公式撑爆图）。这是几何计算题最能体现建模功力的图，别只画结果示意 + 一堆数据曲线。
@@ -723,7 +712,7 @@ GPT Image 场景示意图（仅限已授权、已配置且计划内的非定量�
 - fig_q2_compare [COMPARE] — 问题二多模型对照图 (advanced #40)
 - fig_q2_validate [VALIDATE] — 问题二灵敏度/残差验证图 (competition #2)
 
-> **证据链三件套**。写 `FIGURE_MANIFEST` 前调用 `plan_figure_pack(workspace=...)` 或 `mma figure recommend "<子问题主题>" --workspace .`。核心求解问覆盖 `[RESULT]`、`[COMPARE]`、`[VALIDATE]`。按 `figure_layout` 分图或使用 `[RESULT+COMPARE+VALIDATE]` 多面板。仅纯描述或统计探索子问题标 `[EXEMPT_TRIPLET]`。仅在确认 `cns_contact_sheet` 时获取远程参考图。
+> 图表规划可用 `plan_figure_pack` 或 `mma figure recommend`。默认按表达目的选图。仅明确启用 triplet_required 或 triplet_plus_eda 时逐问核对 [RESULT]、[COMPARE]、[VALIDATE]。无法适用时用 EXEMPT_TRIPLET 记录具体理由。
 
 **DrawIO 流程/架构图（paper-figure-drawio 产出 .drawio + .png/.pdf）：**
 - fig_roadmap

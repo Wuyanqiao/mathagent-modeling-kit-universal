@@ -55,7 +55,7 @@ def run_with_repair(cmd, run_step, env, reports, run_manager=None):
     if not step.returncode:
         return step
     disabled = (env.get("MATHAGENT_OFFLINE", "0").strip().lower() not in _FALSE or
-                env.get("MATHAGENT_TEX_AUTO_INSTALL", "1").strip().lower() in _FALSE)
+                env.get("MATHAGENT_TEX_AUTO_INSTALL", "").strip().lower() not in {"1", "true", "yes", "on"})
     attempted = set()
     while step.returncode and len(attempted) < 32:
         missing = missing_file((step.stdout or "") + "\n" + (step.stderr or ""))

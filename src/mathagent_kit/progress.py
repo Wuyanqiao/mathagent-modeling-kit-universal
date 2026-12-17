@@ -259,7 +259,11 @@ def _safe_body_count(ws: Path) -> dict[str, Any]:
         except Exception:
             return {"source": "paper/main.md", "count": len(md.read_text(encoding="utf-8", errors="replace")), "unit": "字符"}
     if tex.is_file():
-        txt = tex.read_text(encoding="utf-8", errors="replace")
+        from . import evidence, manuscript
+        try:
+            txt = "\n".join(manuscript._sources(evidence._Files(ws), "paper/main.tex").values())
+        except (ValueError, OSError, RecursionError):
+            txt = tex.read_text(encoding="utf-8", errors="replace")
         import re
         cjk = len(re.findall(r"[\u4e00-\u9fff]", txt))
         en = len(re.findall(r"[A-Za-z]+", txt))

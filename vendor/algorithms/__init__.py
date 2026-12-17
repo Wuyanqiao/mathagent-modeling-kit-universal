@@ -209,8 +209,8 @@ ALGORITHM_CONTRACTS: dict[str, dict[str, Any]] = {
     "sensitivity_kit.oat_tornado_analysis": {
         "return_type": "dict",
         "return_keys": {"base_output": "float", "rel_delta": "float", "ranked_parameters": "list[dict]"},
-        "pitfalls": ["Each item in `ranked_parameters` has keys `parameter`, `swing_abs`, `delta_low_pct`, `delta_high_pct`"],
-        "example": "from _utils.algorithms import oat_tornado_analysis\nres = oat_tornado_analysis(lambda p: 3*p['a']+p['b'], {'a': 1.0, 'b': 2.0}, rel_delta=0.15)",
+        "pitfalls": ["Zero inputs need abs_delta={'a': 0.1} or bounds={'a': (0, 1)}. Rows report value_low/high and swing_abs. Zero output makes delta_low_pct and delta_high_pct undefined (None)."],
+        "example": "from _utils.algorithms import oat_tornado_analysis\nres = oat_tornado_analysis(lambda p: 3*p['a']+p['b'], {'a': 0.0, 'b': 2.0}, bounds={'a': (0, 1)}, rel_delta=0.15)",
     },
     "sensitivity_kit.sobol_saltelli_indices": {
         "return_type": "dict",
@@ -221,8 +221,8 @@ ALGORITHM_CONTRACTS: dict[str, dict[str, Any]] = {
     "sensitivity_kit.monte_carlo_robustness": {
         "return_type": "dict",
         "return_keys": {"n_samples": "int", "mean": "float", "std": "float", "median": "float", "ci_95": "list[float]", "var_upper": "float", "cvar_upper": "float", "feasibility_rate": "float"},
-        "pitfalls": ["`eval_fn(params)` may return `float` or `(value, is_feasible)`; tail risk keys are `var_upper` and `cvar_upper`"],
-        "example": "from _utils.algorithms import monte_carlo_robustness\nres = monte_carlo_robustness(lambda p: (10*p['c'], p['c']<=1.2), {'c': (1.0, 0.1)}, n_samples=500, seed=42)",
+        "pitfalls": ["Return a finite float or (value, is_feasible). Use {'dist':'uniform','low':0,'high':1} for bounds. Legacy tuples mean normal (mean, std)."],
+        "example": "from _utils.algorithms import monte_carlo_robustness\nres = monte_carlo_robustness(lambda p: (10*p['c'], p['c']<=1.2), {'c': {'dist':'normal','mean':1.0,'std':0.1}}, n_samples=500, seed=42)",
     },
     "graph_spatial.morans_i": {
         "return_type": "dict",

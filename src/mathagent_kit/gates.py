@@ -171,6 +171,10 @@ def _run_script_check(
         rc = proc.returncode
         if rc == 0:
             status = "pass"
+            if name == "venue_submission_check":
+                counts = json.loads(out).get("counts", {})
+                if counts.get("issue", 0) or counts.get("error", 0):
+                    status = "warn" if advisory else "fail"
         elif rc in warn_codes:
             status = "warn"
         elif rc in skip_codes:
@@ -188,6 +192,13 @@ def _run_script_check(
         }
     except Exception as exc:
         return {"name": name, "status": "warn" if advisory else "fail", "error": str(exc)}
+
+
+def _check_bibliography(ws: Path, source_format: str) -> dict[str, Any]:
+    return _run_script_check(
+        "bib_authenticity_check", paths.VENDOR_SCRIPTS_DIR / "bib_authenticity_check.py",
+        ["--source-format", source_format, "--warn-exit"], ws, warn_codes=(3,),
+    )
 
 
 def _check_exists(name: str, path: Path, *, advisory: bool = False) -> dict[str, Any]:
@@ -421,7 +432,7 @@ def _compute_next_actions(
         pass
 
     try:
-        vrep = figure_variants.list_variants(ws)
+        vrep = figure_variants.list_variants(ws) if stage in ("figures", "writing", "compile", "all") else {}
         struct_issues: list[str] = list(vrep.get("config_errors") or []) + list(vrep.get("malformed_entries") or [])
         for g in vrep.get("groups") or []:
             if not g.get("authorized") or not g.get("exists") or not g.get("valid"):
@@ -486,6 +497,10 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
     mode = spec.get("output_mode", "latex")
     preset = str(spec.get("preset", "")).lower()
     fast_mode = bool(spec.get("fast_mode", False))
+    choices = spec.get("intake") or {}
+    from .startup import proof_only
+    theory = proof_only(choices)
+    triplets = not theory and choices.get("figure_roles", "purpose_driven") in ("triplet_required", "triplet_plus_eda")
     is_stats = preset.startswith("stats") or ((ws / "TOPIC_PLAN.md").is_file() and not (ws / "PROBLEM_ANALYSIS.md").is_file())
     stage = stage.strip().lower()
     checks: list[dict[str, Any]] = []
@@ -495,6 +510,8 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
 
     stages = list(progress.STAGE_IDS) if stage == "all" else [stage]
 
+    if theory and stage == "all":
+        stages = [s for s in stages if s not in ("code", "figures")]
     for st in stages:
         if st == "analysis":
             if is_stats:
@@ -520,7 +537,8 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                         checks.append(_run_script_check("facts_audit_modeling", S / "facts_audit.py", ["--stage", "modeling"], ws, advisory=False, skip_codes=(), warn_codes=(2,)))
             checks.append(_run_script_check("model_risk_probe", S / "model_risk_probe.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
             checks.append(_run_script_check("math_sanity_check", S / "math_sanity_check.py", ["."], ws, advisory=False, skip_codes=(2,)))
-            checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "modeling"], ws, advisory=True, skip_codes=(2,)))
+            if triplets:
+                checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "modeling"], ws, advisory=True, skip_codes=(2,)))
 
         elif st == "code":
             checks.append(_check_exists("code_dir", ws / "code"))
@@ -536,7 +554,7 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                 if (ws / "MODELING_REPORT.md").is_file():
                     checks.append(_run_script_check("claim_code_check", S / "claim_code_check.py", ["--modeling", "MODELING_REPORT.md", "--codedir", "code", "--strict"], ws, advisory=False, skip_codes=(2,)))
             checks.append(_run_script_check("baseline_arena_check", S / "baseline_arena_check.py", ["--root", "."], ws, advisory=fast_mode, skip_codes=(2,)))
-            checks.append(_run_script_check("math_sanity_check", S / "math_sanity_check.py", ["."], ws, advisory=False, skip_codes=(2,)))
+            checks.append(_run_script_check("math_sanity_check", S / "math_sanity_check.py", [".", "--require-results"], ws, advisory=False, skip_codes=(2,)))
             checks.append(_run_script_check("code_package_check", S / "code_package_check.py", [], ws, advisory=True, skip_codes=(2,)))
 
         elif st == "figures":
@@ -553,9 +571,10 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                     "stems": formal_stems,
                 })
                 checks.append(_run_script_check("figure_manifest", S / "figure_manifest.py", ["--root", "."], ws, advisory=False, skip_codes=(2,)))
-                checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "figures"], ws, advisory=False, skip_codes=(2,)))
+                if triplets:
+                    checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "figures"], ws, advisory=False, skip_codes=(2,)))
                 checks.append(_run_script_check("figure_pdf_quality_check", S / "figure_pdf_quality_check.py", ["figures"], ws, advisory=False, skip_codes=(2,)))
-                checks.append(_run_script_check("palette_audit", S / "palette_audit.py", ["--workspace", ".", "--fail-on", "background"], ws, advisory=False, skip_codes=(2,)))
+                checks.append(_run_script_check("palette_audit", S / "palette_audit.py", ["--workspace", ".", "--fail-on", "background"], ws, advisory=True, skip_codes=(2,)))
                 checks.append(_run_script_check("honesty_code_check", S / "honesty_code_check.py", ["."], ws, advisory=False, skip_codes=(2,)))
                 checks.append(_run_script_check("figure_text_budget", S / "figure_text_budget.py", ["."], ws, advisory=False, skip_codes=(2,)))
                 for df in sorted(fig_dir.glob("*.drawio"))[:12]:
@@ -568,7 +587,7 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                             checks.append(_run_script_check(f"html_pdf_check:{pdf_pair.name}", html_pdf_check, [str(pdf_pair)], ws, advisory=False, skip_codes=(2,)))
 
         elif st == "writing":
-            if "figures" not in stages:
+            if not theory and "figures" not in stages:
                 checks.append(_check_figure_variants(ws))
                 checks.append(_check_planned_core_renders(ws))
             if mode == "docx" or ((ws / "paper" / "main.md").is_file() and not (ws / "paper" / "main.tex").is_file()):
@@ -578,8 +597,8 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                     checks.append(_run_script_check("docx_precheck", T / "docx_precheck.py", [str(main_md), "--json"], ws, advisory=False, skip_codes=()))
                     checks.append(_run_script_check("md_formula_wrap_check", S / "md_formula_wrap_check.py", [str(main_md)], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("modeling_tex_policy", S / "modeling_tex_policy.py", ["check", "paper", "--source-format", "markdown"], ws, advisory=False, skip_codes=(2,)))
-                    checks.append(_run_script_check("ai_tell_check", S / "ai_tell_check.py", [str(main_md), "--source-format", "markdown"], ws, advisory=False, skip_codes=(2,)))
-                    checks.append(_run_script_check("bib_authenticity_check", S / "bib_authenticity_check.py", [], ws, advisory=False, skip_codes=(2,)))
+                    checks.append(_run_script_check("ai_tell_check", S / "ai_tell_check.py", ["--source-format", "markdown"], ws, advisory=False, skip_codes=(2,)))
+                    checks.append(_check_bibliography(ws, "markdown"))
                     checks.append(_run_script_check("change_impact_audit", S / "change_impact_audit.py", ["consistency", "--root", "."], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("claim_trace_check", S / "claim_trace_check.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
                     checks.append(_run_script_check("abstract_emphasis_check", S / "abstract_emphasis_check.py", ["paper", "--source-format", "markdown"], ws, advisory=True, skip_codes=(2,)))
@@ -589,15 +608,15 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                 checks.append(_check_exists("paper_main_tex", main_tex))
                 if main_tex.is_file():
                     checks.append(_run_script_check("modeling_tex_policy", S / "modeling_tex_policy.py", ["check", "paper", "--source-format", "latex"], ws, advisory=False, skip_codes=(2,)))
-                    checks.append(_run_script_check("bib_authenticity_check", S / "bib_authenticity_check.py", [], ws, advisory=False, skip_codes=(2,)))
-                    checks.append(_run_script_check("ai_tell_check", S / "ai_tell_check.py", ["paper", "--source-format", "latex"], ws, advisory=False, skip_codes=(2,)))
+                    checks.append(_check_bibliography(ws, "latex"))
+                    checks.append(_run_script_check("ai_tell_check", S / "ai_tell_check.py", ["--source-format", "latex"], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("change_impact_audit", S / "change_impact_audit.py", ["consistency", "--root", "."], ws, advisory=False, skip_codes=(2,)))
                     checks.append(_run_script_check("claim_trace_check", S / "claim_trace_check.py", ["."], ws, advisory=fast_mode, skip_codes=(2,)))
                     checks.append(_run_script_check("latex_typography_check", S / "latex_typography_check.py", ["paper"], ws, advisory=True, skip_codes=(2,)))
                     checks.append(_run_script_check("abstract_emphasis_check", S / "abstract_emphasis_check.py", ["paper", "--source-format", "latex"], ws, advisory=True, skip_codes=(2,)))
 
         elif st == "compile":
-            if "figures" not in stages and "writing" not in stages:
+            if not theory and "figures" not in stages and "writing" not in stages:
                 checks.append(_check_figure_variants(ws))
                 checks.append(_check_planned_core_renders(ws))
             if mode == "docx" or ((ws / "paper" / "main.md").is_file() and not (ws / "paper" / "main.tex").is_file()):
@@ -620,6 +639,13 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
             checks.append(_run_script_check("delivery_audit", S / "delivery_audit.py", [], ws, advisory=False, skip_codes=(2,)))
         else:
             raise ValueError(f"Unknown gate stage: {stage}. Valid: {', '.join(progress.STAGE_IDS)}, all")
+
+    if choices.get("confirmed") and stage in ("modeling", "code", "writing", "compile", "all"):
+        from . import research
+        report = research.audit(ws, "compile" if stage == "all" else stage, spec=spec)
+        if report["checks"] or report["findings"]:
+            checks.append({"name": "research_integrity", "status": "fail" if not report["ok"]
+                           else "warn" if report["findings"] else "pass", **report})
 
     hard_fails = [c for c in checks if c.get("status") == "fail"]
     warns = [c for c in checks if c.get("status") == "warn"]

@@ -2,7 +2,7 @@
 
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`problem_scope`、`data_source`、`validation_plan`、`fast_mode`、`bigdata` 等），不重复发问。
-> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（内置 254+ 科学计算包）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
+> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 
 按选题规划采集数据并完成统计分析：**$ARGUMENTS**
 

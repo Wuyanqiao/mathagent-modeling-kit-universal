@@ -2,7 +2,7 @@
 
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`deliverables`、`template_mode`、`literature_mode`、`claim_trace`、`impact_audit`、`fast_mode` 等），不重复发问。
-> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（内置 254+ 科学计算包）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
+> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 >
 > **修改牵连同步与定稿图表铁律**：① 若对已成稿的论文公式、数值、假设或图表做出任何修改，必须立即运行 `mma impact check --workspace .`（MCP `check_change_impact`），逐项联动同步摘要、符号表、正文各问表格、图表引用与结论，并保留华为杯强制 AI 使用声明；② 正文仅允许嵌入 `figures/` 下的已定稿图表，**严禁**引用 `figures/_variants/` 中的未选中候选项；若存在尚未定稿的 `variant_targets`，必须先在对话展示本地变体文件请用户选定并通过 `mma figure pick-variant <fig> <idx> --workspace .`（MCP `select_figure_variant`）晋升至 `figures/` 后再编入正文。
 

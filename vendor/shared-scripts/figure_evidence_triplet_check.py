@@ -142,8 +142,16 @@ def _locate_manifest(root: Path) -> tuple[Path | None, str]:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        begin = re.search(r"<!--\s*BEGIN FIGURE_MANIFEST\s*-->", text)
-        end = re.search(r"<!--\s*END FIGURE_MANIFEST\s*-->", text)
+        # A named Markdown section is an alternative to HTML markers.
+        # End at the next heading of equal/higher rank, excluding examples below it.
+        if not re.search(r"<!--\s*BEGIN FIGURE_MANIFEST", text, re.I):
+            heading = re.search(r"(?im)^(#{1,6})[ \t]+(?:FIGURE_MANIFEST|图表清单)[ \t]*$", text)
+            if heading:
+                rest = text[heading.end():]
+                body = re.split(r"(?m)^#{1,"+str(len(heading[1]))+r"}[ \t]+",rest,maxsplit=1)[0]
+                text = "<!-- BEGIN FIGURE_MANIFEST -->\n"+body+"\n<!-- END FIGURE_MANIFEST -->"
+        begin = re.search(r"<!--\s*BEGIN FIGURE_MANIFEST\s*-->", text, re.I)
+        end = re.search(r"<!--\s*END FIGURE_MANIFEST\s*-->", text, re.I)
         if begin and end and end.start() > begin.end():
             return path, text[begin.end():end.start()]
     return None, ""
@@ -261,12 +269,14 @@ def evaluate_triplet(root: Path, stage: str = "modeling") -> dict[str, Any]:
 
     # If at least one entry carries an explicit subproblem key (q1/q2/...),
     # ignore standalone EDA items without a subproblem key; otherwise group all non-EDA items under "overall".
-    has_explicit_sub = any(e["subproblem"] is not None for e in entries)
+    has_explicit_sub = any(e["subproblem"] not in (None,"q0") and not e["eda"] for e in entries)
     groups: dict[str, list[dict[str, Any]]] = {}
     for e in entries:
-        if e["eda"] and e["subproblem"] is None and not e["roles"]:
+        if e["eda"] and e["subproblem"] in (None,"q0"):
             continue
-        if e["eda"] and has_explicit_sub and e["subproblem"] is None:
+        if (has_explicit_sub and e["subproblem"] is None and
+                re.search(r"\[SYNTHESIS\]|跨问|跨题汇总|^fig_(?:sensitivity|sobol|summary|global)_",
+                          e["name"]+" "+e["raw_desc"],re.I)):
             continue
         key = e["subproblem"] or "overall"
         groups.setdefault(key, []).append(e)

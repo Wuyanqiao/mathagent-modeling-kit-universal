@@ -2,7 +2,7 @@
 
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`problem_scope`、`model_preference`、`baseline_strategy`、`risk_and_sanity`、`validation_plan`、`sensitivity_mode`、`decision_checkpoints` 等），不重复发问。
-> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（内置 254+ 科学计算包）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
+> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 >
 > **建模业务强化协议（Phase M1–M3）**：① 建模选型遵循「L1 全景目录（`mma model catalog` / `mode="catalog"`）→ 6 维结构化分面路由（`mma model recommend "<题意>" --task-family ... --decision-type ... --objective-count ... --uncertainty-mode ... --data-structure ... --sample-size ... --workspace .`）→ 精确拉取卡片与算法 API 契约（`mma model get <id>` / `mode="algorithm_spec"`）」，对比 2–3 套候选方法（透明 Baseline + 主改进模型 + 稳健备选），并用 `mma decide propose/choose`（MCP `record_modeling_decision`）将权衡结果写入 `DECISION_LOG.md`（Human Gate 审批记录）；② 每一核心建模子问题必须明确规划 `Baseline → 残差/瓶颈诊断 → Improved` 迭代梯队（仅纯理论/推导问可显式标注 `[EXEMPT_BASELINE]`）；③ 为核心方程与守恒律产出 `MATH_SANITY_SPEC.json`（声明变量单位 `units`、核心方程 `equations` 与守恒/单纯形/边界不变量 `invariants`），并在进入编码前必跑 `mma model probe --workspace .`（6 维风险探测→`MODEL_RISK_PROBE.json`）与 `mma model sanity --workspace .`（SymPy 量纲齐次性校验）；④ `subagent_mode` 开启或 `risk_and_sanity == "strict_with_critic"` 时可在建模末派发只读 Model Critic 子代理独立挑刺假设、量纲与漏约束。
 
@@ -410,7 +410,7 @@ M3 | must: \.poisson\(, \.exponential\(, expovariate | forbid: response\w*\s*\+\
 > - **签名写代码里必然留痕的 API/关键词**（正则，大小写不敏感）：真做深度模型必有 `from_pretrained/torch/nn.Module`；真做语义必有 `encode/embedding`；真做整数规划必有 `LpInteger/GRB.INTEGER`。`forbid` 填这条方法**最容易被偷偷替换成的那个降级**（如"声称 BERT 微调 → 禁 LogisticRegression"）。
 > - **这套方向无关**：不管你这题是优化/NLP/CV/时序/强化学习，都由你（最懂本题的建模者）现场把"何为忠实实现"翻译成 must/forbid——平台脚本不预置任何方向规则，只执行你写的合同。
 > - ⛔ **每条走进正文的核心方法都要有一行机器签名**；漏写的方法脚本核不到（同能力清单"漏列即漏核"），所以别偷懒只写散文表。
-> - ⛔ **只作交叉验证或备选的模型有预算**：每问只保留一种主求解方法写进正文。确需另一方法做交叉验证时，它**不登记**进 METHOD_CLAIMS / METHOD_CLAIMS_MACHINE，不配专门的图，单次求解时限不超过 300 秒，论文里只写一句结论（一致与否及原因），也不写进异常预案的"禁止删除"条目。赛题分析推荐的方法在这里被降为交叉验证或备选时，在报告里单列「图表调整」：写明 FIGURE_MANIFEST 里哪些图只对应它、不再需要——图表步骤据此登记 `figures/FIGURE_SKIPPED.json` 后不画（技术路线图照画）；能力清单里只由它支撑的 optional 项按不做处理。
+> - 对照、消融和失败试验都登记方法、输入条件与真实结果。按用户预算和方法代价合理分配时间。在正文呈现足以改变模型选择的比较和局限，详细日志进支撑材料。
 
 **⛔⛔ 同时产出「逻辑合同」`LOGIC_CONTRACT_MACHINE`（通用元约束，下游 `logic_audit.py` 据此机器核，治"数值合法但逻辑错"）：** 与 METHOD_CLAIMS 并列，写进 MODELING_REPORT.md 的一个 ```json 代码块。下列元约束方向无关、按本题实质填：
 ```json

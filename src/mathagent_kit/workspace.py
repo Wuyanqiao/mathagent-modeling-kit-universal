@@ -493,6 +493,36 @@ def _copy_tree_no_overwrite(src: Path, dst: Path) -> list[str]:
     return copied
 
 
+def _cumcm_sections(paper: Path, answers: dict, copied: list[str]) -> None:
+    """Only edit a newly copied preset. Preserve all existing manuscript files."""
+    if "main.tex" not in copied or _is_link(paper/"sections"):
+        return
+    scope = answers.get("problem_scope", "all")
+    first = ["1_restatement","2_analysis","3_assumptions","4_symbols"]
+    models = (["5_models"] if scope=="all" else
+              [f"{i}_problem{n}" for i,n in enumerate(scope.split(","),5)])
+    if not all(re.fullmatch(r"\d+_(?:problem\d+|models)",name) for name in models):
+        raise ValueError("无法按题号生成论文章节。")
+    names = first + models
+    if not startup.proof_only(answers):
+        names.append(f"{len(names)+1}_sensitivity")
+    names.append(f"{len(names)+1}_evaluation")
+    main = paper/"main.tex"
+    source = main.read_text(encoding="utf-8")
+    block = re.search(r"\\input\{sections/1_restatement\}.*?\\input\{sections/9_evaluation\}",source,re.S)
+    if not block:
+        return
+    source = source[:block.start()] + "\n".join(r"\input{sections/"+name+"}" for name in names) + source[block.end():]
+    (paper/"sections").mkdir(exist_ok=True)
+    for name in names+["A_code"]:
+        section=paper/"sections"/(name+".tex")
+        if not section.exists() and not _is_link(section):
+            with section.open("x",encoding="utf-8",newline="\n") as stream:
+                stream.write("% "+name+" — 按实际论证撰写，合并或删除不适用章节时同步修改 main.tex。\n")
+            copied.append(section.relative_to(paper).as_posix())
+    main.write_text(source,encoding="utf-8",newline="\n")
+
+
 def _populate_utils(workspace: Path) -> tuple[list[str], list[str]]:
     """Populate workspace/_utils/ and workspace/_templates/ so modeling skills work out of the box."""
     utils_dir = workspace / "_utils"
@@ -814,7 +844,7 @@ def _build_agent_guide(
         compat_lines.append("<!-- MH_FLOW_PER_PROBLEM=1 -->")
     if intake_answers.get("vision_qc_mode") == "external_if_configured":
         compat_lines.append("<!-- MH_DATA_FIG_VISION=1 -->")
-    else:
+    elif intake_answers.get("vision_qc_mode") == "deterministic_only":
         compat_lines.append("<!-- MH_SKIP_DIAGRAM_VISION=1 -->")
     if figure_palette != "auto_cns" and re.fullmatch(r"[A-Za-z0-9_:-]+", figure_palette):
         compat_lines.append(f"<!-- MH_DATA_FIG_PALETTE={figure_palette} -->")
@@ -926,6 +956,7 @@ def _build_agent_guide(
 
 - **任务与交付**：`preset={preset_id}` | `title={title}` | `problem_scope={problem_scope}` | `deliverables=[{deliverables_str}]` | `template_mode={intake_answers.get('template_mode')}` | `submission_check={intake_answers.get('submission_check')}`
 - **数据与复制**：`data_source={data_source}` | `data_copy_policy={data_copy_policy}`
+- **建模深度** `model_depth={intake_answers.get('model_depth')}`。逐问按题面确定需要被反驳的假设和强对照。模型设计以执行任务清单为准，需要时在建模阶段完成 `MODEL_DESIGN.json`，用 `mma evidence design` 核对。在校准集诊断，冻结方案后才用独立案例做比较。失败结果同样登记。
 - **建模与验证**：`model_preference={intake_answers.get('model_preference')}` | `baseline_strategy={intake_answers.get('baseline_strategy')}` | `risk_and_sanity={intake_answers.get('risk_and_sanity')}` | `validation_plan={intake_answers.get('validation_plan')}` | `sensitivity_mode={intake_answers.get('sensitivity_mode')}` | `decision_checkpoints={intake_answers.get('decision_checkpoints')}`
 - **执行与并行**：`run_mode={run_mode}` | `subagent_mode={subagent_mode}` | `fast_mode={'on' if fast_mode else 'off'}` | `bigdata={'on' if bigdata else 'off'}`
 - **精细化配图**：`figure_style={figure_style}` | `diagram_engine={diagram_engine}` | `diagram_style={diagram_style}` | `figure_roles={figure_roles}` | `figure_types=[{fig_types_str}]` | `figure_variants={figure_variants}` | `variant_targets={variant_targets_str}` | `figure_palette={figure_palette}` | `figure_language={figure_language}` (实际=`{eff_fig_lang}`) | `figure_layout={figure_layout}` | `figure_reference={figure_reference}` | `figure_format={figure_format}` | `editable_pptx={'on' if editable_pptx else 'off'}` | `figure_3d_mode={figure_3d_mode}`
@@ -1073,6 +1104,35 @@ def init_workspace(
       - workspace already has a different initialized project and `allow_reinit` is not explicitly confirmed
     """
     # 1. Evaluate JSON intake authoritatively (NEVER silently apply legacy defaults).
+    inherited = []
+    if isinstance(intake, dict) and (allow_reinit is True or intake.get("allow_reinit") is True):
+        base = Path(workspace_dir).expanduser()
+        cfg = base / ".mh" / "writing_spec.json"
+        if not any(_is_link(p) for p in (base, cfg.parent, cfg)) and cfg.is_file():
+            try:
+                previous = json.loads(cfg.read_text(encoding="utf-8-sig")).get("intake", {})
+            except (ValueError, OSError, AttributeError):
+                previous = {}
+            if (isinstance(previous, dict) and previous.get("confirmed") is True and
+                    all(intake.get(key, previous.get(key)) == previous.get(key)
+                        for key in ("preset", "title", "data_source"))):
+                # Only merge within the same project. Confirmation and service grants
+                # must come from this request, never from a file in the workspace.
+                ignore = {"accepted_fields", "accepted_groups", "confirmed", "use_defaults", "allow_reinit",
+                          "history_from", "control_mode"}
+                ignore.update(k for k, v in previous.items() if v == "external_if_configured")
+                for parent, children in (
+                    ("figure_style", ("figure_style_family", "figure_style_custom", "reference_image")),
+                    ("figure_palette", ("figure_colors",)),
+                    ("figures", ("variant_targets", "figure_variants", "figure_types")),
+                    ("variant_targets", ("figures",)), ("figure_variants", ("figures",)),
+                    ("template_mode", ("template_path",)), ("writing_style", ("writing_reference",)),
+                ):
+                    if parent in intake and intake[parent] != previous.get(parent):
+                        ignore.update(children)
+                retained = {k: v for k, v in previous.items() if k not in ignore and k not in intake}
+                inherited = sorted(retained)
+                intake = {**retained, **intake}
     if intake is not None:
         intake_res = intake_mod.describe_intake(intake)
     else:
@@ -1144,6 +1204,7 @@ def init_workspace(
                  ".mh/writing_plan.json", ".mh/execution_plan.json", ".mh/state.json", ".mh/figure_variants.json",
                  ".mh/artifacts.json", ".mh/checkpoints", ".mh/task_graph.json", ".mh/handoff.md",
                  ".mh/evidence.json", ".mh/execution.lock", ".mh", ".mh/writing_spec.json", ".mh/events.jsonl", "AGENTS.md", "CLAUDE.md", "PROGRESS.md"]
+    protected.extend(("data", "code", "results", "figures", "paper", "submission", "tables", "support"))
     if copy_utils:
         protected.extend(("_utils", "_templates"))
     for path in (ws_path, *(ws_path / part for part in protected)):
@@ -1217,13 +1278,25 @@ def init_workspace(
 
     # All checks above must remain side-effect free.
     ws.mkdir(parents=True, exist_ok=True)
-    for sub in ("data", "code", "figures", "paper", ".mh"):
+    folders = ["data", "code", "results", "figures", "paper", ".mh"]
+    for key, dirname in (("submission_data", "submission"), ("tables", "tables"), ("support_zip", "support")):
+        if key in normalized.get("deliverables", []):
+            folders.append(dirname)
+    for sub in folders:
         (ws / sub).mkdir(parents=True, exist_ok=True)
 
     copied_template: list[str] = []
     if spec["latex_template"] and normalized["template_mode"] == "preset":
         tpl_src = paths.LATEX_TEMPLATES_DIR / spec["latex_template"]
         copied_template = _copy_tree_no_overwrite(tpl_src, ws / "paper")
+        for rel in copied_template:
+            if rel.endswith(".tex"):
+                path = ws / "paper" / rel
+                content = path.read_bytes()
+                if b"\r" in content:
+                    path.write_bytes(content.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
+        if eff_preset == "cumcm":
+            _cumcm_sections(ws / "paper", normalized, copied_template)
     elif spec["mode"] == "docx":
         main_md = ws / "paper" / "main.md"
         if not main_md.exists():
@@ -1332,6 +1405,8 @@ def init_workspace(
         "gallery_migration": gallery_migration,
         "html_templates_copied": len(copied_html_tpls),
         "data_files_copied": len(copied_data),
+        "inherited_fields": inherited,
+        "delivery_paths": ["submission/" + name for name in normalized.get("submission_files", [])],
         "guides_created": ["AGENTS.md", "CLAUDE.md", "PROGRESS.md"],
         "guides_updated": guides_updated,
         "reinitialized": is_reinit,

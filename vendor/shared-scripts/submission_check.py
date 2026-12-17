@@ -80,6 +80,11 @@ def _decode_attempts(path: Path, encoding: str | None):
 
 def _open_text(path: Path, encoding: str | None):
     """按指定编码（未指定时依次试 utf-8-sig/utf-8/gb18030）读出整份文本的流。"""
+    with path.open("rb") as stream:
+        header = stream.read(8)
+    if path.suffix.lower() in {".xlsx", ".xls", ".pdf", ".docx"} or header.startswith(
+            (b"%PDF-", b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+        raise SpecError("二进制附件不能按文本表格读取，请核对 format 与文件类型")
     last = None
     for enc in _decode_attempts(path, encoding):
         try:
@@ -369,8 +374,11 @@ def validate_spec(root: Path, spec: dict) -> tuple[list[str], list[str]]:
         if not _quote_ok(entry):
             errors.append(f"{label} 缺题面原文 raw_quote（要能指出题目哪句话要求交这个文件）")
         columns = entry.get("columns", [])
-        if not isinstance(columns, list) or not all(isinstance(c, str) and c.strip() for c in columns):
-            errors.append(f"{label} 的 columns 必须是非空字符串列表（题面没规定列名时写 []）")
+        if not isinstance(columns, list):
+            errors.append(f"{label} 的 columns 应为列表，题面未限定列名时可省略或填 []")
+            columns = []
+        elif any(not isinstance(c, str) or not c.strip() for c in columns):
+            errors.append(f"{label} 的 columns 中每个列名都必须是非空字符串")
             columns = []
         elif len({c.strip() for c in columns}) != len(columns):
             errors.append(f"{label} 的 columns 有重复列名")
@@ -536,7 +544,10 @@ def check_result_file(root: Path, entry: dict) -> tuple[list[str], list[str], di
         info["encoding"] = used
     if header is None:
         info["structure"] = "json-free-form"
-        warnings.append(f"{label}：JSON 不是“对象列表”，只核了能否解析，字段请人工对照题面")
+        if any(entry.get(k) for k in ("columns", "key_column", "value_rules", "expected_rows")):
+            errors.append(f"{label} 的 JSON 缺少对象列表，无法验证已指定的行列要求")
+        else:
+            warnings.append(f"{label} 的 JSON 仅验证了能否解析，字段请人工对照题面")
         return errors, warnings, info
     expected = [c.strip() for c in entry.get("columns") or []]
     info["columns"] = header
@@ -557,6 +568,10 @@ def check_result_file(root: Path, entry: dict) -> tuple[list[str], list[str], di
     if key and key_index is None and not expected:
         errors.append(f"{label}：缺编号列「{key}」")
     rules = entry.get("value_rules") or {}
+    if not expected:
+        for column in rules:
+            if column not in header and column != key:
+                errors.append(f"{label} 缺少 value_rules 要求的列「{column}」")
     rule_index = {col: header.index(col) for col in rules if col in header}
     violations: dict[str, list[str]] = {}
     counts: dict[str, int] = {}

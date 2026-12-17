@@ -29,6 +29,102 @@ from . import paths, pptx_export, runtime
 _SAFE_INLINE_TAGS = ("sub", "sup", "b", "strong", "i", "em", "br")
 _SAFE_TAG_RE = re.compile(r"<(/?)(sub|sup|b|strong|i|em|br)\s*/?>", re.I)
 
+_PCT = {"type":"number", "minimum":0, "maximum":100}
+_POINT = {"type":"array", "minItems":2, "maxItems":2, "items":_PCT,
+          "description":"[x, y] as percentages from the top left of the source image."}
+_STRING = {"type":"string", "minLength":1}
+_SIZE = {"type":"number", "exclusiveMinimum":0}
+_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"]
+_LEGEND_ITEMS = {"type":"array", "minItems":1, "items":{
+    "type":"object", "anyOf":[{"required":["label"]},{"required":["text"]}],
+    "properties":{"label":_STRING, "text":_STRING, "style":_STRING, "color":_STRING},
+}}
+OVERLAY_SCHEMA = {
+    "type":"object", "required":["base_image"],
+    "description":"Editable vector overlay. Locations are percentages. Font sizes and offsets are CSS pixels.",
+    "properties":{
+        "base_image":_STRING, "title":{"type":"string"},
+        "canvas_width_px":{"type":"number","minimum":480,"maximum":1800,"default":1080},
+        "print_width_in":dict(_SIZE, minimum=0.1, description="Optional final width for printed label sizing, in inches."),
+        "labels":{"type":"array","items":{
+            "type":"object","required":["text"],"oneOf":[{"required":["pos"]},{"required":["x","y"]}],
+            "properties":{"pos":_POINT,"x":_PCT,"y":_PCT,"text":_STRING,"leader_to":_POINT,
+                          "font_size":_SIZE,"size":_SIZE,"anchor":{"enum":["left","center","right"]},
+                          **{k:{"type":"boolean"} for k in ("bold","box","halo")},
+                          **{k:_STRING for k in ("bg","border","color","leader_color","align")}},
+        }},
+        "arrows":{"type":"array","items":{
+            "type":"object","required":["from","to"],
+            "properties":{"from":_POINT,"to":_POINT,"via":_POINT,"width":_SIZE,
+                          "style":{"enum":["solid","dashed","dotted","double","curved"]},
+                          "color":_STRING,"label":{"type":"string"},"label_color":_STRING,
+                          "label_font_size":_SIZE,"label_size":_SIZE,"halo":{"type":"boolean"},
+                          "bidirectional":{"type":"boolean"},
+                          "label_pos":{"oneOf":[_POINT,{"enum":["start","mid","end"]}]},
+                          "label_offset":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}},
+        }},
+        "legend":{"oneOf":[_LEGEND_ITEMS,{
+            "type":"object","oneOf":[{"required":["items"]},{"required":["sections"]}],
+            "properties":{"pos":{"oneOf":[_POINT,{"enum":_CORNERS}]},"title":{"type":"string"},
+                          "width_pct":dict(_SIZE,maximum=100),"font_size":_SIZE,"items":_LEGEND_ITEMS,
+                          "sections":{"type":"array","minItems":1,"items":{
+                              "type":"object","required":["items"],
+                              "properties":{"heading":{"type":"string"},"items":_LEGEND_ITEMS}}}},
+        }]},
+    },
+}
+
+
+def _validate_overlay(spec):
+    """Validate both inline and file inputs before writing or counting an annotation."""
+    def validate(value, field, schema):
+        if "oneOf" in schema and "type" not in schema:
+            for choice in schema["oneOf"]:
+                if value in choice.get("enum", []):
+                    return
+                if choice.get("type") == "array" and isinstance(value, (list,tuple)):
+                    return validate(value, field, choice)
+                if choice.get("type") == "object" and isinstance(value, dict):
+                    return validate(value, field, choice)
+            raise ValueError(f"{field} 需要有效的位置或图例配置。")
+        kind = schema.get("type")
+        if kind == "object" and isinstance(value, dict):
+            for key in schema.get("required", []):
+                if key not in value:
+                    raise ValueError(f"{field}.{key} 是必填项。")
+            for op in ("anyOf","oneOf"):
+                if op in schema:
+                    options = [entry["required"] for entry in schema[op]]
+                    count = sum(all(k in value for k in group) for group in options)
+                    if not count or op == "oneOf" and count != 1:
+                        raise ValueError(f"{field} 请指定一组有效参数 {options}。")
+            for k, entry in schema["properties"].items():
+                if k in value:
+                    validate(value[k], f"{field}.{k}", entry)
+            return
+        if kind == "array" and isinstance(value, (list,tuple)):
+            if not schema.get("minItems",0) <= len(value) <= schema.get("maxItems",math.inf):
+                raise ValueError(f"{field} 数组长度有误。")
+            for i, item in enumerate(value):
+                validate(item, f"{field}[{i}]", schema["items"])
+            return
+        if "enum" in schema and value in schema["enum"]:
+            return
+        if kind == "number" and type(value) in (int,float) and math.isfinite(value):
+            if (schema.get("minimum",-math.inf) <= value <= schema.get("maximum",math.inf)
+                    and value > schema.get("exclusiveMinimum",-math.inf)):
+                return
+        if kind == "string" and isinstance(value,str) and len(value.strip()) >= schema.get("minLength",0):
+            return
+        if kind == "boolean" and type(value) is bool:
+            return
+        raise ValueError(f"{field} 类型、范围或选项无效。")
+
+    validate(spec, "spec", OVERLAY_SCHEMA)
+    for index, arrow in enumerate(spec.get("arrows", ())):
+        if tuple(arrow["from"]) == tuple(arrow["to"]):
+            raise ValueError(f"spec.arrows[{index}] 起点与终点不能相同。")
+
 
 def _sanitize_rich_html(raw: str) -> str:
     """Escape arbitrary HTML while preserving safe inline formatting & chemical sub/sup tags."""
@@ -309,8 +405,11 @@ def build_3d_mechanism_html(
     """Compile a declarative 3D mechanism overlay spec into HTML + optional vector PDF + native PPTX."""
     from PIL import Image
 
+    try:
+        _validate_overlay(spec)
+    except (ValueError, OverflowError) as exc:
+        return {"ok":False, "error":str(exc)}
     out_html = Path(out_html).expanduser().resolve()
-    out_html.parent.mkdir(parents=True, exist_ok=True)
 
     base_raw = str(spec.get("base_image") or "").strip()
     if not base_raw:
@@ -327,8 +426,22 @@ def build_3d_mechanism_html(
     with Image.open(base_p) as im:
         img_w, img_h = im.size
 
-    cw = max(480.0, min(1800.0, float(spec.get("canvas_width_px") or 1080)))
+    cw = float(spec.get("canvas_width_px", 1080))
     ch = round(cw * (img_h / max(1, img_w)), 2)
+    # Mirror the figure PDF check's aspect buckets, 80% height cap and
+    # conservative 5.5 in Word limit unless actual placement is supplied.
+    aspect = img_h / img_w
+    fraction = 0.90 if aspect <= 0.80 else 0.80 if aspect <= 1.20 else 0.60 if aspect <= 1.60 else 0.46
+    printed = spec.get("print_width_in", min(5.5, 6.299 * fraction, 0.8 * 9.7 / aspect))
+    default_size = max(12, math.ceil(8.5 * cw / (72 * printed)))
+    warnings = []
+
+    def font_size(entry, field, *keys):
+        px = next((entry[k] for k in keys if k in entry), default_size)
+        pt = px * printed * 72 / cw
+        if pt < 8:
+            warnings.append(f"{field} 印刷字号估计为 {pt:.1f} pt，建议至少使用 {default_size}px。")
+        return px
 
     if embed_base:
         ext = base_p.suffix.lower()
@@ -350,16 +463,15 @@ def build_3d_mechanism_html(
     # Arrows + arrow labels
     arrows = spec.get("arrows") or []
     for idx, arr in enumerate(arrows):
-        if not arr.get("from") or not arr.get("to"):
-            continue
         elems, (lx, ly) = _render_arrow_svg(arr, cw, ch)
         svg_elems.extend(elems)
         lbl = str(arr.get("label") or "").strip()
         if lbl:
             lcol = str(arr.get("label_color") or arr.get("color") or "#111827")
-            lfs = float(arr.get("label_font_size") or arr.get("label_size") or 13)
+            lfs = font_size(arr, f"arrows[{idx}]", "label_font_size", "label_size")
+            halo = " halo" if arr.get("halo", True) else ""
             label_divs.append(
-                f'<div class="mech-label arrow-lbl halo" data-mh-group="arr_lbl_{idx}" '
+                f'<div class="mech-label arrow-lbl{halo}" data-mh-group="arr_lbl_{idx}" '
                 f'style="left:{lx:.1f}px; top:{ly:.1f}px; color:{_html.escape(lcol)}; '
                 f'font-size:{lfs:.1f}px; transform:translate(-50%,-50%);">'
                 f'{_sanitize_rich_html(lbl)}</div>'
@@ -368,10 +480,8 @@ def build_3d_mechanism_html(
     # Free labels & leader lines
     labels = spec.get("labels") or []
     for idx, lb in enumerate(labels):
-        pos = lb.get("pos")
-        txt = str(lb.get("text") or "").strip()
-        if not pos or not txt:
-            continue
+        pos = lb["pos"] if "pos" in lb else [lb["x"], lb["y"]]
+        txt = lb["text"].strip()
         px, py = _pct_xy(pos, cw, ch)
         if lb.get("leader_to"):
             tx, ty = _pct_xy(lb["leader_to"], cw, ch)
@@ -388,7 +498,7 @@ def build_3d_mechanism_html(
         use_halo = bool(lb.get("halo", not is_box))
         cls = "mech-label" + (" boxed" if is_box else "") + (" halo" if use_halo else "")
         color = str(lb.get("color") or "#111827")
-        fs = float(lb.get("font_size") or lb.get("size") or 12.5)
+        fs = font_size(lb, f"labels[{idx}]", "font_size", "size")
         fw = "700" if lb.get("bold", True) else "500"
         align = str(lb.get("align") or "center")
         anchor = str(lb.get("anchor") or "center").lower()
@@ -409,6 +519,9 @@ def build_3d_mechanism_html(
     # Structured legend box
     legend = spec.get("legend")
     legend_html = ""
+    if isinstance(legend, (list,tuple)):
+        legend = {"items":legend}
+    legend_size = font_size(legend or {}, "legend", "font_size")
     if isinstance(legend, dict):
         sections = legend.get("sections") or []
         if not sections and legend.get("items"):
@@ -490,7 +603,7 @@ def build_3d_mechanism_html(
     left: 18px;
     top: 12px;
     z-index: 4;
-    font-size: 20px;
+    font-size: {default_size * 1.3:.1f}px;
     font-weight: 700;
     color: #111827;
     line-height: 1.25;
@@ -505,7 +618,9 @@ def build_3d_mechanism_html(
     font-weight: 700;
   }}
   .mech-label.halo {{
-    text-shadow: 0 0 3px #FFFFFF, 0 0 6px #FFFFFF, 1px 0 2px #FFFFFF, -1px 0 2px #FFFFFF;
+    background: rgba(255, 255, 255, 0.93);
+    border-radius: 0.18em;
+    padding: 0 0.12em;
   }}
   .mech-label.boxed {{
     padding: 4px 9px;
@@ -527,7 +642,7 @@ def build_3d_mechanism_html(
     min-width: 150px;
   }}
   .leg-heading {{
-    font-size: 11.5px;
+    font-size: {legend_size * 1.05:.1f}px;
     font-weight: 700;
     color: #1E293B;
     margin: 3px 0 4px 0;
@@ -546,7 +661,7 @@ def build_3d_mechanism_html(
     display: block;
   }}
   .leg-text {{
-    font-size: 11px;
+    font-size: {legend_size:.1f}px;
     font-weight: 600;
     color: #1E293B;
     line-height: 1.2;
@@ -565,6 +680,7 @@ def build_3d_mechanism_html(
 </body>
 </html>
 """
+    out_html.parent.mkdir(parents=True, exist_ok=True)
     out_html.write_text(html_doc, encoding="utf-8")
 
     result: dict[str, Any] = {
@@ -572,6 +688,9 @@ def build_3d_mechanism_html(
         "output_html": str(out_html),
         "base_image": str(base_p),
         "canvas_px": [int(round(cw)), int(round(ch))],
+        "print_width_in": printed,
+        "default_font_px": default_size,
+        "warnings": warnings,
         "arrow_count": len(arrows),
         "label_count": len(labels),
         "has_legend": bool(legend_html),

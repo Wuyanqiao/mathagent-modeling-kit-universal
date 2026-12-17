@@ -776,7 +776,7 @@ _PAPER_TEXT_AREA_CACHE = {}
 _PAPER_COLUMN_SCALE_CACHE = {}
 
 
-def _paper_text_area_in():
+def _paper_text_area_in(start=None):
     """当前工作区论文的版心 (宽, 高)，英寸。取值顺序与 figure_pdf_quality_check._paper_text_area 相同：
 
     paper/main.log 里 geometry 写的实测值 → paper/main.tex 的文档类在类名表里就查表 →
@@ -786,12 +786,12 @@ def _paper_text_area_in():
     """
     import re
     try:
-        cwd = os.path.abspath(os.getcwd())
+        cwd = os.path.abspath(start if start is not None else os.getcwd())
     except Exception:
         return _LATEX_TEXTWIDTH_IN, _LATEX_TEXTHEIGHT_IN
     if cwd in _PAPER_TEXT_AREA_CACHE:
         return _PAPER_TEXT_AREA_CACHE[cwd]
-    root = _find_nearest_workspace_dir()
+    root = _find_nearest_workspace_dir(start)
     if root is None:
         root = next((c for c in (cwd, os.path.dirname(cwd)) if os.path.isdir(os.path.join(c, 'paper'))), cwd)
 
@@ -841,7 +841,7 @@ def _paper_text_area_in():
             sys.path.insert(0, _here)
         import tex_layout as _tex_layout
         _layout = _tex_layout.paper_layout(os.path.join(root, 'paper'))
-        if _spec_pref(_read_confirmed_writing_spec(), 'figure_layout') == 'twocolumn_aware':
+        if _spec_pref(_workspace_spec(_find_nearest_workspace_dir(start)), 'figure_layout') == 'twocolumn_aware':
             _layout = dict(_layout, twocolumn=True)
         if _layout.get('twocolumn'):
             scale = _tex_layout.column_fraction(_layout, width)
@@ -852,11 +852,11 @@ def _paper_text_area_in():
     return width, height
 
 
-def _paper_column_scale():
+def _paper_column_scale(start=None):
     """数据图插入宽度的基准占版心宽的比例：双栏论文为 栏宽÷版心宽，单栏为 1。"""
-    _paper_text_area_in()
+    _paper_text_area_in(start)
     try:
-        return _PAPER_COLUMN_SCALE_CACHE.get(os.path.abspath(os.getcwd()), 1.0)
+        return _PAPER_COLUMN_SCALE_CACHE.get(os.path.abspath(start if start is not None else os.getcwd()), 1.0)
     except Exception:
         return 1.0
 # 脚本声明的插图宽度上限（与流程图自适应宽度上限 0.98 一致）。plot_utils、
@@ -871,7 +871,7 @@ _LATEX_TALL_COEF = 0.46
 def _display_width_in(w, h=None):
     """图插进论文后的实际显示宽度（英寸）。h 给了就按长宽比分档。"""
     disp = min(PAGE_MAX_W_IN, w)          # docx 链路：5.5in 上限，窄图不放大
-    journal_width = publisher_width_in(_project_journal_profile())
+    journal_width = project_publisher_width_in(_project_journal_profile())
     if journal_width:
         return min(disp, journal_width * _MAX_DECLARED_WIDTH)
     if h:
@@ -935,6 +935,22 @@ def _project_journal_profile():
     return profile if isinstance(profile, str) and profile != 'preset_auto' else None
 
 
+def project_publisher_width_in(profile_key, workspace=None):
+    """A publisher target cannot make an existing competition column wider."""
+    requested = publisher_width_in(profile_key)
+    if not requested:
+        return None
+    root = _find_nearest_workspace_dir(workspace)
+    spec = _workspace_spec(root) or {}
+    if root is None or not (spec.get('preset') or spec.get('intake', {}).get('preset')
+                            or (root / 'paper' / 'main.tex').is_file()):
+        return requested
+    column = _paper_text_area_in(root)[0] * _paper_column_scale(root)
+    if spec.get('output_mode') == 'docx':
+        column = min(column, PAGE_MAX_W_IN)
+    return min(requested, column)
+
+
 def set_paper_placement(fig, width_fraction=None, *, textwidth_in=None,
                         height_fraction=0.80, textheight_in=None,
                         min_font_pt=NATURE_TARGET_PT, journal_profile=None):
@@ -976,7 +992,7 @@ def set_paper_placement(fig, width_fraction=None, *, textwidth_in=None,
     if project_profile:
         journal_profile = project_profile
     if journal_profile and (textwidth_in is None or project_profile):
-        jw = publisher_width_in(journal_profile)
+        jw = project_publisher_width_in(journal_profile)
         if jw is not None:
             textwidth_in = jw
             if width_fraction is None:
@@ -2239,6 +2255,10 @@ def _hook_savefig(plt):
                 for kind, obj in clipped[:6]
             )
             raise RuntimeError("图表文字或图例仍超出画布：" + details + "。请缩短标题或重排版面，不能缩小必要文字。")
+        panel_issues = _panel_layout_issues(self, self.canvas.get_renderer())
+        if panel_issues:
+            raise RuntimeError("子图、轴标签或刻度重叠：" + "；".join(panel_issues)
+                               + "。请增加面板间距、为色条预留空间或调整刻度间隔。")
         if legend_data:
             raise RuntimeError(
                 "图例仍遮挡数据：子图 " + ', '.join(map(str, legend_data))
@@ -4893,6 +4913,78 @@ def _unresolved_hard_artist_collisions(fig):
     return issues
 
 
+def _panel_layout_issues(fig, renderer):
+    """Check visible axes furniture, including secondary axes and colorbars."""
+    import copy
+    from matplotlib.transforms import Bbox
+
+    entries, bodies, issues = [], [], []
+    gap = max(1.5, fig.dpi / 72.)
+
+    def footprint(text, box):
+        # The screen-aligned bbox of a rotated tick has empty triangular
+        # corners. Use a rotated rectangle for the final intersection test.
+        theta = np.deg2rad(text.get_rotation())
+        x, y = np.cos(theta), np.sin(theta)
+        axes = np.array([[x,y],[-y,x]])
+        if abs(x*y) > 1e-6:
+            unrotated = copy.copy(text)
+            unrotated.set_rotation(0)
+            size = unrotated.get_window_extent(renderer).size
+        else:
+            size = box.size if abs(x) > .5 else box.size[::-1]
+        return np.array([[-1,-1],[-1,1],[1,1],[1,-1]]) * (size / 2) @ axes + box.get_points().mean(axis=0), axes
+
+    def clashes(a, b):
+        overlap = Bbox.intersection(a[2], b[2])
+        if overlap is None or min(overlap.size) <= gap:
+            return False
+        pa, axes_a = footprint(a[1], a[2])
+        pb, axes_b = footprint(b[1], b[2])
+        axes = np.vstack((axes_a, axes_b)).T
+        left, right = pa @ axes, pb @ axes
+        length = np.minimum(left.max(axis=0), right.max(axis=0)) - np.maximum(left.min(axis=0), right.min(axis=0))
+        return bool(np.all(length > gap))
+
+    for number, ax in enumerate(fig.axes, 1):
+        if not ax.get_visible() or ax.name != 'rectilinear':
+            continue
+        body = ax.get_window_extent(renderer)
+        bodies.append((number, body))
+        labels = [(title, None) for title in (ax.title, ax._left_title, ax._right_title)]
+        if ax.axison:
+            for which, axis in (('x', ax.xaxis), ('y', ax.yaxis)):
+                if axis.get_visible():
+                    labels.extend([(axis.label, None), (axis.get_offset_text(), None)])
+                    labels.extend((tick, which) for tick in _onscreen_tick_labels(ax, which))
+        for label, kind in labels:
+            if not label.get_visible() or not label.get_text().strip() or label.get_alpha() == 0:
+                continue
+            box = label.get_window_extent(renderer)
+            if min(box.size) <= gap or not box.overlaps(fig.bbox):
+                continue
+            entries.append((number, label, box, kind, body))
+
+    def caption(item):
+        return f"子图{item[0]}“{item[1].get_text()[:24]}”"
+
+    for i, first in enumerate(entries):
+        n, label, box, kind, own = first
+        for m, other in bodies:
+            if n == m or _rect_intersection_ratio(own, other) > .05 or _rect_intersection_ratio(other, own) > .05:
+                continue  # twins and inset plots share drawing area deliberately
+            if _rect_intersection_ratio(box, other) > .20 and label.get_rotation() % 90 == 0:
+                issues.append(f"{caption(first)} 进入子图{m}绘图区")
+        for second in entries[i+1:]:
+            if n == second[0] and (kind is None or kind != second[3]):
+                continue
+            if clashes(first, second):
+                issues.append(f"{caption(first)} × {caption(second)}")
+            if len(issues) >= 8:
+                return issues[:8]
+    return issues[:8]
+
+
 def _tick_is_numeric(label):
     import re
 
@@ -6606,6 +6698,18 @@ def _legend_outside(ax, where='auto', ncol=None, **kw):
     if not handles or not labels:
         return ax.legend(handles, labels, **kw)
     ncol = kw.pop('ncols', ncol)
+    if len(fig.axes) > 1 and fig.get_constrained_layout():
+        # Let GridSpec reserve space for the entire row/column. Manually
+        # shrinking just this axes disables the solver for its neighbours.
+        clean = {k:v for k,v in kw.items() if k not in ('loc','bbox_to_anchor','bbox_transform','mode')}
+        right = where == 'right'
+        legend = ax.legend(handles, labels, loc='center left' if right else 'lower center',
+                           bbox_to_anchor=(1.02,.5) if right else (.5,1.02),
+                           ncols=ncol or (1 if right else min(3,len(labels))), **clean)
+        scene = _legend_scene(fig, [legend])
+        if _legend_box_safe(legend.get_window_extent(scene[0]), scene) and not _panel_layout_issues(fig, scene[0]):
+            return legend
+        legend.remove()
     fig.canvas.draw()
     own = ax.get_position()
     group = [other for other in fig.axes if other is ax or (
@@ -6641,7 +6745,11 @@ def auto_legend(ax, outside=None, where='auto', occ_tol=None, verbose=False, **k
     if not _has_explicit_layout():
         defaults.update(frameon=False, fontsize=9)
     if where not in ('auto', 'top', 'right'):
-        raise ValueError("legend where must be 'auto', 'top' or 'right'")
+        from matplotlib.legend import Legend
+        if where not in Legend.codes:
+            raise ValueError("legend where must be 'auto', 'top', 'right' or a Matplotlib loc")
+        kwargs.setdefault('loc', where)
+        where = 'auto'
     existing = ax.get_legend()
     if existing is not None and not kwargs and outside is None:
         scene = _legend_scene(ax.figure, [existing])

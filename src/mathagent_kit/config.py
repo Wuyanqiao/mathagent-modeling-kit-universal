@@ -189,8 +189,8 @@ def save_credential_section(
             return "true" if v else "false"
         if isinstance(v, (int, float)):
             return str(v)
-        escaped = str(v).replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{escaped}"'
+        import json
+        return json.dumps(str(v), ensure_ascii=False)
 
     # Locate [section] block
     sec_re = re.compile(rf"(?m)^\[{re.escape(sec)}\]\s*$")
@@ -208,7 +208,7 @@ def save_credential_section(
         for k, v in values.items():
             key_re = re.compile(rf"(?m)^({re.escape(k)}\s*=\s*).*$")
             if key_re.search(body):
-                body = key_re.sub(rf"\g<1>{_fmt(v)}", body, count=1)
+                body = key_re.sub(lambda match: match[1] + _fmt(v), body, count=1)
             else:
                 body = body.rstrip() + f"\n{k} = {_fmt(v)}\n"
         text = text[:start] + body + text[end:]

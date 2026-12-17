@@ -217,6 +217,8 @@ def _normalize_data_source(raw: Any) -> tuple[str | None, str | None]:
         return None, "data_source must be a single-line path or special token ('pasted', 'none', 'workspace_data')."
     if _SECRET_VALUE_RE.search(cleaned):
         return None, "data_source appears to contain a secret token, which is forbidden."
+    if startup._remote(cleaned):
+        return None, "data_source requires a local path or explicit pasted, none, or workspace_data."
     low = cleaned.lower()
     if low in DATA_SOURCE_SPECIAL_TOKENS:
         return low, None
@@ -372,6 +374,8 @@ def _render_qa_markdown(
         for key in grp["question_keys"]:
             q = q_by_key[key]
             st = q["status"]
+            if not q["applicable"] and st != "error":
+                continue
             val_repr = json.dumps(q["value"], ensure_ascii=False) if q["value"] is not None else "（未填写）"
             def_repr = json.dumps(q["default"], ensure_ascii=False) if q["default"] is not None else "无"
             condition = f"（适用条件 {q['required_when']}）" if q.get("required_when") else ""
@@ -383,6 +387,10 @@ def _render_qa_markdown(
                     lines.append(f"  - 完整目录 `mma figure catalog {section}` / `browse_figure_gallery(section='{section}')`")
             for dim, variants in q.get("dimensions", {}).items():
                 lines.append(f"  - {gallery.DIMENSIONS[dim][0]} `{dim}` {' / '.join(variants)}")
+            for dim, variants in q.get("parameters", {}).items():
+                lines.append(f"  - `{dim}` {' / '.join(variants)}")
+            if q.get("example"):
+                lines.append(f"  - 示例 `{json.dumps(q['example'],ensure_ascii=False)}`")
             for choice in q["choices"] or ():
                 value = json.dumps(choice) if isinstance(choice, bool) else str(choice)
                 label = q["choice_labels"].get(value, "")
@@ -391,7 +399,7 @@ def _render_qa_markdown(
 
     lines.append("## 确认方式")
     lines.append(
-        "- 请确认赛制、标题、求解范围和数据来源。自定义模板须提供 `template_path`，比较多种图型须指定 `variant_targets`。"
+        "- 先核对赛制、标题、求解范围和数据来源。自定义模板须提供 `template_path`。优先逐图指定 `figures`，仅旧版统一多图型配置需要 `variant_targets`。"
     )
     lines.append(
         "- 若认可其余项的推荐默认值，可在补齐必填项后显式回复确认并设置 `use_defaults=true` 且 `confirmed=true`；否则逐项指定后设置 `confirmed=true`。"
@@ -433,8 +441,8 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
     presets = _get_presets()
     inherited, previous = {}, {}
     history_from = raw_answers.get("history_from")
-    if history_from:
-        if raw_answers.get("control_mode") != "history":
+    if history_from is not None:
+        if str(raw_answers.get("control_mode", "")).strip().lower() != "history":
             _add_error("history_from", "invalid_combination", "请切换到历史方案模式或移除来源路径。")
         else:
             try:
@@ -446,7 +454,10 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
                 if "figure_style" in raw_answers and raw_answers["figure_style"] != inherited.get("figure_style"):
                     inherited.pop("figure_style_family", None)
                     inherited.pop("figure_style_custom", None)
-                previous.update(inherited)
+                lang = presets.get(str(raw_answers.get("preset", "")).strip().lower(), {}).get("lang")
+                style = inherited.get("writing_style")
+                if (lang == "en" and style == "zh_contest") or (lang == "zh" and style == "mcm_report"):
+                    inherited.pop("writing_style")
                 raw_answers = {**inherited, **raw_answers}
             except (OSError, ValueError, RuntimeError):
                 _add_error("history_from", "invalid_history", "请选择本机含已确认方案的工作区。")
@@ -486,6 +497,39 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             q["gallery"] = ["ai", "cns"]
             q["notes"] = "浏览完整目录用 mma figure catalog ai 或 mma figure catalog cns。"
     requested, _ = _normalize_deliverables(raw_answers.get("deliverables"))
+    source, _ = _normalize_data_source(raw_answers.get("data_source"))
+    scope, _ = _normalize_problem_scope(raw_answers.get("problem_scope"))
+    inspected = startup.preflight(source, scope, valid_early_preset)
+    spec_by_key = {q["key"]:q for q in specs}
+    need_file_list = inspected["submission_files"]
+    need_support = inspected["support"] or (
+        valid_early_preset in ("cumcm","cumcm-docx") and
+        (need_file_list or inspected["simulation"] or raw_answers.get("submission_files"))
+    )
+    # Scanned hints update recommendations only. Never override explicit answers.
+    recommended_outputs = spec_by_key["deliverables"]["default"]
+    raw_plans = raw_answers.get("subproblem_plans")
+    if isinstance(raw_plans, dict) and not need_file_list and not inspected["simulation"]:
+        preview = dict(raw_answers, problem_scope=scope, deliverables=requested,
+                       subproblem_plans={"q"+str(k).lower().removeprefix("q"):v for k,v in raw_plans.items()})
+        if startup.proof_only(preview):
+            recommended_outputs[:] = ["paper"]
+    if raw_answers.get("submission_files") or need_file_list:
+        recommended_outputs.append("submission_data")
+    if need_file_list and (requested is None or "submission_data" in requested):
+        spec_by_key["submission_files"]["default"] = list(need_file_list)
+    if need_support or raw_answers.get("submission_check") == "official_plus_support_zip":
+        recommended_outputs.append("support_zip")
+    if "support_zip" in (requested if requested is not None else recommended_outputs):
+        spec_by_key["submission_check"]["default"] = "official_plus_support_zip"
+    if inspected["simulation"]:
+        spec_by_key["simulation_mode"].update(default=None, required_without_default=True)
+    if valid_early_diag == "ai-schematic":
+        spec_by_key["ai_diagram_opt_in"]["notes"] = "须单独授权外部生图，或改用 HTML、DrawIO、TikZ。"
+    if raw_answers.get("figure_variants") not in (None, 1) and not raw_answers.get("figures"):
+        spec_by_key["variant_targets"]["default"] = None
+    if valid_early_preset in ("cumcm","cumcm-docx"):
+        spec_by_key["submission_channel"]["notes"] = inspected["notices"][0]
     if "slides_pptx" in (requested or []):
         pptx = next(q for q in specs if q["key"] == "editable_pptx")
         pptx["default"] = True
@@ -618,26 +662,27 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
                 supplied.append(key)
 
         elif key == "template_path":
-            if (not isinstance(val, str) or not val.strip() or any(c in val for c in "\n\r\x00")
+            if (not isinstance(val, str) or not val.strip() or startup._remote(val.strip()) or any(c in val for c in "\n\r\x00")
                     or _SECRET_VALUE_RE.search(val)):
                 _record_field_error(key, "invalid_value", "Provide a local template file path.")
                 continue
             try:
-                template = Path(val.strip()).expanduser().resolve()
-                if not template.is_file():
+                template = Path(val.strip()).expanduser().absolute()
+                if not startup._local_file(template) or not template.is_file():
                     raise ValueError
             except (OSError, ValueError, RuntimeError):
                 _record_field_error(key, "invalid_value", "Choose an existing local template file.")
                 continue
-            normalized[key] = str(template)
+            normalized[key] = str(template.resolve())
             supplied.append(key)
 
         elif key in {"deadline", "budget_minutes", "max_parallel", "contest_year", "paper_sections",
-                     "method_ids", "algorithm_ids", "writing_reference", "figures", "default_variants"}:
+                     "method_ids", "algorithm_ids", "writing_reference", "figures", "default_variants",
+                     "rules_documents", "submission_files", "subproblem_plans"}:
             try:
                 normalized[key] = startup.extra_value(q, val, _SECRET_VALUE_RE)
                 supplied.append(key)
-            except (OSError, ValueError, TypeError, OverflowError) as exc:
+            except (OSError, ValueError, TypeError, OverflowError, RuntimeError) as exc:
                 _record_field_error(key, "invalid_value", str(exc))
 
         elif key in _GALLERY_LISTS:
@@ -743,6 +788,16 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             normalized[key] = default_val.copy() if isinstance(default_val, (list, dict)) else default_val
             defaulted.append(key)
 
+    if scope and scope != "all":
+        extra = set(normalized.get("subproblem_plans", {})) - {"q"+n for n in scope.split(",")}
+        if extra:
+            _record_field_error("subproblem_plans", "invalid_combination", f"逐问方案超出求解范围 {sorted(extra)}。")
+    if normalized.get("submission_files") and "deliverables" in normalized and "submission_data" not in normalized["deliverables"]:
+        _record_field_error("deliverables", "invalid_combination", "指定了提交文件，请勾选 submission_data 或修改提交范围。")
+    if need_file_list and any(name not in normalized.get("submission_files",[]) for name in need_file_list):
+        inspected["notices"].append("请核对发现的提交文件与本次交付范围。缺少的文件须经核实后排除，不能声称已完成提交。")
+    if normalized.get("figure_palette")=="custom" and "figure_colors" not in normalized and "figure_colors" not in field_errors:
+        _record_field_error("figure_colors","missing_required","自定义配色须提供至少两个不同的 #RRGGBB 色值。")
     if normalized.get("figures"):
         try:
             normalized["figures"] = visual.validate_figure_plan(normalized)
@@ -757,10 +812,11 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         if expected_lang and expected_lang != presets[normalized["preset"]]["lang"]:
             _record_field_error("writing_style","invalid_combination","选定的写作语言不符合赛制要求。")
     if normalized.get("stats_data_fallback") in ("public_only","public_then_simulation"):
-        if "additional_data" in supplied and normalized["additional_data"] == "provided_only":
+        if "additional_data" in supplied and normalized["additional_data"] != "public":
             _record_field_error("additional_data","invalid_combination","统计补充数据方式与外部数据许可冲突。")
         elif "additional_data" in defaulted:
             normalized["additional_data"] = "public"
+            defaulted.remove("additional_data")
     # 5. Cross-field validation & conditional `variant_targets` handling.
     if "slides_pptx" in normalized.get("deliverables", []) and normalized.get("editable_pptx") is False:
         _record_field_error("editable_pptx", "invalid_combination",
@@ -810,6 +866,9 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             if "drawio" not in gallery.by_id("templates")[tid]["engines"]:
                 _record_field_error("diagram_templates", "invalid_combination",
                                     f"{tid} has no DrawIO source. Choose HTML or another template.")
+    if normalized.get("diagram_engine") in ("tikz", "ai-schematic") and normalized.get("diagram_templates"):
+        _record_field_error("diagram_templates", "invalid_combination",
+                            "当前模板库适用于 HTML 和 DrawIO。请清空模板列表或切换到兼容引擎。")
     if "preset" in normalized and not stats_applicable:
         for field in sorted(stats_fields.intersection(normalized)):
             _record_field_error(field, "invalid_combination", f"{field} applies only to stats or stats-docx.")
@@ -820,9 +879,16 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             _record_field_error("template_mode", "invalid_combination", "Select a preset matching the custom template format.")
         suffixes = (".tex",) if template_mode == "custom_latex" else (".docx", ".dotx")
         if "template_path" in normalized and Path(normalized["template_path"]).suffix.lower() not in suffixes:
-            _record_field_error("template_path", "invalid_combination", f"Expected a template ending in {suffixes}.")
+            hint = (" 旧版 .doc 格式说明请通过 rules_documents 登记。实际套版须先转换成 .docx 或 .dotx。"
+                    if Path(normalized["template_path"]).suffix.lower() == ".doc" else "")
+            _record_field_error("template_path", "invalid_combination", f"Expected a template ending in {suffixes}." + hint)
     elif template_mode == "preset" and "template_path" in normalized:
         _record_field_error("template_path", "invalid_combination", "Choose a custom template mode or omit template_path.")
+    if "figures" in normalized or "figure_types" in normalized or normalized.get("variant_targets"):
+        normalized.setdefault("figure_variants", 1)
+    if "figure_variants" in normalized:
+        normalized.setdefault("default_variants", 1)
+        normalized.setdefault("figure_types", ["auto"])
     eff_variants = normalized.get("figure_variants")
     if eff_variants == 1:
         if "variant_targets" in normalized:
@@ -853,15 +919,61 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
 
     # 6. Compute ordered `missing` list (distinguishing supplied, defaulted, conditional, missing, error).
     missing: list[str] = []
+    selected = set(normalized.get("deliverables", []))
+    paper = not selected or "paper" in selected
+    proof_only = startup.proof_only(normalized)
+    visuals = (paper and not proof_only) or bool(selected & {"figures", "slides_pptx"} or normalized.get("figures")
+                            or normalized.get("variant_targets") or normalized.get("editable_pptx")
+                            or normalized.get("diagram_engine") == "ai-schematic"
+                            or normalized.get("figure_palette") == "custom" or (eff_variants or 1) > 1)
+    unneeded = {"default_variants", "figure_types", "figure_variants", "figure_style_family"}
+    if proof_only:
+        unneeded.update(("sensitivity_mode", "solver_stack", "baseline_strategy", "validation_plan"))
+    if not paper:
+        unneeded.update(q["key"] for q in specs if q["group"] == "writing")
+        unneeded.update(("reviewer_mode","compile_mode"))
+    if not visuals:
+        unneeded.update(q["key"] for q in specs if q["group"] in ("figures_and_visualization","diagrams"))
+        unneeded.update(("ai_diagram_opt_in", "vision_qc_mode"))
+    if normalized.get("data_source") in DATA_SOURCE_SPECIAL_TOKENS:
+        unneeded.add("data_copy_policy")
+    if normalized.get("subagent_mode") == "off":
+        unneeded.add("max_parallel")
+    if normalized.get("data_source") == "none":
+        unneeded.update(("cleaning_policy","missing_policy"))
+    if normalized.get("diagram_engine") in ("tikz","ai-schematic"):
+        unneeded.add("diagram_templates")
+    if "submission_data" not in (selected or recommended_outputs) and not need_file_list:
+        unneeded.add("submission_files")
+    if normalized.get("figure_reference") == "none":
+        unneeded.update(("reference_domain","reference_ids"))
+    if normalized.get("writing_style") == "reference":
+        unneeded.discard("writing_reference")
+    if custom_template:
+        unneeded.discard("template_path")
+    if eff_variants and eff_variants > 1:
+        unneeded.discard("variant_targets")
+    else:
+        unneeded.add("variant_targets")
+    # Keep neutral compatibility values for older renderers. They are not new
+    # choices or accepted recommendations, even if a client replays answers.
+    derived = set()
     for q in specs:
         key = q["key"]
+        if key in unneeded:
+            q["required"] = False
+            if key not in normalized and key not in field_errors and q["default"] is not None and confirmed:
+                normalized[key] = q["default"]
+            if key in normalized and normalized[key] == q["default"] and key not in field_errors:
+                derived.add(key)
+                if key in defaulted:
+                    defaulted.remove(key)
+                if key in supplied:
+                    supplied.remove(key)
+            continue
         if key == "writing_reference" and normalized.get("writing_style") != "reference":
             continue
         if key == "figure_colors" and normalized.get("figure_palette") != "custom":
-            continue
-        if key == "figure_style_family" and normalized.get("figure_style") == "nature":
-            continue
-        if key in ("reference_domain", "reference_ids") and normalized.get("figure_reference") == "none":
             continue
         if (key in stats_fields and not stats_applicable) or (key == "template_path" and not custom_template):
             continue
@@ -936,10 +1048,14 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             status = "conditional"
         origin = None
         if key in normalized:
-            origin = ("recommended" if key in defaulted else "history" if key in inherited and normalized[key]==inherited[key]
+            origin = ("derived" if key in derived else "recommended" if key in defaulted
+                      else "history" if key in inherited and normalized[key]==inherited[key]
                       else "explicit" if key in supplied else "derived")
+        applicable = key in missing or key in field_errors or key in supplied or (
+            key not in unneeded and key in normalized and key != "variant_targets")
         questions_out.append({
             **q, "origin": origin,
+            "applicable": applicable,
             "group_title": group_map[q["group"]]["title"],
             "status": status,
             "value": normalized.get(key),
@@ -954,6 +1070,7 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             "title": g["title"],
             "description": g["description"],
             "question_keys": g_keys,
+            "applicable_keys": [q["key"] for q in questions_out if q["group"] == gid and q["applicable"]],
             "supplied_keys": [k for k in g_keys if k in supplied],
             "defaulted_keys": [k for k in g_keys if k in defaulted],
             "missing_keys": [k for k in g_keys if k in missing],
@@ -990,11 +1107,14 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             "plus explicit use_defaults=true & confirmed=true after showing recommended defaults)."
         )
 
-    confirmation = startup.receipt(questions_out, normalized, preset_info, official_rules, missing, previous, errors)
+    confirmation = startup.receipt(questions_out, normalized, preset_info, official_rules, missing, previous,
+                                   errors, preflight_info=inspected)
     palette = normalized.get("figure_palette")
     warnings = []
     if palette in gallery.renderer().PALETTES or palette in CNS_PALETTE_SHORTHANDS or normalized.get("figure_colors"):
-        review = visual.inspect_visual(colors=normalized.get("figure_colors")) if palette=="custom" else visual.inspect_visual(palette=palette)
+        count = max((entry.get("series_count", 0) for entry in normalized.get("figures", {}).values()), default=0)
+        selection = {"colors":normalized["figure_colors"]} if normalized.get("figure_colors") else {"palette":palette}
+        review = visual.inspect_visual(**selection, series_count=count or None)
         warnings.extend(review.get("warnings", []))
     for name, item in normalized.get("figures", {}).items():
         if item.get("data_profile"):

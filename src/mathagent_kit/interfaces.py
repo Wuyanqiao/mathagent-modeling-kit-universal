@@ -109,9 +109,17 @@ def tool_definitions():
     for name, module, description in (
         ("manage_execution", execution, "Inspect ready tasks with status, claim a lease before writing and complete with evidence. Approval requires explicit user confirmation. Resume after interruptions."),
         ("manage_evidence", evidence, "Use help for schemas. Register sources, independently compare logged trials, trace computed claims and review the manuscript. Audit stale artifacts.")):
+        if name == "manage_execution":
+            description += " For claim supply task and owner. For complete add lease. For approve send task, confirmed=true and rationale."
+            actions = {"task":"string","task_id":"string","owner":"string","lease":"string",
+                       "confirmed":"boolean","rationale":"string","outputs":"array","inputs":"array"}
+        else:
+            description += " design checks declared hypotheses, propose searches equations on fit and calibration splits, diagnose analyzes baseline failures and compare tests ablation evidence. verify recomputes raw domain checks. bind and render connect result files to the paper. quality and package check delivery."
+            actions = {"require":"array","review":"boolean","id":"string","path":"string","subproblem":"string"}
         tools.append({"name":name,"description":description,"inputSchema":{
             "type":"object","additionalProperties":False,"required":["workspace","action"],
             "properties":{"workspace":{"type":"string","minLength":1},
                           "action":{"type":"string","enum":list(module.ACTIONS)},
-                          "payload":{"type":"object","description":"Action-specific fields. Query status or help first."}}}})
+                          **{k:{"type":v} for k,v in actions.items()},
+                          "payload":{"type":"object","description":"Action-specific fields. Query status or help first. Do not repeat conflicting fields at top level."}}}})
     return tools

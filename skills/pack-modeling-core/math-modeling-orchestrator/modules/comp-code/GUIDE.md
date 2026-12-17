@@ -2,9 +2,9 @@
 
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`problem_scope`、`baseline_strategy`、`validation_plan`、`sensitivity_mode`、`fast_mode`、`bigdata`、`subagent_mode` 等），不重复发问。
-> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（内置 254+ 科学计算包）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
+> - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 >
-> **建模求解与实验台账硬协议（Phase M1 / M3）**：① 优先复用工作区 `_utils/algorithms/` 下 32 个已验证纯 Python 核心算法（调用前先用 `mma model algo-spec <函数名>` 或 MCP `recommend_modeling_methods(mode="algorithm_spec", algo_ref=...)` 查看实时反射签名、精确 `return_keys` 与可运行示例，杜绝猜错字段名；大数据竞赛提交包仍遵守不依赖 `_utils/` 的独立封装规定）；② 严格遵循 **Baseline Gate → 残差/约束诊断 → Improved/Final 升级** 闭环：每跑完一次实验必须用 `mma exp log <qN> <baseline|improved|final|ablation|sensitivity> <method_id> --metrics '{...}' --code-file code/problemN.py --workspace .`（MCP `manage_experiments`）写入不可变台账 `EXPERIMENT_LEDGER.jsonl`，跑 `mma exp compare <qN>` 生成同口径对比表 `figures/problem_N_arena.json` 并用 `mma exp promote <run_id>` 晋升可行优胜模型；③ `mma gate code` 常规竞赛模式下 `baseline_arena_check` 与 SymPy `math_sanity_check` 均为 **HARD FAIL**（`fast_mode=1` 下 `baseline_arena_check` 降为 WARN），同时对所有 `L4` 参数完成敏感性扫描并在 `PARAMETER_SOURCES.json` 标记 `sensitivity_tested: true`。
+> **建模求解与实验台账硬协议（Phase M1 / M3）**：① 优先复用工作区 `_utils/algorithms/` 下 32 个已验证纯 Python 核心算法（调用前先用 `mma model algo-spec <函数名>` 或 MCP `recommend_modeling_methods(mode="algorithm_spec", algo_ref=...)` 查看实时反射签名、精确 `return_keys` 与可运行示例，杜绝猜错字段名；大数据竞赛提交包仍遵守不依赖 `_utils/` 的独立封装规定）；② 严格遵循 **Baseline Gate → 残差/约束诊断 → Improved/Final 升级** 闭环：每跑完一次实验必须用 `mma exp log <qN> <baseline|improved|final|ablation|sensitivity> <method_id> --metrics '{...}' --code-file code/problemN.py --workspace .`（MCP `manage_experiments`）写入不可变台账 `EXPERIMENT_LEDGER.jsonl`，跑 `mma exp compare <qN>` 生成同口径对比表 `figures/problem_N_arena.json` 并用 `mma exp promote <run_id>` 晋升可行优胜模型；③ `mma gate code` 常规竞赛模式下 `baseline_arena_check` 与 SymPy `math_sanity_check` 均为 **HARD FAIL**（`fast_mode=1` 下 `baseline_arena_check` 降为 WARN），逐问按已确认的验证策略执行。只有完成实际扰动才能标记 sensitivity_tested。权威数值写入 `results/sensitivity.json`，无数值实验的纯证明路线遵循执行计划。深入推导或创新研究先查 `../../references/research.md`。
 
 根据建模报告编写代码并执行计算：**$ARGUMENTS**
 
@@ -736,7 +736,7 @@ Read MODELING_REPORT.md for the sensitivity analysis plan. For each key paramete
 
 1. Write `code/sensitivity_analysis.py` using the justified parameter range and experiment budget from the modeling plan; ±20% / 10 steps are examples, not mandatory defaults
 2. Reuse already validated runs with identical dependencies and settings; solve only genuinely new parameter cases and record their feasibility/status as well as objective values
-3. Save results to `figures/sensitivity_results.json`:
+3. In a managed project, save `results/sensitivity.json` using the execution plan. Keep `oat.ranked_parameters` aligned with parameter names, with `base_value`, `y_low` and `y_high`. For global sensitivity include `sobol.n_base`, `sobol.indices` and `mc` with `n_samples`, `mean`, `std`, `ci_95`. If a legacy renderer needs a display file, derive it from those same results as `figures/sensitivity_results.json`:
 ```json
 {
   "parameter_name": {"values": [...], "objective": [...]},

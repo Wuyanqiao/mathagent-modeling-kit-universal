@@ -30,13 +30,13 @@ from paper_source_scope import active_sources, strip_comments
 from typing import NamedTuple
 
 
-if hasattr(sys.stdout, "reconfigure"):
+if __name__ == "__main__" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 PROBLEM_RE = re.compile(
-    r"(?:针对\s*)?问题\s*[一二三四五六七八九十百0-9]+"
-    r"|(?:for\s+)?(?:sub-?)?problem\s*[A-Z0-9]+",
+    r"(?:针对\s*)?问题\s*([一二三四五六七八九十百0-9]+)"
+    r"|(?:for\s+)?(?:sub-?)?problem\s*([A-Z0-9]+)",
     re.IGNORECASE,
 )
 NAV_ONLY_RE = re.compile(
@@ -69,7 +69,6 @@ STATS_OPENER_RE = re.compile(
     r"^(?:针对\s*(?:研究)?|研究)问题\s*" + _CN_NUMBER + r"(?=[，,：:\s（(])"
 )
 STATS_NAV_ONLY_RE = re.compile(r"^(?:针对\s*)?(?:研究)?问题\s*" + _CN_NUMBER + r"[：:]?$")
-_STATS_PROBLEM_NUMBER_RE = re.compile(r"问题\s*(" + _CN_NUMBER + r")")
 # 官方须知：摘要包括研究目的、方法、结果、结论、创新点。只认明说的创新表述；
 # “贡献率”是统计量，“科技创新投入”“创新能力”是变量名，都不算。
 STATS_INNOVATION_RE = re.compile(
@@ -374,16 +373,15 @@ def _paragraphs(text: str) -> list[str]:
     return [p.strip() for p in re.split(r"\r?\n\s*\r?\n", text) if p.strip()]
 
 
+_SOURCE_KEYWORDS = re.compile(
+    r"(?im)^\s*(?:\\keywords\b|\\begin\s*\{\s*keywords\s*\}|"
+    r"(?:\\noindent\s*)?\\textbf\{\s*关键[词字]|"
+    r"\*{0,2}(?:关键[词字]|keywords?|key\s+words)\*{0,2}\s*[：:])"
+)
+
+
 def _without_keywords(text: str) -> str:
-    # \begin{keywords}：美赛模板（mcmthesis）的关键词环境，常写在摘要环境里（10-16 B 题真跑：不认它时摘要结尾锚点落进
-    # 关键词，物理页检查判"无法定位"、工作流卡在编译步）
-    return re.split(
-        r"(?im)^\s*(?:\\keywords\b|\\begin\s*\{\s*keywords\s*\}|\\noindent\s*\\textbf\{\s*关键词|"
-        r"\*\*关键词\*\*\s*[：:]|关键词\s*[：:]|"
-        r"\*{0,2}(?:keywords?|key\s+words)\*{0,2}\s*[：:])",
-        text,
-        maxsplit=1,
-    )[0]
+    return _SOURCE_KEYWORDS.split(text, maxsplit=1)[0]
 
 
 def _visible_text(text: str, kind: str = 'latex') -> str:
@@ -518,21 +516,21 @@ def validate_problem_openers(text: str, profile: str = "standard") -> list[str]:
             expected = "研究问题一/针对研究问题一/针对问题一……"
         elif is_chinese_problem:
             opener = re.compile(
-                r"^针对\s*问题\s*[一二三四五六七八九十百0-9]+(?=[，,：:\s])"
+                r"^针对\s*问题\s*[一二三四五六七八九十百0-9]+(?:[-－–.]\d+)*(?=[，,：:\s])"
             )
             expected = "针对问题一/二/三……"
         else:
             opener = re.compile(
-                r"^For\s+(?:Sub-?)?Problem\s*[A-Z0-9]+(?=[,.:：\s])",
+                r"^For\s+(?:Sub-?)?Problem\s*[A-Z0-9]+(?:[-－–.]\d+)*(?=[,.:：\s])",
                 re.IGNORECASE,
             )
             expected = "For Problem 1/2/3 ..."
         if not opener.search(cleaned):
             errors.append(f"段 {index} 的子问题叙述必须以“{expected}”开头")
-        if profile == "stats" and is_chinese_problem:
-            count = len({match.group(1) for match in _STATS_PROBLEM_NUMBER_RE.finditer(paragraph)})
-        else:
-            count = len(matches)
+        # 问题四、问题 4-2 和问题 4-3 都属于第四问。重复引用不增加问题数。
+        numbers = {name: str(i) for i, name in enumerate("一二三四五六七八九十", 1)}
+        ids = [(match[1] or match[2]).casefold() for match in matches]
+        count = len({numbers.get(key, key) for key in ids})
         if count > 1:
             errors.append(f"段 {index} 同时叙述了 {count} 个子问题；每个问题必须独占一段")
     return errors
@@ -977,6 +975,27 @@ def _anchor_candidates(text: str, *, tail: bool, kind: str = 'latex') -> tuple[s
     return tuple(dict.fromkeys(candidate for candidate in candidates if candidate))
 
 
+def keywords_spill(text: str, raw_pages: list[str], start: int) -> bool:
+    """Require a visible continuation, not just a repeated keyword on page two."""
+    label = _SOURCE_KEYWORDS.search(text)
+    if label is None or start + 1 >= len(raw_pages):
+        return False
+    keywords = text[label.end():].split(r"\end{keywords}", 1)[0]
+    expected = _normalised_chars(re.sub(r"\\[A-Za-z]+", "", keywords))
+    if len(expected) < 3:
+        return False
+    current, following = raw_pages[start:start + 2]
+    if printed := _RENDERED_KEYWORD_LABEL.search(current):
+        previous = _normalised_chars(re.sub(r"\n\s*\d+\s*$", "", current[printed.end():]))
+    elif printed := _RENDERED_KEYWORD_LABEL.search(following):
+        previous = ""
+        following = following[printed.end():]
+    else:
+        return False
+    following = re.sub(r"^\s*\d+\s*\n", "", following)
+    return len(previous) < len(expected) and (previous + _normalised_chars(following)).startswith(expected)
+
+
 def validate_compiled_page(
     text: str,
     kind: str,
@@ -1039,6 +1058,8 @@ def validate_compiled_page(
             f"摘要从 PDF 第 {start + 1} 页延续到第 {end + 1} 页，"
             "中文竞赛摘要必须收在同一页"
         ]
+    if keywords_spill(text, raw_pages, start):
+        return [f"关键词延续到 PDF 第 {start + 2} 页，需与摘要排在同一页"]
     return []
 
 
