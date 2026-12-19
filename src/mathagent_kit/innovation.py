@@ -12,7 +12,12 @@ from . import evidence as ev
 
 
 def guide():
+    from . import failure_modes, competition
     return {
+        "competition":competition.guide(),
+        "diagnostic_directions":failure_modes.guide(),
+        "probe_inputs":failure_modes._FIELDS,
+        "probe_file":"diagnose 可附 probes 文件，含与校准相同顺序的 test_ids 和 items。每项写 kind、minimum 和 probe_inputs 列出的字段。",
         "diagnose": {"baseline":"b","metric":"mae","lower_is_better":True,
                      "validation":"results/calibration.json"},
         "compare": {"id":"cmp","subproblem":"q1","metric":"mae","lower_is_better":True,
@@ -41,6 +46,43 @@ def guide():
             "supported 仅描述已核对范围内的独立增益，不能推断首创、统计显著性、未来表现或全局最优。",
         ],
     }
+
+
+def preflight(files,row):
+    """Validate the data to be captured before the first ablation run."""
+    if not row.get("protocol"):
+        raise ValueError("本问须做消融。先指定 protocol 及 ablation 运行编号，规划校准分割、逐例回执和组件开关。"
+                         "登记时在 artifacts 中绑定回执及基线校准，事后补录不能通过。")
+    plan = files.json(row["protocol"])
+    if not isinstance(plan,dict) or plan.get("scope") not in ("slices","single_instance"):
+        raise ValueError("消融协议须选择 slices 或 single_instance。")
+    for key in ("component","diagnosis","rationale","challenger"):
+        ev._string(plan.get(key),key)
+    if plan["challenger"]!=row["reference_run"] or plan.get("minimum_gain")!=row["minimum_gain"]:
+        raise ValueError("消融协议的强参照及改进门槛须对应设计。")
+    ablation = ev._string(row.get("ablation"),"ablation")
+    baseline = row.get("baseline_run",row["reference_run"])
+    receipts = plan.get("receipts")
+    expected = {baseline,row["reference_run"],row["candidate"],ablation}
+    if "challenge" in plan:
+        from . import competition
+        if "arena" not in row:
+            raise ValueError("控制试验须登记 arena 的参照层级、可用信息与预算。")
+        competition.preflight(files,row,plan)
+        expected.update(row["arena"]["levels"])
+    if (ablation in (baseline,row["reference_run"],row["candidate"]) or not isinstance(receipts,dict)
+            or set(receipts)!=expected or len(set(receipts.values()))!=len(expected)):
+        raise ValueError("独立指定消融、基线、强参照、候选各自的运行回执。")
+    for path in receipts.values():
+        files.path(path)
+    if plan["scope"]=="slices":
+        files.path(plan["calibration"])
+        groups = plan.get("slices")
+        if not isinstance(groups,list) or len(set(groups))<2:
+            raise ValueError("按留出顺序登记两个以上独立工况。")
+    elif "slices" in plan or ("calibration" in plan and "challenge" not in plan):
+        raise ValueError("单实例协议不使用校准和分组。")
+    return plan
 
 
 def _case_scores(v, rid, metric, lower):
@@ -75,7 +117,8 @@ def diagnose(v, baseline, metric, lower):
 
 
 def baseline_diagnosis(files, p):
-    ev._only(p, {"baseline","metric","lower_is_better","validation"})
+    from . import failure_modes
+    ev._only(p, {"baseline","metric","lower_is_better","validation","probes"})
     baseline = ev._string(p["baseline"],"baseline")
     metric = ev._string(p["metric"],"metric").lower()
     lower = p["lower_is_better"]
@@ -83,7 +126,10 @@ def baseline_diagnosis(files, p):
     scores, info = ev._verify_values(v, metric, [baseline])
     if type(lower) is not bool or (info["mode"]=="heldout" and lower != (metric in {"mae","mse","rmse"})):
         raise ValueError("核对指标方向 lower_is_better。")
+    screen=(failure_modes.scan(v,baseline,metric,lower,files.json(p["probes"]))
+            if p.get("probes") else failure_modes.discover(v,baseline,metric,lower))
     return dict(ok=True,baseline=baseline,metric=metric,value=scores[baseline],validation=info,
+                directions=screen,
                 inputs=files.hashes,diagnosis=diagnose(v,baseline,metric,lower),
                 scope="仅供校准诊断。用此样本调整方案后，改用独立未调参样本作最终比较。")
 
@@ -151,13 +197,13 @@ def _recorded(files, path, trial):
 
 
 def _receipt(files, path, trial, validation):
-    rid = trial["run_id"]
+    rid = trial.get("run_alias",trial["run_id"])
     rec = _recorded(files,path,trial)
     if not isinstance(rec,dict) or rec.get("run_id") != rid:
         raise ValueError(f"{rid} 的回执编号不符。")
     values = validation["values" if validation.get("mode")=="aggregate" else "predictions"][rid]
     outputs = ev._series(rec.get("outputs"),len(values))
-    if ev._digest(rec.get("test_ids")) != ev._digest(validation["test_ids"]) or outputs != values:
+    if ev._sample_ids(rec.get("test_ids"),"test_ids") != ev._sample_ids(validation["test_ids"],"test_ids") or outputs != values:
         raise ValueError(f"{rid} 回执与验证集顺序或逐例输出不符。")
     if not isinstance(rec.get("config"),dict) or not isinstance(rec.get("conditions"),dict):
         raise ValueError(f"{rid} 缺少 config 或 conditions。")
@@ -215,7 +261,7 @@ def inspect(files, result, declaration, validation, ledger):
     if not isinstance(design,dict):
         raise ValueError("protocol 应指向 JSON 对象。")
     ev._only(design, {"scope","component","challenger","diagnosis","calibration","rationale",
-                      "minimum_gain","slices","receipts"})
+                      "minimum_gain","slices","receipts","challenge"})
     scope = design["scope"]
     if scope not in {"single_instance","slices"}:
         raise ValueError("scope 可取 single_instance 或 slices。")
@@ -231,6 +277,10 @@ def inspect(files, result, declaration, validation, ledger):
                   diagnosis=ev._string(design["diagnosis"],"diagnosis"),
                   rationale=ev._string(design["rationale"],"rationale"))
     runs = list(dict.fromkeys([baseline,challenger,target,ablation]))
+    if "challenge" in design:
+        if not result.get("revision"):
+            raise ValueError("仅冻结后的设计可以主张受控机制贡献。")
+        runs=list(rows)
     if not isinstance(design["receipts"],dict) or set(design["receipts"])!=set(runs):
         raise ValueError("receipts 应逐项对应基线、竞争对照、被检验方法及消融运行。")
     logs = {r:_receipt(files,design["receipts"][r],ledger[r],validation) for r in runs}
@@ -256,7 +306,7 @@ def inspect(files, result, declaration, validation, ledger):
         issues.append("竞争对照与原基线的逐例输出完全相同，请核查方法差异。")
     if scope == "single_instance":
         if (validation.get("mode")!="aggregate" or len(validation["test_ids"])!=1
-                or "slices" in design or "calibration" in design):
+                or "slices" in design or ("calibration" in design and "challenge" not in design)):
             raise ValueError("单算例必须对应唯一的 aggregate 结果，不混用场景切片或校准集。")
         report["boundary"] = "仅证明所给算例中的数值贡献。不能推出跨场景稳定、普遍优越、最优性或首创性。"
     else:

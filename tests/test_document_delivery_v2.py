@@ -56,7 +56,9 @@ def test_offline_latex_delivery(tmp_path, preset, engine, source, markers):
         pytest.skip(f"Local {engine} unavailable")
     fitz = pytest.importorskip("fitz")
     ws = tmp_path / preset
-    init_confirmed_workspace(ws, preset=preset, copy_utils=False)
+    # Exercise the original rc2 comparison contract independently of adaptive registration.
+    init_confirmed_workspace(ws, preset=preset, copy_utils=False,
+        extra_intake={"baseline_strategy":"strict_arena","validation_plan":"cv_and_diagnostics"})
     paper = ws / "paper"
     if preset == "cumcm" and not (paper / "simkai.ttf").is_file():
         pytest.skip("CUMCM Kai font unavailable")

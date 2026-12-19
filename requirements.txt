@@ -29,3 +29,4 @@ playwright>=1.40
 
 # 打包与全局命令注册支持
 setuptools>=68
+psutil>=5.9

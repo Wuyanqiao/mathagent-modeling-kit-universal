@@ -1,0 +1,602 @@
+[
+  {
+    "id": "ml_logistic_ridge",
+    "subdomain": "linear_ml",
+    "name": "逻辑回归 / 弹性网分类基线",
+    "en": "Logistic / ElasticNet Baseline",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "二分类",
+      "违约风险",
+      "疾病筛查",
+      "可解释基线",
+      "logistic",
+      "classification"
+    ],
+    "baseline_pair": "ml_logistic_ridge",
+    "upgrade_paths": [
+      "ml_rf",
+      "ml_gbdt",
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "calibration",
+    "diagnostic_refs": [
+      "statistics_lab.quality_profile",
+      "statistics_lab.binary_score"
+    ],
+    "knowledge": {
+      "essence": "线性预测经对数几率链接得到事件概率",
+      "applicability": "事件标签和可用信息明确，独立单位可分折",
+      "exclusions": "目标只代表未来才可知的筛查结果或组跨折复用",
+      "formula": "log[p/(1−p)]=β₀+xᵀβ，min 负对数似然+λ‖β‖²",
+      "derivation": "由二项似然得交叉熵，用平方罚限制系数，按假阳性与漏判代价定行动阈值",
+      "estimation": "折内拟合缺失处理和尺度，内层校准，外层预测选阈值",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.binary_challenge",
+        "scope": "logit 为二元正则逻辑回归，嵌套组折校准。未内置弹性网搜索"
+      },
+      "selection_validation": "在完全未见单位上核成本、排序和概率校准",
+      "strong_baseline": "基准发生率及最低常数决策成本",
+      "diagnostics": "查分离、代理标签、稀少阳性及校准曲线",
+      "failure_conditions": "学习阈值用了最终测试标签或训练单位与测试重叠",
+      "improvement": "比较预设非线性变换、群体分层与成本区间",
+      "visualization": "预报概率与观测频率对齐，附各档样本和行动阈值",
+      "writing": "说明训练折与独立样本各自作用，几率变化不等于风险差",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_logistic_ridge",
+        "checks": [
+          "tests/test_statistics_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "ml_rf",
+    "subdomain": "tree_ml",
+    "name": "随机森林 (Random Forest)",
+    "en": "Random Forest",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "非线性分类回归",
+      "中小样本表格数据",
+      "抗噪",
+      "random forest",
+      "tabular"
+    ],
+    "baseline_pair": "ml_logistic_ridge",
+    "upgrade_paths": [
+      "ml_gbdt",
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "confusion",
+    "diagnostic_refs": [
+      "statistics_lab.rolling_regression"
+    ],
+    "knowledge": {
+      "essence": "以重抽样树平均降低单棵树的不稳定性",
+      "applicability": "表格非线性和交互可能重要，有足量独立实体",
+      "exclusions": "按行随机拆分会混合同一实体或依赖时间外推",
+      "formula": "p̂(x)=Σ_b T_b(x)/B，T_b 为叶内类别比例",
+      "derivation": "在不同抽样和候选特征上递归分裂，按树平均后另用独立折校准",
+      "estimation": "树数、叶样本与随机种子须在验证前固定，整组校准",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.binary_challenge",
+        "scope": "forest 用于可交换单位二分类，时序数值回归另用发布时钟入口"
+      },
+      "selection_validation": "比较多次分折及独立组外损失，对比相同特征线性模型",
+      "strong_baseline": "正则逻辑回归和同输入浅树",
+      "diagnostics": "查稀有叶、概率极端、代理特征和训练外分布",
+      "failure_conditions": "组间差异只靠 ID 记忆，或把袋外分数当真正外部检验",
+      "improvement": "分组重抽、限制叶深度并评估简化后稳定性",
+      "visualization": "按预定代价阈值分组展示混淆和样本支持",
+      "writing": "区分排序指标、概率误差和实际损失，单列少数类漏判",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_rf",
+        "checks": [
+          "tests/test_statistics_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "ml_gbdt",
+    "subdomain": "tree_ml",
+    "name": "梯度提升树 (LightGBM / XGBoost / CatBoost)",
+    "en": "Gradient Boosted Decision Trees",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "表格竞赛主力",
+      "信用评分",
+      "非线性预测",
+      "特征交互",
+      "lightgbm",
+      "xgboost",
+      "catboost"
+    ],
+    "baseline_pair": "ml_logistic_ridge",
+    "upgrade_paths": [
+      "ml_shap",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 60,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "calibration",
+    "diagnostic_refs": [
+      "statistics_lab.binary_score"
+    ],
+    "knowledge": {
+      "essence": "逐轮沿经验风险的负梯度补充弱学习器",
+      "applicability": "有可重复异质性和足够独立验证单位",
+      "exclusions": "少数样本可被完全记忆或树数量由测试集决定",
+      "formula": "F_m=F_{m−1}+ηh_m，h_m 拟合当前损失负梯度",
+      "derivation": "以常数风险最小值起步，拟合伪残差，缩小每次更新控制累计复杂度",
+      "estimation": "在内层定树深、学习率和迭代轮数，记录可用特征时刻",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.binary_challenge",
+        "scope": "gbdt 为 sklearn 梯度提升树与分组校准，非 LightGBM、XGBoost 或 CatBoost 实现"
+      },
+      "selection_validation": "整组留出比较相同阈值规则下的模型，另检查稀有组",
+      "strong_baseline": "同特征正则逻辑回归和随机森林",
+      "diagnostics": "看独立损失、概率失准、尾部叶和重复性",
+      "failure_conditions": "切换时间段或群体后性能崩塌",
+      "improvement": "限制交互深度，对漂移工况单独校准",
+      "visualization": "展示与基准相比的校准偏差和代价敏感区",
+      "writing": "写明实际软件与损失，不能把另一实现的超参数写入方法",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_gbdt",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "ml_svm",
+    "subdomain": "kernel_ml",
+    "name": "支持向量机 / 核回归 (SVM / SVR)",
+    "en": "Support Vector Machine / SVR",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "小样本高维分类",
+      "边界最大间隔",
+      "非线性核",
+      "svm",
+      "svr"
+    ],
+    "baseline_pair": "ml_logistic_ridge",
+    "upgrade_paths": [
+      "ml_gbdt",
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 25,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "scatter",
+    "diagnostic_refs": [
+      "margin.bracket"
+    ],
+    "knowledge": {
+      "essence": "在给定特征空间最大化几何间隔并允许付费违约",
+      "applicability": "特征尺度可控制，样本规模允许核计算",
+      "exclusions": "要求原始间隔即概率或输入距离无实际意义",
+      "formula": "min 0.5||w||^2 + C sum xi_i  s.t. y_i(w^T phi(x_i)+b) >= 1-xi_i",
+      "derivation": "硬间隔经松弛变量变成软间隔，拉格朗日对偶仅需样本内积，核函数须半正定",
+      "estimation": "只在训练折定尺度、惩罚和核宽度，另拟合概率映射",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.binary_challenge",
+        "scope": "svc_linear 或 svc_rbf 二分类，内层另校准。线性间隔上下界另核"
+      },
+      "selection_validation": "比较线性核与径向核的组外损失，小例核原对偶间隙",
+      "strong_baseline": "逻辑回归与线性最大间隔",
+      "diagnostics": "查支持向量占比、近界样本和间隔分布",
+      "failure_conditions": "校准信息跨折或超参数只在测试集改善",
+      "improvement": "调整代价权重，检查少数类几何支撑",
+      "visualization": "显示边界、近界误分和二维投影未保留的信息",
+      "writing": "写出松弛罚形式并说明间隔与校准概率的差别",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_svm",
+        "checks": [
+          "tests/test_margin.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "ml_mlp",
+    "subdomain": "neural_ml",
+    "name": "多层感知机 / 物理约束神经网络 (MLP / PINN)",
+    "en": "Neural MLP / Physics-Informed NN",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "复杂函数逼近",
+      "物理约束损失",
+      "大样本非线性",
+      "mlp",
+      "pinn",
+      "neural"
+    ],
+    "baseline_pair": "ml_gbdt",
+    "upgrade_paths": [
+      "ml_shap",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 200,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "acc_eff",
+    "diagnostic_refs": [
+      "comparison.constraints"
+    ],
+    "knowledge": {
+      "essence": "以多层非线性映射逼近输入到响应的关系",
+      "applicability": "有独立外推窗口，特征非线性与交互得到支持",
+      "exclusions": "短数据、强外推或需严格满足未编码守恒律",
+      "formula": "ŷ=b+vᵀtanh(Wx+c)，min 数据平方损失+权重平方罚",
+      "derivation": "由多组仿射变换经非线性激活构成基函数，用反向链式法则更新参数",
+      "estimation": "在训练窗分别缩放输入和输出，预定宽度、正则、步数和起点",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.rolling_regression",
+        "scope": "单隐藏层 tanh 标量逐期回归，mlp 多起点平均。不提供物理约束训练"
+      },
+      "selection_validation": "同一发布时刻与同特征核岭比较，不择优挑种子",
+      "strong_baseline": "岭回归、核岭与持久性预测",
+      "diagnostics": "查未收敛起点、重复拟合方差、越界输入与物理约束",
+      "failure_conditions": "重启成功率低或外推违反基本守恒",
+      "improvement": "缩小容量，先拟合机理基准再检验剩余非线性",
+      "visualization": "标出训练次数、失败比例及外推净收益",
+      "writing": "说明实际网络规模和预算，只有明确编码并验证物理约束才可称物理约束网络",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_mlp",
+        "checks": [
+          "tests/test_conditional_forecast.py",
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "ml_shap",
+    "subdomain": "explainability",
+    "name": "SHAP 特征归因与交互可解释分析",
+    "en": "SHAP Global & Local Interpretability",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "黑箱可解释",
+      "特征贡献排序",
+      "决策依据",
+      "shap",
+      "explainable",
+      "feature importance"
+    ],
+    "baseline_pair": "ml_logistic_ridge",
+    "upgrade_paths": [
+      "ml_pdp_perm"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "beeswarm",
+    "diagnostic_refs": [
+      "finite_decisions.shares"
+    ],
+    "knowledge": {
+      "essence": "把给定预测相对基准的差分配到输入特征",
+      "applicability": "有冻结预测器、清楚的解释目标与背景集",
+      "exclusions": "要用特征贡献推断真实干预效应",
+      "formula": "φ_i=Σ_{S∌i} [v(S∪{i})−v(S)]/[p C(p−1,∣S∣)]",
+      "derivation": "对特征进入顺序取平均边际变化，望远镜求和得到预测差。分摊前先扣空集值",
+      "estimation": "从训练期选择参考集，明确条件式或干预式缺失定义及输出尺度",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只能核已给出全部子集价值的小规模分摊，需先定义背景分布和模型遮蔽规则"
+      },
+      "selection_validation": "小维全排列核加性，更换背景集检验解释是否稳定",
+      "strong_baseline": "冻结模型下的删组和匹配扰动分析",
+      "diagnostics": "查高度相关特征、非支持组合、背景敏感性与重构残差",
+      "failure_conditions": "只看重要度就给出干预建议，或把对数几率贡献直接加到概率",
+      "improvement": "按业务结构合并同源特征，对照条件贡献",
+      "visualization": "同轴显示有符号局部贡献、特征值和支撑范围",
+      "writing": "所有贡献以同一参照和量尺解释，个案与总体分开",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_shap",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "ml_pdp_perm",
+    "subdomain": "explainability",
+    "name": "置换特征重要性与 PDP/ICE 边际效应",
+    "en": "Permutation Importance & PDP/ICE",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "模型无关解释",
+      "单变量边际曲线",
+      "非线性阈值发现",
+      "pdp",
+      "permutation"
+    ],
+    "baseline_pair": "ml_logistic_ridge",
+    "upgrade_paths": [
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "pdp",
+    "diagnostic_refs": [
+      "statistics_lab.binary_score"
+    ],
+    "knowledge": {
+      "essence": "量化打破输入与结果联系时的损失变化，或固定特征后的平均预测",
+      "applicability": "冻结模型和独立评价集，可说明置换单位",
+      "exclusions": "特征强相关时任意替换会制造不可能组合",
+      "formula": "Δ_j=E[L(y,f(X_{πj}))]−L(y,f(X))，PD_j(z)=E[f(z,X_{−j})]",
+      "derivation": "固定训练好的函数，多次在合法块内重排，或在给定支撑内遍历特征并平均个体曲线",
+      "estimation": "指定损失方向、分组规则、重复数和预测尺度",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "可复核二分类损失，置换过程、固定预测器和部分依赖曲线需另写"
+      },
+      "selection_validation": "加入无关特征作负对照，比较分组置换与单列置换",
+      "strong_baseline": "去掉该组特征后按原预算重新训练",
+      "diagnostics": "看不同重复的符号翻转、个体交叉与离开联合支持的比例",
+      "failure_conditions": "把不可能特征组合当作真实情景或把置换当因果介入",
+      "improvement": "改条件重采样、累计局部效应或成组解释",
+      "visualization": "以个体曲线、均值及样本支撑显示异质性",
+      "writing": "说明评价的是给定模型的依赖程度，替换与重训练含义不同",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_pdp_perm",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "ml_kmeans_gmm",
+    "subdomain": "clustering",
+    "name": "K-Means / 高斯混合模型聚类 (GMM)",
+    "en": "K-Means & Gaussian Mixture Clustering",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "用户分群",
+      "区域分类",
+      "无监督聚类",
+      "画像划分",
+      "kmeans",
+      "gmm",
+      "clustering"
+    ],
+    "baseline_pair": "ml_kmeans_gmm",
+    "upgrade_paths": [
+      "ml_dbscan",
+      "eval_topsis"
+    ],
+    "data_requirements": {
+      "min_n": 15,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "cluster_heatmap",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "以到中心的组内偏差或混合分布似然描述潜在分群",
+      "applicability": "距离有意义，簇形或混合成分假设可检验",
+      "exclusions": "类别真值未知却要求报告分类准确率",
+      "formula": "最小化 Σ_i ‖x_i−μ_{c_i}‖² 或最大化 Σ_i log Σ_kπ_k N(x_i∣μ_k,Σ_k)",
+      "derivation": "前者交替更新最近中心与均值，后者以条件责任权重更新分量参数",
+      "estimation": "开发数据定量尺、候选簇数与种子，混合模型另核协方差退化",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.partition",
+        "scope": "固定簇数 KMeans 或高斯混合，两次标尺拟合与删组复算"
+      },
+      "selection_validation": "删除完整实体组后重估，比较共同点调整兰德指数、留出似然与可解释性",
+      "strong_baseline": "预先分层、单成分分布及多起点 K 均值",
+      "diagnostics": "核小簇、初值敏感、成分叠加和投影失真",
+      "failure_conditions": "最优簇数随量尺大变或仅靠微小簇提高似然",
+      "improvement": "选稳健距离、限制最小成分规模或保留软分配",
+      "visualization": "对比原变量标准化轮廓、簇规模和重分配样本",
+      "writing": "描述探索性分群，不能把簇名写成客观类别",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_kmeans_gmm",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "ml_dbscan",
+    "subdomain": "clustering",
+    "name": "DBSCAN / HDBSCAN 密度聚类",
+    "en": "Density-Based Clustering (DBSCAN/HDBSCAN)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "任意形状簇",
+      "空间热点聚集",
+      "自动识别噪声点",
+      "dbscan",
+      "spatial cluster"
+    ],
+    "baseline_pair": "ml_kmeans_gmm",
+    "upgrade_paths": [
+      "gs_moran"
+    ],
+    "data_requirements": {
+      "min_n": 20,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "spatial_dot",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "以稠密邻域连通性识别非球状簇",
+      "applicability": "同一标尺上稠密连通有业务解释",
+      "exclusions": "不同区域采样密度差异很大或维数使距离集中",
+      "formula": "N_ε(i)={j:d(i,j)≤ε}，∣N_ε(i)∣≥m 的点为核心点",
+      "derivation": "先形成核心点邻接分量，再把可达边界点分入簇，其余保留为噪声",
+      "estimation": "核距离含义和尺度，依据近邻距离分布预定半径范围与最小邻域数",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.partition",
+        "scope": "DBSCAN 半径和最小邻域数给定，删组报告噪声数和共同覆盖。无 HDBSCAN 实现"
+      },
+      "selection_validation": "删邻近块并重定标，检查半径变化时保留率与共同指派稳定性",
+      "strong_baseline": "固定簇数聚类与距离阈值连通分量",
+      "diagnostics": "核噪声比例、边界重叠、桥接点及输入顺序影响",
+      "failure_conditions": "把丢掉多数点后的高稳定性当成功",
+      "improvement": "比较分层尺度、稳健连通和空间留出",
+      "visualization": "画核心、边界、噪声与改变半径时出现的桥接关系",
+      "writing": "报告未指派占比，拒绝把噪声无条件认定为脏数据",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_dbscan",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "ml_anomaly",
+    "subdomain": "anomaly",
+    "name": "孤立森林 / LOF 异常检测",
+    "en": "Isolation Forest & LOF Anomaly Detection",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "欺诈检测",
+      "传感器故障",
+      "极端离群点",
+      "数据清洗审计",
+      "anomaly",
+      "outlier"
+    ],
+    "baseline_pair": "ml_anomaly",
+    "upgrade_paths": [
+      "ml_gbdt",
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "beeswarm",
+    "diagnostic_refs": [
+      "statistics_lab.regression_review"
+    ],
+    "knowledge": {
+      "essence": "用随机分割树隔离一个点所需的路径长度刻画罕见程度",
+      "applicability": "参照期可信，有可复核的后续核查办法",
+      "exclusions": "需要识别测量错误却没有独立标记或原始凭据",
+      "formula": "s(x)=2^{−E[h(x)]/c(n)}",
+      "derivation": "易被少量随机切分孤立的点具有较短路径，以同样本规模的平均路径量级归一",
+      "estimation": "仅在参照期拟合，冻结筛查分位数和多种子组合",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.rarity",
+        "scope": "固定参照集的孤立森林与多种子筛查，未提供 LOF 或错误判定"
+      },
+      "selection_validation": "留出新批次检查重复触发及核查成本，保留原数据重估",
+      "strong_baseline": "稳健中位差、规则冲突与局部邻域距离",
+      "diagnostics": "看误报负担、群体占比、参照漂移与种子稳定性",
+      "failure_conditions": "阈值随待测样本改变或只因改善拟合而删除",
+      "improvement": "对疑似工况切换分段建模，追溯独立仪器证据",
+      "visualization": "标出原量、异常分数、核查结论和不稳定点",
+      "writing": "分开筛查、确证纠错与真实尾部，不把分数写成错误概率",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/ml_explainable.json#ml_anomaly",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  }
+]

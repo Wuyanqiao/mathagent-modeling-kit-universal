@@ -364,6 +364,86 @@ def _load_kit_palettes() -> dict[str, list[str]]:
     return out
 
 
+def _raster_pages(path):
+    """Measure visible paint at print scale. Transparent objects are composited on paper."""
+    from PIL import Image
+    if path.suffix.casefold() == ".pdf":
+        import pymupdf
+        with pymupdf.open(path) as doc:
+            for page in doc:
+                if not page.rect.width or not page.rect.height:
+                    continue
+                scale = min(3., 2400 / max(page.rect.width, page.rect.height))
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB, alpha=False)
+                yield Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    else:
+        with Image.open(path) as image:
+            if image.width * image.height > 60_000_000:
+                raise ValueError("请另行检查超大画布。")
+            pixels = image.convert("RGBA")
+            pixels.thumbnail((3000, 3000), Image.Resampling.NEAREST)
+            background = Image.new("RGB", pixels.size, "white")
+            background.paste(pixels, mask=pixels.getchannel("A"))
+            yield background
+
+
+def _swatches(image, palette):
+    """Use repeated RGB values, not anti-aliased edges or hidden objects."""
+    import numpy as np
+    pixels = np.asarray(image).reshape(-1, 3)
+    # Exact histogram, bounded by the number of pixels in the sampled page.
+    rgb = pixels.astype(np.uint32)
+    packed = (rgb[:, 0] << 16) | (rgb[:, 1] << 8) | rgb[:, 2]
+    keys, counts = np.unique(packed, return_counts=True)
+    order = np.argsort(-counts)
+    floor = max(4, len(pixels) // 1500000)
+    hist = [(int(counts[i]), ((int(keys[i]) >> 16), (int(keys[i]) >> 8) & 255, int(keys[i]) & 255))
+            for i in order[:512] if counts[i] >= floor]
+    declared = [parse_hex_color(c) for c in palette]
+    matches, other = [], []
+    for count, paint in hist:
+        if min(paint) >= 253:
+            continue  # paper
+        distance = lambda x: max(abs(a - b) for a, b in zip(x, paint))
+        selected = min(declared, key=distance)
+        if distance(selected) <= 2:
+            if selected not in matches:
+                matches.append(selected)
+        elif (count >= max(10, len(pixels) // 5000) and max(paint) - min(paint) > 14
+              and not any(distance(c) < 14 for c in other + declared) and len(other) < 12):
+            other.append(paint)
+    return [canonical_hex(rgb) for rgb in matches], [canonical_hex(rgb) for rgb in other]
+
+
+def _observed_swatches(ws, palette):
+    observed, warnings = {}, []
+    base = ws / "figures"
+    for path in sorted(base.rglob("*")):
+        if path.suffix.casefold() not in (".pdf", ".png") or not path.is_file():
+            continue
+        name = path.relative_to(base).as_posix()
+        if any(p.startswith((".", "_")) or p.lower() in {"drafts", "variants", "candidates", "archive"}
+               for p in path.relative_to(base).parts[:-1]):
+            continue
+        if not path.resolve().is_relative_to(ws) or path.is_symlink():
+            warnings.append(f"{name} 路径不在可审查范围。")
+            continue
+        try:
+            pages = 0
+            for pages, image in enumerate(_raster_pages(path), 1):
+                page_id = name if pages == 1 else f"{name}#{pages}"
+                selected, other = _swatches(image, palette)
+                if selected or other:
+                    observed[page_id] = {"selected": selected, "other": other}
+                if not selected:
+                    warnings.append(f"{page_id} 未发现声明色槽，需核对自定色、灰阶或渐变。")
+            if not pages:
+                warnings.append(f"{name} 没有可读取的页面。")
+        except (ImportError, OSError, ValueError, RuntimeError, SyntaxError, MemoryError) as exc:
+            warnings.append(f"{name} 无法核对图面颜色 {type(exc).__name__}")
+    return observed, warnings
+
+
 def audit_workspace_palettes(
     workspace: Path,
     *,
@@ -376,7 +456,19 @@ def audit_workspace_palettes(
     chosen_name: str | None = None
     colors: list[str] = []
 
+    spec = ws / ".mh" / "writing_spec.json"
+    chosen_slots = []
+    if spec.is_file() and spec.resolve().is_relative_to(ws):
+        intake = json.loads(spec.read_text(encoding="utf-8-sig")).get("intake", {})
+        choice = intake.get("figure_palette")
+        if choice in palettes:
+            chosen_name, colors = choice, palettes[choice]
+        if intake.get("figure_colors"):
+            chosen_name, colors = "workspace_custom", intake["figure_colors"]
+        chosen_slots = intake.get("figure_palette_slots", [])
     for meta_file in (ws / "CLAUDE.md", ws / "AGENTS.md"):
+        if colors:
+            break
         if meta_file.is_file():
             txt = meta_file.read_text(encoding="utf-8", errors="replace")
             m_custom = re.search(r"MH_DATA_FIG_COLORS\s*=\s*([^\n]+)", txt)
@@ -414,12 +506,32 @@ def audit_workspace_palettes(
         chosen_name = f"default:{audited_default or 'audited'}"
         colors = palettes.get(audited_default, ["#0F4D92", "#C84B31", "#2E7D32", "#6A4C93"])
 
+    if chosen_slots:
+        if not all(type(i) is int and 1 <= i <= len(colors) for i in chosen_slots):
+            raise CliError("Invalid selected palette slots")
+        colors = [colors[i-1] for i in dict.fromkeys(chosen_slots)]
+    observed, notes = _observed_swatches(ws, colors)
     report = audit_palette(
-        colors[:6],
+        colors[:32],
         role=role,
         grayscale_min_delta=grayscale_min_delta,
         name=chosen_name,
     )
+    report["scope"] = "全色板仅供选色参考。验收读取 effective，逐页检查不透明纸面渲染色。"
+    report["observed"] = {}
+    for name, record in observed.items():
+        inks = record["selected"] or record["other"]
+        item = audit_palette(inks, role=role, grayscale_min_delta=grayscale_min_delta)
+        report["observed"][name] = {"inks": inks, **record, "contrast_screen": item["contrast_screen"],
+                                    "grayscale_screen": item["grayscale_screen"]}
+    report["notes"] = notes
+    screens = list(report["observed"].values())
+    report["effective"] = {
+        "basis": "rendered" if screens else "selected_slots" if chosen_slots else "manual_review",
+        "unchecked": len(notes),
+        "background": sum(r["contrast_screen"]["review_count"] for r in screens or ([report] if chosen_slots else [])),
+        "grayscale": sum(r["grayscale_screen"]["review_count"] for r in screens or ([report] if chosen_slots else [])),
+    }
     report["workspace"] = str(ws)
     return report
 
@@ -498,10 +610,16 @@ def main(argv: list[str] | None = None) -> int:
         _emit_json(report, output=args.output, force=args.force)
         bg_rev = report["contrast_screen"]["review_count"] > 0
         gs_rev = report["grayscale_screen"]["review_count"] > 0
+        if args.workspace:
+            bg_rev = report["effective"]["background"] > 0
+            gs_rev = report["effective"]["grayscale"] > 0
         should_fail = (
             (args.fail_on in {"background", "any"} and bg_rev)
             or (args.fail_on in {"grayscale", "any"} and gs_rev)
         )
+        if not should_fail and args.workspace and args.fail_on != "none" and (
+                report["notes"] or report["effective"]["basis"] == "manual_review"):
+            return 3
         return 1 if should_fail else 0
     except CliError as exc:
         parser.exit(2, f"error: {exc}\n")

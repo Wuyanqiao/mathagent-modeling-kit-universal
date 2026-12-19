@@ -459,7 +459,9 @@ def test_m2_risk_probe_and_human_gate_decisions(tmp_path: Path, capsys):
 
 def test_m3_experiment_ledger_arena_gate_and_sympy_sanity(tmp_path: Path):
     ws = tmp_path / "m3_reg"
-    init_confirmed_workspace(ws, preset="cumcm", fast_mode=False, copy_utils=False)
+    # Exercise the original rc2 comparison contract independently of adaptive registration.
+    init_confirmed_workspace(ws, preset="cumcm", fast_mode=False, copy_utils=False,
+        extra_intake={"baseline_strategy":"strict_arena","validation_plan":"cv_and_diagnostics"})
     (ws / "MODELING_REPORT.md").write_text(
         "# 建模报告\n## 问题 1\n基线模型与改进模型对比。\n\n## 问题 2\n[EXEMPT_BASELINE] 纯理论推导子问题。\n",
         encoding="utf-8",
@@ -478,7 +480,9 @@ def test_m3_experiment_ledger_arena_gate_and_sympy_sanity(tmp_path: Path):
 
     # Under fast_mode=True, missing improved run downgrades to WARN (advisory)
     ws_fast = tmp_path / "m3_fast"
-    init_confirmed_workspace(ws_fast, preset="cumcm", fast_mode=True, copy_utils=False)
+    # Exercise the original rc2 comparison contract independently of adaptive registration.
+    init_confirmed_workspace(ws_fast, preset="cumcm", fast_mode=True, copy_utils=False,
+        extra_intake={"baseline_strategy":"strict_arena","validation_plan":"cv_and_diagnostics"})
     (ws_fast / "MODELING_REPORT.md").write_text("# 建模报告\n## 问题 1\n基线。\n", encoding="utf-8")
     experiments.log_experiment(ws_fast, "q1", "baseline", "opt_lp", {"total_cost": 1200.0})
     cg_fast = gates.run_gate("code", ws_fast)
@@ -552,7 +556,9 @@ def test_m3_experiment_ledger_arena_gate_and_sympy_sanity(tmp_path: Path):
 
 def test_m4_claim_trace_judge_cli_and_5_new_mcp_tools(tmp_path: Path):
     ws = tmp_path / "m4_gold"
-    init_confirmed_workspace(ws, preset="cumcm-docx", title="黄金全链验收", fast_mode=False, copy_utils=False)
+    # Exercise the original rc2 comparison contract independently of adaptive registration.
+    init_confirmed_workspace(ws, preset="cumcm-docx", title="黄金全链验收", fast_mode=False, copy_utils=False,
+        extra_intake={"baseline_strategy":"strict_arena","validation_plan":"cv_and_diagnostics"})
 
     (ws / "PROBLEM_ANALYSIS.md").write_text(
         "# 赛题分析\n<!-- BEGIN FIGURE_MANIFEST -->\n**数据图**\n"

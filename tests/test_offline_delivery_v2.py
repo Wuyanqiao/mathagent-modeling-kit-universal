@@ -1,6 +1,7 @@
 """A local prediction project, through every applicable task, without mocked gates."""
 import json
 import math
+import pytest
 
 from kit_test_support import make_confirmed_intake
 from mathagent_kit import execution, experiments, workspace, evidence, runtime
@@ -19,14 +20,16 @@ Path('results/predictions.json').write_text(json.dumps(result), encoding='utf8')
 """
 
 
-def test_time_series_offline_delivery(tmp_path):
+@pytest.mark.parametrize("depth", ["balanced","advanced"])
+def test_time_series_offline_delivery(tmp_path,depth):
     ws = tmp_path/"forecast"
     raw = ws/"data/series.csv"
     raw.parent.mkdir(parents=True)
     raw.write_text("time,value\n1,1\n2,3\n3,6\n4,6\n5,9\n6,12\n7,13\n8,14\n", encoding="utf8")
-    options = dict(deliverables=["code"], decision_checkpoints="milestone_summary",
+    options = dict(model_depth=depth,deliverables=["code"], decision_checkpoints="milestone_summary",
                    subagent_mode="off", run_mode="auto", validation_plan="cv_and_diagnostics",
-                   risk_and_sanity="strict_both", baseline_strategy="strict_arena")
+                   risk_and_sanity="strict_both", baseline_strategy="strict_arena",
+                   subproblem_plans={"q1":{"validation":"paired_forecast"}})
     intake = make_confirmed_intake(data_source="workspace_data", extra=options)
     start = workspace.init_workspace(ws, intake=intake, copy_utils=False)
     assert start["ok"], start.get("error")
@@ -53,6 +56,13 @@ def test_time_series_offline_delivery(tmp_path):
     write("DATA_AUDIT.md","合成测试序列，共八期，时间递增，无缺失值。")
     complete(t)
     t = claim("modeling")
+    if depth=="advanced":
+        design={"q1":dict(question="趋势是否改善三期预测？",assumption="训练期斜率持续",
+                         falsifier="若MAE改善不到1个单位保留末值预测",change="用首末斜率外推",
+                         reference="训练期末值",reference_run="base",candidate="trend",
+                         metric="mae",lower_is_better=True,minimum_gain=1,comparison="cmp1")}
+        write("MODEL_DESIGN.json",design)
+        assert evidence.run(ws,"design")["ok"]
     write("MODELING_REPORT.md","# 建模报告\n## 问题 1\n基线沿用训练集末值。改进模型按首末斜率外推，"
           "假设局部趋势持续。只用前五期估计斜率，用后三期的平均绝对误差比较。")
     complete(t)
@@ -67,7 +77,19 @@ def test_time_series_offline_delivery(tmp_path):
     write("RESULTS.md",f"留出集 MAE，基准 {metrics['base']}，改进 {metrics['trend']}。")
     complete(t)
     t = claim("validation", outputs=["results/holdout.json"])
-    write("results/holdout.json", {"ids":data["test_ids"], "mae":metrics})
+    paired = dict(kind="paired_forecast", decision_time=[5]*3, available_until=[5]*3,
+                  target_time=data["test_ids"], actual=data["actual"],
+                  last_observed=data["predictions"]["base"], baseline=data["predictions"]["base"],
+                  predicted=data["predictions"]["trend"])
+    params = dict(id="forecast", subproblem="q1", path="results/holdout.json",
+                  inputs=["data/series.csv","results/predictions.json","code/problem1.py"])
+    write("results/holdout.json", dict(paired, available_until=[5,6,5]))
+    assert not evidence.run(ws, "verify", params)["ok"]
+    write("results/holdout.json", paired)
+    verified = evidence.run(ws, "verify", params)
+    assert verified["ok"], verified
+    trace = evidence.run(ws, "trace", {"id":"forecast"})["chain"]["forecast"]["details"]
+    assert trace["mae"]["model"] == metrics["trend"] and trace["warnings"]
     assert math.isclose(metrics["trend"],2/3) and metrics["base"]==4
     write("results/validation.json",dict(diagnostics={"residuals":[1,0,-1]},cv={"holdout_mae":metrics}))
     complete(t)
@@ -87,7 +109,14 @@ def test_time_series_offline_delivery(tmp_path):
     audit = execution.run(ws,"audit")
     assert audit["ok"] and audit["finished"] and not audit["unmet"]
     assert "compile" not in audit["tasks"] and "figures" not in audit["tasks"]
+    if depth=="advanced":
+        verdict=evidence.run(ws,"design",{"final":True})
+        assert verdict["ok"] and verdict["decisions"]["q1"]["meets_threshold"],verdict
+        design["q1"]["minimum_gain"]=5
+        write("MODEL_DESIGN.json",design)
+        audit=execution.run(ws,"audit")
+        assert not audit["ok"] and "modeling" in audit["unmet"] and "delivery" in audit["unmet"]
     raw.write_text(raw.read_text().replace("8,14","8,16"))
     changed = execution.run(ws,"audit")
     assert not changed["ok"] and "delivery" in changed["unmet"]
-    assert changed["evidence"]["stale"]
+    assert "forecast" in changed["evidence"]["stale"]

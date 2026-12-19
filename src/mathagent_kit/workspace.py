@@ -186,7 +186,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "mode": "latex",
         "tex_engine": "pdflatex",
         "latex_template": "en/apmcm",
-        "docx_profile": "competition_en.json",
+        "docx_profile": "competition_apmcm.json",
         "recommended_skills": ["math-modeling-orchestrator"],
         "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
@@ -200,7 +200,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "mode": "docx",
         "tex_engine": None,
         "latex_template": None,
-        "docx_profile": "competition_en.json",
+        "docx_profile": "competition_apmcm.json",
         "recommended_skills": ["math-modeling-orchestrator"],
         "recommended_modules": [
             "comp-prob-analysis", "comp-modeling", "comp-code",
@@ -419,14 +419,24 @@ def _is_link(path: Path) -> bool:
 
 def _refresh_gallery_utils(ws: Path, *, authorized: bool) -> dict[str, Any]:
     """Report stale helpers and migrate only byte-identical, confirmed originals."""
+    sources = {name: (paths.VENDOR_TOOLS_DIR if name == "gpt_image.py" else paths.VENDOR_SCRIPTS_DIR) / name
+               for name in _LEGACY_GALLERY_SHA256}
+    return _sync_copies(ws, sources, _LEGACY_GALLERY_SHA256, authorized, gallery=True)
+
+
+def _sync_copies(ws, sources, history, authorized, *, gallery=False):
+    from .execution_checks import local
     updated: list[str] = []
     preserved: dict[str, str] = {}
     guidance: list[str] = []
     backup: Path | None = None
-    for name, hashes in _LEGACY_GALLERY_SHA256.items():
-        target = ws / "_utils" / name
-        source = (paths.VENDOR_TOOLS_DIR if name == "gpt_image.py" else paths.VENDOR_SCRIPTS_DIR) / name
+    for name, source in sources.items():
+        hashes = history.get(name, ())
         try:
+            target = local(ws, "_utils/" + name)
+            if not target.exists() and not gallery:
+                preserved[name] = "缺失，可用 init 补齐"
+                continue
             if _is_link(target) or not target.is_file() or target.stat().st_nlink != 1:
                 preserved[name] = "链接或非常规文件"
                 continue
@@ -444,7 +454,10 @@ def _refresh_gallery_utils(ws: Path, *, authorized: bool) -> dict[str, Any]:
                 preserved[name] = "旧版原件，尚未授权升级"
                 continue
             if backup is None:
-                backup = Path(tempfile.mkdtemp(prefix="gallery-backup-", dir=ws / ".mh"))
+                base = local(ws, ".mh", internal=True)
+                base.mkdir(exist_ok=True)
+                backup = Path(tempfile.mkdtemp(prefix="gallery-backup-" if gallery else "utils-backup-", dir=base))
+            (backup / name).parent.mkdir(parents=True, exist_ok=True)
             with (backup / name).open("xb") as out:
                 out.write(old)
             # Stage beside the destination for an atomic replacement. A failed
@@ -455,20 +468,22 @@ def _refresh_gallery_utils(ws: Path, *, authorized: bool) -> dict[str, Any]:
                 with staged:
                     staged.write(new)
                 shutil.copymode(source, temp)
-                if _is_link(target) or target.read_bytes() != old:
+                if local(ws, "_utils/" + name) != target or _is_link(target) or target.read_bytes() != old:
                     preserved[name] = "升级期间文件发生变化"
                     continue
                 temp.replace(target)
                 updated.append(name)
             finally:
                 temp.unlink(missing_ok=True)
-        except OSError as exc:
+        except (ValueError, OSError) as exc:
             preserved[name] = f"无法安全升级 ({exc})"
 
     backup_dir = backup.relative_to(ws).as_posix() if backup else ""
     if updated:
         guidance.append(f"已刷新 _utils 下的 {', '.join(updated)}。原件备份在 {backup_dir}。")
-    if preserved:
+    if preserved and not gallery:
+        guidance.append("检测到工作区辅助文件漂移。可用 mma gate analysis --sync-utils 同步已识别的发行原件。自改文件请手动合并。")
+    if preserved and gallery:
         detail = "、".join(f"{name}（{reason}）" for name, reason in preserved.items())
         guidance.append(f"已保留 _utils 下的 {detail}。这些副本可能缺少新版图库功能。")
         if not authorized:
@@ -523,6 +538,67 @@ def _cumcm_sections(paper: Path, answers: dict, copied: list[str]) -> None:
     main.write_text(source,encoding="utf-8",newline="\n")
 
 
+_WORKSPACE_TOOLS = (
+    "screenshot_capture.py",
+    "vision_ledger.py",
+    "ref_pick.py",
+    "gpt_image.py",
+    "data_fig_vision_check.py",
+    "drawio_vision_check.py",
+    "tikz_vision_check.py",
+    "reviewer_client.py",
+    "scholar_fetch.py",
+    "arxiv_fetch.py",
+    "docx_export.py",
+    "docx_precheck.py",
+    "docx_text.py",
+    "docx_template_analyze.py",
+    "docx_template_fill.py",
+    "markdown_utils.py",
+    "count_chapter_words.py",
+    "academic_writing_check.py",
+    "trusted_gateway_config.py",
+    "template_ingest.py",
+    "venue_submission_check.py",
+)
+
+
+def check_utils(ws: Path, *, sync=False) -> dict[str, Any]:
+    """Only trust digests from the kit. Never run the workspace's copy to identify it."""
+    from .execution_checks import local
+    from .local_lock import acquire
+    from contextlib import nullcontext
+    if type(sync) is not bool:
+        raise ValueError("sync_utils 必须为布尔值。")
+    report = {"updated": [], "preserved": {}, "backup_dir": "", "guidance": [], "checked": 0}
+    try:
+        target = local(ws, "_utils")
+        if not target.is_dir():
+            return report
+        history = json.loads((paths.VENDOR_DIR / "notices/workspace-helpers.json").read_text(encoding="utf8"))
+        sources = {p.relative_to(paths.VENDOR_SCRIPTS_DIR).as_posix(): p
+                   for p in paths.VENDOR_SCRIPTS_DIR.rglob("*")
+                   if p.is_file() and p.suffix in (".py", ".md", ".json") and "__pycache__" not in p.parts}
+        sources.update({n: paths.VENDOR_TOOLS_DIR / n for n in _WORKSPACE_TOOLS})
+        sources.update({"algorithms/" + p.relative_to(paths.VENDOR_ALGORITHMS_DIR).as_posix(): p
+                        for p in paths.VENDOR_ALGORITHMS_DIR.rglob("*.py")})
+        sources.update({"cns_palettes.json": paths.CNS_GALLERY_DIR / "cns_palettes.json",
+                        "html_pdf_check.py": paths.SKILLS_DIR / "pack-modeling-core" /
+                        "math-modeling-orchestrator/modules/paper-figure-html/tools/html_pdf_check.py"})
+        for name, originals in _LEGACY_GALLERY_SHA256.items():
+            history.setdefault(name, []).extend(originals)
+        if sync:
+            lock = local(ws, ".mh/helpers.lock", internal=True)
+            lock.parent.mkdir(exist_ok=True)
+        with acquire(lock) if sync else nullcontext():
+            report.update(_sync_copies(ws, sources, history, sync))
+            report["checked"] = len(sources)
+    except (ValueError, OSError) as exc:
+        report["preserved"]["_utils"] = str(exc)
+        report["guidance"].append("请检查目录链接和套件文件。")
+    return report
+
+
 def _populate_utils(workspace: Path) -> tuple[list[str], list[str]]:
     """Populate workspace/_utils/ and workspace/_templates/ so modeling skills work out of the box."""
     utils_dir = workspace / "_utils"
@@ -532,29 +608,7 @@ def _populate_utils(workspace: Path) -> tuple[list[str], list[str]]:
         init_file.write_text("# Auto-generated by mathagent-modeling-kit\n", encoding="utf-8")
 
     copied = _copy_tree_no_overwrite(paths.VENDOR_SCRIPTS_DIR, utils_dir)
-    for tool_name in (
-        "screenshot_capture.py",
-        "vision_ledger.py",
-        "ref_pick.py",
-        "gpt_image.py",
-        "data_fig_vision_check.py",
-        "drawio_vision_check.py",
-        "tikz_vision_check.py",
-        "reviewer_client.py",
-        "scholar_fetch.py",
-        "arxiv_fetch.py",
-        "docx_export.py",
-        "docx_precheck.py",
-        "docx_text.py",
-        "docx_template_analyze.py",
-        "docx_template_fill.py",
-        "markdown_utils.py",
-        "count_chapter_words.py",
-        "academic_writing_check.py",
-        "trusted_gateway_config.py",
-        "template_ingest.py",
-        "venue_submission_check.py",
-    ):
+    for tool_name in _WORKSPACE_TOOLS:
         src = paths.VENDOR_TOOLS_DIR / tool_name
         dst = utils_dir / tool_name
         if src.is_file() and not dst.exists() and not _is_link(dst):
@@ -781,7 +835,7 @@ def _build_agent_guide(
     figure_layout = str(intake_answers.get("figure_layout") or "single_and_multipanel")
     figure_reference = str(intake_answers.get("figure_reference") or "offline_gallery")
     figure_format = str(intake_answers.get("figure_format") or "preset_auto")
-    figure_roles = str(intake_answers.get("figure_roles") or "triplet_required")
+    figure_roles = str(intake_answers.get("figure_roles") or "purpose_driven")
     editable_pptx = bool(intake_answers.get("editable_pptx", False))
     figure_3d_mode = str(intake_answers.get("figure_3d_mode") or "off")
     run_mode = str(intake_answers.get("run_mode") or "auto")
@@ -796,7 +850,7 @@ def _build_agent_guide(
 
     mode_rules = (
         f"""### Word (DOCX) 写作铁律
-- 主稿写到 `paper/main.md`，**严禁**写 `\\documentclass` / `\\section{{}}` 等 LaTeX 壳。
+- 主稿写到 `paper/main.md`，绑定数值和图时用 `paper/main.md.in` 再运行 `mma evidence render`。**严禁**写 `\\documentclass` / `\\section{{}}` 等 LaTeX 壳。
 - 正文嵌图使用高分辨率 PNG（≥350 DPI），按已确认的 figure_format 另存所需格式；结果表格输出 Markdown 三线表（`.md`）。
 - 块公式独占一对 `$$ ... $$` 并编号 `\\tag{{1}}`；代码 ≥3 行必须用 fenced code block。
 - 关键词写成 `**关键词**：词1, 词2`（冒号在 `**` 外面）。
@@ -886,7 +940,11 @@ def _build_agent_guide(
         compat_lines.append("- 求解范围：`all`（全题所有子问题）")
     compat_block = "\n".join(compat_lines)
 
-    official_rules = get_preset_official_rules(preset_id)
+    from .contest_rules import resolve
+    context = dict(intake_answers.get("contest_context") or {})
+    if intake_answers.get("contest_year", "preset") != "preset":
+        context.setdefault("year", intake_answers["contest_year"])
+    official_rules = resolve(preset_id, context)
     rules_lines = []
     if official_rules:
         if official_rules.get("official_site"):
@@ -903,15 +961,15 @@ def _build_agent_guide(
         if official_rules.get("aigc_limit_pct"):
             limits.append(f"AIGC ≤ {official_rules['aigc_limit_pct']}%")
         if limits:
-            rules_lines.append(f"- **官方硬指标**：{' | '.join(limits)}")
-        if official_rules.get("ai_disclosure") in ("required", "required_exempt_from_page_limit"):
-            extra_ai = "（独立附于文末且不计入 25 页上限）" if official_rules["ai_disclosure"] == "required_exempt_from_page_limit" else "（必写，即使未使用也须声明）"
-            rules_lines.append(f"- **AI 使用声明**：**强制要求**{extra_ai}")
+            rules_lines.append(f"- **篇幅与格式限制**　{' | '.join(limits)}")
+        from .ai_usage import LABELS,NO_DEFAULT
+        policy=official_rules.get("ai_disclosure")
+        rules_lines.append("- AI 使用与披露　"+LABELS.get(policy,NO_DEFAULT))
         if official_rules.get("typography"):
             rules_lines.append(f"- **排版与匿名要求**：{official_rules['typography']}")
         if official_rules.get("deliverables"):
             rules_lines.append("- **官方交付清单**：" + "；".join(official_rules["deliverables"]))
-    official_block = ("\n## 官方赛项规则与硬红线（2025–2026 核定）\n" + "\n".join(rules_lines) + "\n") if rules_lines else ""
+    official_block = ("\n## 赛项要求与待核条款（仅适用所选届次及组别）\n" + "\n".join(rules_lines) + "\n") if rules_lines else ""
 
     if intake_answers.get("figures"):
         variant_policy_line = (
@@ -937,7 +995,7 @@ def _build_agent_guide(
     fig_types_str = ", ".join(f"`{t}`" for t in figure_types)
     variant_targets_str = ", ".join(f"`{t}`" for t in variant_targets) if variant_targets else "无（`[]`）"
 
-    visual_keys = ("figure_style_family", "figure_style_custom", "figure_colors", "journal_profile",
+    visual_keys = ("figure_style_family", "figure_style_custom", "figure_colors", "journal_profile", "visual_profile",
                    "figure_purposes", "figure_groups", "figure_recipes", "diagram_templates",
                    "diagram_palette", "illustration_style", "reference_domain", "reference_ids")
     gallery_settings = " | ".join(
@@ -951,12 +1009,13 @@ def _build_agent_guide(
 - **执行** 先读 `.mh/confirmed_plan.md`，用 `mma workflow status` 看可领取任务和预算。写入前 claim，完成后 complete。按要求等待用户批准。中断后先 resume。禁止跨任务写入他人负责的文件。
 - **交付** 按 `.mh/writing_plan.json` 分步撰写和独立核查。用 `mma evidence help` 查看实验对照、图表、结论登记格式。完成后运行 `mma evidence audit` 和 `mma workflow audit`，未完成事项逐项说明。
 - **写作** {intake_answers.get("writing_style")}，引用 {intake_answers.get("citation_style")}。请核对赛制的强制要求。
+- **科研数据图** 使用 `mma figure studio consult` 读取结果表，按确认的图型和候选总数绘制。先读总控 references/original-figures.md，从 inventions 与题目机理推导核心图。用 author.draw 或 render，外部自定义脚本出图后用 proof，逐张查看原图和灰印，修正后 accept，再登记 figure review。编译后用 page 核对论文中的实际区域。禁止用空文本代替读图。
 - **图库选项** {gallery_settings}。逐图配置见 `.mh/figure_plan.json`，查询单图加 `--figure-name <stem>`。
 - 运行 `mma figure recommend "题意" --workspace . --json` 读取当前计划。图示模板和构图参考按用户指定的编号与顺序选用。离线模式下仅查看本地图库及图注索引，不下载图片。
 
 - **任务与交付**：`preset={preset_id}` | `title={title}` | `problem_scope={problem_scope}` | `deliverables=[{deliverables_str}]` | `template_mode={intake_answers.get('template_mode')}` | `submission_check={intake_answers.get('submission_check')}`
 - **数据与复制**：`data_source={data_source}` | `data_copy_policy={data_copy_policy}`
-- **建模深度** `model_depth={intake_answers.get('model_depth')}`。逐问按题面确定需要被反驳的假设和强对照。模型设计以执行任务清单为准，需要时在建模阶段完成 `MODEL_DESIGN.json`，用 `mma evidence design` 核对。在校准集诊断，冻结方案后才用独立案例做比较。失败结果同样登记。
+- **建模深度** `model_depth={intake_answers.get('model_depth')}`。逐问先答问题十问，按题面确定需要被反驳的假设和强对照。核对 evidence help 的 modeling_design.adaptive.ten_questions。模型设计以执行任务清单为准，需要时在建模阶段完成 `MODEL_DESIGN.json`，用 `mma evidence design` 核对。在校准集诊断，冻结方案后才用独立案例做比较。失败结果同样登记。
 - **建模与验证**：`model_preference={intake_answers.get('model_preference')}` | `baseline_strategy={intake_answers.get('baseline_strategy')}` | `risk_and_sanity={intake_answers.get('risk_and_sanity')}` | `validation_plan={intake_answers.get('validation_plan')}` | `sensitivity_mode={intake_answers.get('sensitivity_mode')}` | `decision_checkpoints={intake_answers.get('decision_checkpoints')}`
 - **执行与并行**：`run_mode={run_mode}` | `subagent_mode={subagent_mode}` | `fast_mode={'on' if fast_mode else 'off'}` | `bigdata={'on' if bigdata else 'off'}`
 - **精细化配图**：`figure_style={figure_style}` | `diagram_engine={diagram_engine}` | `diagram_style={diagram_style}` | `figure_roles={figure_roles}` | `figure_types=[{fig_types_str}]` | `figure_variants={figure_variants}` | `variant_targets={variant_targets_str}` | `figure_palette={figure_palette}` | `figure_language={figure_language}` (实际=`{eff_fig_lang}`) | `figure_layout={figure_layout}` | `figure_reference={figure_reference}` | `figure_format={figure_format}` | `editable_pptx={'on' if editable_pptx else 'off'}` | `figure_3d_mode={figure_3d_mode}`
@@ -1119,7 +1178,7 @@ def init_workspace(
                 # Only merge within the same project. Confirmation and service grants
                 # must come from this request, never from a file in the workspace.
                 ignore = {"accepted_fields", "accepted_groups", "confirmed", "use_defaults", "allow_reinit",
-                          "history_from", "control_mode"}
+                          "history_from", "control_mode", "research_protocol"}
                 ignore.update(k for k, v in previous.items() if v == "external_if_configured")
                 for parent, children in (
                     ("figure_style", ("figure_style_family", "figure_style_custom", "reference_image")),
@@ -1202,7 +1261,7 @@ def init_workspace(
     # Do not follow a redirected workspace, generated file or backup parent.
     protected = [".mh/intake.json", ".mh/confirmed_plan.json", ".mh/confirmed_plan.md", ".mh/figure_plan.json",
                  ".mh/writing_plan.json", ".mh/execution_plan.json", ".mh/state.json", ".mh/figure_variants.json",
-                 ".mh/artifacts.json", ".mh/checkpoints", ".mh/task_graph.json", ".mh/handoff.md",
+                 ".mh/artifacts.json", ".mh/checkpoints", ".mh/task_graph.json", ".mh/handoff.md", ".mh/compact_state.json",
                  ".mh/evidence.json", ".mh/execution.lock", ".mh", ".mh/writing_spec.json", ".mh/events.jsonl", "AGENTS.md", "CLAUDE.md", "PROGRESS.md"]
     protected.extend(("data", "code", "results", "figures", "paper", "submission", "tables", "support"))
     if copy_utils:
@@ -1258,7 +1317,10 @@ def init_workspace(
                 }
             changed_fields = ["writing_spec.json(corrupt)"]
         else:
-            changed_fields = _detect_existing_project_changes(existing_spec, normalized)
+            desired = dict(normalized)
+            if startup.adaptive_default(desired):
+                desired["research_protocol"] = "adaptive"
+            changed_fields = _detect_existing_project_changes(existing_spec, desired)
             if changed_fields and not eff_allow_reinit:
                 return {
                     "ok": False,
@@ -1273,7 +1335,7 @@ def init_workspace(
                 }
 
     spec = PRESETS[eff_preset]
-    official_rules = get_preset_official_rules(eff_preset)
+    official_rules = intake_res.get("official_rules") or get_preset_official_rules(eff_preset)
     is_stats = eff_preset.startswith("stats")
 
     # All checks above must remain side-effect free.
@@ -1295,6 +1357,9 @@ def init_workspace(
                 content = path.read_bytes()
                 if b"\r" in content:
                     path.write_bytes(content.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
+        if eff_preset in ("mcm","apmcm") and "main.tex" in copied_template:
+            from .contest_rules import configure_template
+            configure_template(ws/"paper"/"main.tex",eff_preset,official_rules)
         if eff_preset == "cumcm":
             _cumcm_sections(ws / "paper", normalized, copied_template)
     elif spec["mode"] == "docx":
@@ -1312,6 +1377,12 @@ def init_workspace(
                     encoding="utf-8",
                 )
             copied_template.append("main.md")
+            # Only a newly written scaffold belongs to us. Never adopt a
+            # pre-existing manuscript on init/reinit or clobber a generator log.
+            from . import evidence
+            stamp=evidence._path(ws,".mh/generated.json")
+            if not stamp.exists():
+                startup.write_local(stamp,{"paper/main.md":evidence._digest(main_md.read_text(encoding="utf8"))})
 
     copied_utils: list[str] = []
     copied_html_tpls: list[str] = []
@@ -1321,6 +1392,7 @@ def init_workspace(
         if is_reinit:
             gallery_migration = _refresh_gallery_utils(ws, authorized=eff_allow_reinit)
 
+    utils_migration = check_utils(ws, sync=bool(is_reinit and eff_allow_reinit and copy_utils))
     copied_data: list[str] = []
     if ingest_guard["action"] == "copy":
         copied_data = _ingest_data_source(eff_data_source, ws / "data", workspace_dir=ws)
@@ -1358,6 +1430,10 @@ def init_workspace(
         "created_at": created_at,
         "updated_at": now_iso,
     }
+    # Derived only at creation. Historical specifications keep their explicit protocol.
+    from .startup import adaptive_default
+    if adaptive_default(normalized):
+        writing_spec["intake"] = dict(normalized, research_protocol="adaptive")
     spec_path.write_text(
         json.dumps(writing_spec, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -1403,6 +1479,7 @@ def init_workspace(
         "template_files_copied": len(copied_template),
         "utils_files_copied": len(copied_utils),
         "gallery_migration": gallery_migration,
+        "utils_migration": utils_migration,
         "html_templates_copied": len(copied_html_tpls),
         "data_files_copied": len(copied_data),
         "inherited_fields": inherited,

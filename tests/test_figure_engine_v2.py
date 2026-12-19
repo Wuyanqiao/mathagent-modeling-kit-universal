@@ -135,7 +135,7 @@ def test_plan_figure_pack_router_and_cli(capsys):
 
 def test_triplet_gate_modeling_warn_and_figures_hard_fail(tmp_path: Path):
     ws = tmp_path / "ws_triplet"
-    init_confirmed_workspace(ws, preset="cumcm", title="三件套门禁测试")
+    init_confirmed_workspace(ws, preset="cumcm", title="三件套门禁测试", extra_intake={"figure_roles":"triplet_required"})
 
     # 1. Incomplete manifest: Q1 only has [RESULT] (missing COMPARE and VALIDATE)
     (ws / "PROBLEM_ANALYSIS.md").write_text(

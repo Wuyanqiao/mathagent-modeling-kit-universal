@@ -772,6 +772,7 @@ _WORKFLOW_TEXT_AREA_IN = {
     'comp_stats': (5.772, 9.693),         # 统计建模大赛：A4、左右页边 3.17cm、上下 2.54cm
 }
 _PAPER_TEXT_AREA_CACHE = {}
+_PAPER_LAYOUT_INPUTS = {}
 # 双栏论文里数据图放在栏内：插入宽度按栏宽算，这里存 栏宽÷版心宽（单栏为 1），与版心一起按 cwd 缓存
 _PAPER_COLUMN_SCALE_CACHE = {}
 
@@ -789,11 +790,20 @@ def _paper_text_area_in(start=None):
         cwd = os.path.abspath(start if start is not None else os.getcwd())
     except Exception:
         return _LATEX_TEXTWIDTH_IN, _LATEX_TEXTHEIGHT_IN
-    if cwd in _PAPER_TEXT_AREA_CACHE:
-        return _PAPER_TEXT_AREA_CACHE[cwd]
     root = _find_nearest_workspace_dir(start)
     if root is None:
         root = next((c for c in (cwd, os.path.dirname(cwd)) if os.path.isdir(os.path.join(c, 'paper'))), cwd)
+
+    signature = []
+    for rel in ('paper/main.log', 'paper/main.tex', 'CLAUDE.md', '.mh/writing_spec.json',
+                '.mh/user_template.json', '.mh/layout.json'):
+        try:
+            info = os.stat(os.path.join(root, rel))
+            signature.append((info.st_size, info.st_mtime_ns, info.st_ino))
+        except OSError:
+            signature.append(None)
+    if cwd in _PAPER_TEXT_AREA_CACHE and _PAPER_LAYOUT_INPUTS.get(cwd) == signature:
+        return _PAPER_TEXT_AREA_CACHE[cwd]
 
     def _read(path):
         try:
@@ -849,6 +859,7 @@ def _paper_text_area_in(start=None):
         scale = 1.0
     _PAPER_COLUMN_SCALE_CACHE[cwd] = scale
     _PAPER_TEXT_AREA_CACHE[cwd] = (width, height)
+    _PAPER_LAYOUT_INPUTS[cwd] = signature
     return width, height
 
 
@@ -935,19 +946,36 @@ def _project_journal_profile():
     return profile if isinstance(profile, str) and profile != 'preset_auto' else None
 
 
+def _physical_module():
+    import importlib.util
+    location = os.path.join(os.path.dirname(os.path.abspath(__file__)), "physical_layout.py")
+    spec = importlib.util.spec_from_file_location("_physical_layout", location)
+    layout = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(layout)
+    return layout
+
+
+def _project_cap_in(workspace=None):
+    root = _find_nearest_workspace_dir(workspace)
+    spec = _workspace_spec(root) or {}
+    preset = _spec_pref(spec, 'preset')
+    if not preset and not (root is not None and (root / 'paper' / 'main.tex').is_file()):
+        return None
+    column = _paper_text_area_in(root)[0] * _paper_column_scale(root)
+    if _spec_pref(spec, 'output_mode') == 'docx' or preset == 'cumcm-docx':
+        column = min(column, PAGE_MAX_W_IN)
+    if preset == 'cumcm':
+        column = min(column, _TEMPLATE_TEXT_AREA_IN['cumcmthesis'][0])
+    user = (_spec_pref(spec, 'visual_profile') or {}).get("column_mm")
+    return min(column, user / 25.4) if user else column
+
+
 def project_publisher_width_in(profile_key, workspace=None):
     """A publisher target cannot make an existing competition column wider."""
     requested = publisher_width_in(profile_key)
     if not requested:
         return None
-    root = _find_nearest_workspace_dir(workspace)
-    spec = _workspace_spec(root) or {}
-    if root is None or not (spec.get('preset') or spec.get('intake', {}).get('preset')
-                            or (root / 'paper' / 'main.tex').is_file()):
-        return requested
-    column = _paper_text_area_in(root)[0] * _paper_column_scale(root)
-    if spec.get('output_mode') == 'docx':
-        column = min(column, PAGE_MAX_W_IN)
+    column = _project_cap_in(workspace) or requested
     return min(requested, column)
 
 
@@ -1004,11 +1032,14 @@ def set_paper_placement(fig, width_fraction=None, *, textwidth_in=None,
             raise ValueError("width_fraction must be within [0.20, 1.0]")
     area_width, area_height = _paper_text_area_in()
     area_width *= _paper_column_scale()   # 双栏论文按栏宽
+    cap = _project_cap_in()
+    if cap is not None:
+        textwidth_in = min(_finite(textwidth_in, area_width, 0.5, 20.0), cap)
     fig._mh_paper_placement = {
         'width_fraction': width_fraction,
         # Some valid publisher minima, including Elsevier's 30 mm, are below 2 inches.
         'textwidth_in': _finite(area_width if textwidth_in is None else textwidth_in,
-                                area_width, 0.5 if journal_profile else 2.0, 20.0),
+                                area_width, 0.5 if journal_profile or cap else 2.0, 20.0),
         'height_fraction': _finite(height_fraction, 0.80, 0.20, 1.0),
         'textheight_in': _finite(area_height if textheight_in is None else textheight_in, area_height, 2.0, 30.0),
         'min_font_pt': _finite(min_font_pt, NATURE_TARGET_PT, MIN_LEGIBLE_PT, 20.0),
@@ -2118,10 +2149,29 @@ def _hook_savefig(plt):
     _original_savefig = matplotlib.figure.Figure.savefig
 
     def _hooked_savefig(self, *args, **kwargs):
+        # Direct Figure() and vector backends may not expose a measurable renderer.
+        # Inspect with Agg but restore the original canvas even on a failed check.
+        if callable(getattr(self.canvas, "get_renderer", None)):
+            return _checked_savefig(self, *args, **kwargs)
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        canvas = self.canvas
+        try:
+            FigureCanvasAgg(self)
+            self.canvas.draw()
+            return _checked_savefig(self, *args, **kwargs)
+        finally:
+            self.set_canvas(canvas)
+
+    def _checked_savefig(self, *args, **kwargs):
         _check_variant_output(args[0] if args else kwargs.get('fname'))
         _prepare_math_labels(self)
-        if not getattr(self, '_mh_paper_placement', None) and _project_journal_profile():
+        project = _read_confirmed_writing_spec()
+        preset = _spec_pref(project, 'preset')
+        cap = _project_cap_in()
+        if not getattr(self, '_mh_paper_placement', None) and (_project_journal_profile() or cap):
             set_paper_placement(self)
+        if cap and self.get_figwidth() > cap + .002:
+            self.set_size_inches(cap, self.get_figheight(), forward=False)
         # ★ 强制修复子图尺寸（最高优先级，检测到问题必须修复）
         try:
             _guard_subplot_size(self)
@@ -2227,6 +2277,18 @@ def _hook_savefig(plt):
         _ensure_final_print_font(self)
         # Font changes can also push panel titles beyond the page edge.
         _fix_clipped_outside(self)
+        if preset or _spec_pref(project, 'visual_profile'):
+            import warnings
+            layout = _physical_module()
+            profile = layout.normalize(preset, _spec_pref(project, 'visual_profile', {}))
+            self.canvas.draw()
+            findings = layout.check(self, profile, self.canvas.get_renderer())
+            if cap and self.get_figwidth() > cap + .002:
+                raise RuntimeError(f"画布超过 {cap*25.4:.1f} mm 的实际栏宽，请重排。")
+            for finding in findings:
+                if finding["severity"] == "error":
+                    raise RuntimeError(finding["code"] + " " + finding["detail"])
+                warnings.warn(finding["detail"], stacklevel=2)
         # 最终字号会改变文字 bbox，所以对比度必须在这一刻重算。
         try:
             _ensure_visual_contrast(self)

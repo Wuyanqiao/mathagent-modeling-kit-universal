@@ -100,10 +100,59 @@ def _inverse(p, tol):
     if limit < 0:
         raise ValueError("留出误差阈值不得为负。")
 
+    from . import laboratory
+    # Before the optimizer, try to refute injectivity on the whole polynomial
+    # input domain. Non-polynomial laws are not evidence of uniqueness.
+    inputs = sorted(points[0][0])
+    if any(set(args) != set(inputs) for args, _, _ in points):
+        raise ValueError("观测算子的自变量名须在所有观测上一致。")
+    dimensioned = "units" in p or "output_unit" in p
+    if dimensioned and not ("units" in p and "output_unit" in p):
+        raise ValueError("物理量须同时给 units 和 output_unit。")
+    parameters = {k: {"value":x, "bounds":[a,b]} for k,x,a,b in zip(names,x0,lo,hi)}
+    try:
+        structure = laboratory.function("identifiability.structural")(
+            [{"formula":p["formula"],"unit":p.get("output_unit",{})}],
+            inputs, parameters, units=p.get("units",{k:{} for k in names+inputs}),
+            proposals=p.get("proposals",[]), measurements=p.get("measurements",[]))
+        structure["unit_scope"] = "declared" if dimensioned else "not_supplied"
+    except ValueError as exc:
+        if dimensioned or p.get("measurements") or p.get("proposals"):
+            raise
+        structure = {"status":"not_established","reason":str(exc)}
+    # Only calibration observations enter this preflight. Do not treat sigma as
+    # a hard error budget, or adapt the model using final holdout responses.
+    hard="calibration_tolerance" in p
+    band=_num(p.get("calibration_tolerance",0))
+    if band<0:
+        raise ValueError("校准绝对容差不能为负。")
+    try:
+        screening=laboratory.function("range_bound.screen")(
+            p["formula"],p["bounds"],[dict(inputs=a,y=y) for a,y,_ in points[:count]],
+            band,str(p.get("output_unit","response")))
+        screening.update(hard_limit=hard,scope="calibration_only")
+    except ValueError as exc:
+        screening=dict(status="not_available",reason=str(exc),hard_limit=hard,scope="calibration_only")
+    if hard and screening["status"]=="refuted":
+        return dict(ok=False,structural=structure,range_check=screening,
+                    optimizer="not_started",calibration_count=count,
+                    warnings=["给定参数范围无法满足校准硬容差。先复查单位、测量口径和模型结构。"],
+                    scope="有理区间外包已排除达标可能性。留出响应未用于建模。")
     def residual(x, rows):
         params = dict(zip(names, map(float,x)))
         return np.array([(_value(tree, args | params)-y)/sigma for args, y, sigma in rows])
 
+    # Evaluate a diagnostic fit even if there is an exact witness, so that
+    # excellent predictions and a failed *parameter* claim remain distinguishable.
+    detail = {}
+    if structure["status"] != "structural_counterexample" and len(points)*len(names) <= 10000:
+        detail = laboratory.function("identifiability.bounded_fit")(
+            lambda params: [_value(tree, a | params) for a, _, _ in points[:count]],
+            [y for _, y, _ in points[:count]], [s for _, _, s in points[:count]], parameters,
+            starts=4, profile_points=5, max_evaluations=80,
+        )
+        if detail.get("estimate"):
+            x0 = [detail["estimate"][name] for name in names]
     result = least_squares(residual, x0, bounds=(lo, hi), args=(points[:count],),
                            jac="3-point", max_nfev=300, x_scale="jac")
     # Scale by the allowed parameter span before computing the information spectrum.
@@ -132,6 +181,12 @@ def _inverse(p, tol):
     rmse = _num(float(np.sqrt(np.mean(errors**2))))
     estimates = {k:_num(float(v)) for k,v in zip(names,result.x)}
     warnings = []
+    if structure["status"] == "structural_counterexample":
+        warnings.append("存在完全等价的不同参数。仅可作示例预测，须合并参数或加入可区分的独立观测。")
+    if detail.get("status") == "sample_resolution_insufficient":
+        warnings.append("多起点或剖面似然揭示当前样本的区分能力不足。")
+    if not detail and structure["status"] != "structural_counterexample":
+        warnings.append("大规模剖面未运行。请在本地显式运行 bounded_fit 后再讨论参数区分度。")
     if not independent:
         warnings.append("局部灵敏度矩阵降秩，参数不可独立识别。改变工况或合并参数后重估。")
     elif condition > 1e8:
@@ -143,11 +198,24 @@ def _inverse(p, tol):
         warnings.append("校准和留出集有完全相同的记录。需核对独立重复与样本重用。")
     if any(result.active_mask):
         warnings.append("估计抵达参数边界，需核对边界是否由外部证据约束。")
+    calibration_pass=None
+    if hard:
+        calibration_pass=bool(all(abs(_value(tree,args|estimates)-y)<=band for args,y,_ in points[:count]))
+        if not calibration_pass:
+            warnings.append("当前估计超出校准硬容差。这不证明其余参数也不可能达标。")
+    if screening["status"]=="refuted" and not hard:
+        warnings.append("部分校准点无法精确通过。未设硬容差，请按噪声假设解释误差下界。")
     if rmse > limit:
         warnings.append("留出集误差超过预设上限，不能用校准误差代替预测能力。")
     if not result.success:
         warnings.append("在计算预算内未收敛。")
-    return dict(ok=bool(result.success and independent and not weak_parameters and rmse<=limit), estimates=estimates,
+    parameter_ok = (structure["status"]!="structural_counterexample"
+                    and detail.get("status")=="local_fit_only")
+    return dict(ok=bool(result.success and independent and not weak_parameters and rmse<=limit and parameter_ok
+                        and calibration_pass is not False),
+                range_check=screening,calibration_meets_limit=calibration_pass,
+                estimates=estimates, structural=structure, numerical=detail,
+                predictions_meet_limit=bool(result.success and rmse<=limit),
                 calibration_count=count, holdout_count=len(errors), holdout_rmse=rmse,
                 worst_holdout_index=count+int(np.argmax(np.abs(errors))),
                 reduced_chi_square=_num(float(2*result.cost/(count-len(names)))),

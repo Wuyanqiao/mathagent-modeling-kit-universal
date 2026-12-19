@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -92,6 +93,8 @@ def find_binary(name: str, rt: Path | None = None) -> str | None:
             ],
             "git": [rt / "git" / "cmd" / "git.exe", rt / "git" / "bin" / "git"],
         }
+        if name in {"lualatex", "biber"}:
+            checks[name] = [path.with_name(name + path.suffix) for path in checks["xelatex"]]
         for c in checks.get(name, []):
             if c.is_file():
                 return str(c)
@@ -489,11 +492,39 @@ def compile_latex_paper(
     *,
     main: str = "paper/main.tex",
     engine: str = "",
+    async_mode: bool = False,
+    timeout_seconds: int = 1800,
+    _notify=None,
 ) -> dict[str, Any]:
-    """Compile a LaTeX competition paper (xelatex/pdflatex + automatic bibtex) and update progress ledger."""
-    from . import progress
+    """Compile synchronously or return a durable handle for build_status."""
+    from . import tex_jobs
+    from .local_lock import acquire
+    from .execution_checks import local
+    try:
+        ws = Path(workspace).resolve(strict=True)
+        if type(async_mode) is not bool or type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 7200:
+            raise ValueError("async_mode 需为布尔值，timeout_seconds 需为 1–7200 的整数。")
+        if not isinstance(engine, str) or engine not in ("", "xelatex", "pdflatex", "lualatex"):
+            raise ValueError("请指定 xelatex、pdflatex 或 lualatex。")
+        tex = local(ws, main)
+        if not tex.is_file() or tex.suffix.lower() != ".tex":
+            raise ValueError("请提供工作区中的 .tex 主文件。")
+        for suffix in (".pdf", ".aux", ".bcf", ".bbl", ".log", ".toc", ".out"):
+            local(ws, tex.with_suffix(suffix).relative_to(ws).as_posix())
+        lock = local(ws, ".mh/compile.lock", internal=True)
+        lock.parent.mkdir(exist_ok=True, parents=True)
+        if async_mode:
+            return tex_jobs.start(ws, main, engine, timeout_seconds)
+        with acquire(lock, timeout=0):
+            return _compile(ws, main, engine, time.monotonic() + timeout_seconds, _notify)
+    except BlockingIOError:
+        return {"ok": False, "status": "busy", "error": "当前项目正在编译，请稍后再试。"}
+    except (ValueError, OSError, ImportError, TypeError) as exc:
+        return {"ok": False, "error": str(exc), "pdf": None}
 
-    ws = workspace.resolve()
+
+def _compile(ws, main, engine, deadline, notify):
+    from . import progress, tex_jobs, bibliography
     if error := _binding_error(ws):
         return error
     main_tex = (ws / main).resolve()
@@ -521,34 +552,37 @@ def compile_latex_paper(
             "error": f"'{eff_engine}' not found. Install MiKTeX/TeX Live or run `mma runtime extract --components texlive`.",
         }
 
-    bib_bin = find_binary("bibtex")
     env = dict(config.build_tool_env(workspace=ws))
+    # The compiler never needs service credentials, even if a profile supplies them.
+    env = {key: val for key, val in env.items()
+           if not re.search(r"(?:KEY|TOKEN|PASSWORD|SECRET|AUTHORIZATION|CREDENTIAL)$", key, re.I)}
     # A missing package is not permission to contact an external package manager.
     if env.get("MATHAGENT_TEX_AUTO_INSTALL", "").strip().lower() not in {"1", "true", "yes", "on"}:
         env["MATHAGENT_TEX_AUTO_INSTALL"] = "0"
     tex_dir = main_tex.parent
     stem = main_tex.stem
 
-    def run_step(cmd: list[str]) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            cmd,
-            cwd=str(tex_dir),
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=600,
-        )
-
     from .tex_packages import run_with_repair
     repairs = []
 
-    def compile_step(cmd):
+    def compile_step(cmd, *, cwd=tex_dir):
+        if notify:
+            notify(Path(cmd[0]).stem)
+        def run_step(command):
+            environment = env
+            if cwd != tex_dir:
+                environment = {**env, "TMP": str(cwd), "TEMP": str(cwd), "TMPDIR": str(cwd)}
+            return tex_jobs.run_step(command, cwd=str(cwd), env=environment, capture_output=True,
+                                     text=True, encoding="utf-8", errors="replace",
+                                     timeout=min(600, deadline - time.monotonic()))
+
+        def manager(command, **opts):
+            opts["timeout"] = min(opts["timeout"], deadline - time.monotonic())
+            return tex_jobs.run_step(command, **opts)
         try:
-            result = run_with_repair(cmd, run_step, env, repairs)
-        except subprocess.TimeoutExpired as exc:
-            return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]} 单步超时 {exc.timeout} 秒，请检查日志和依赖。")
+            result = run_with_repair(cmd, run_step, env, repairs, manager)
+        except subprocess.TimeoutExpired:
+            return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]} 编译超时，已停止本次进程树。")
         if result.returncode < 0 or result.returncode >= 0x80000000:
             result.stderr = (result.stderr or "") + f"\n{cmd[0]} 异常终止 0x{result.returncode & 0xffffffff:08X}，请检查 TeX 日志和本机发行版。"
         return result
@@ -558,21 +592,15 @@ def compile_latex_paper(
     tex_cmd = [tex_bin, *flags, "-halt-on-error", "-interaction=nonstopmode", "-file-line-error", "./" + main_tex.name]
     pdf_out = tex_dir / f"{stem}.pdf"
     previous = pdf_out.stat().st_mtime_ns if pdf_out.is_file() else None
+    bcf = tex_dir / f"{stem}.bcf"
+    previous_bcf = bcf.stat().st_mtime_ns if bcf.is_file() else None
+    bib_report = {}
     step = compile_step(tex_cmd)
-    if step.returncode == 0 and (tex_dir / f"{stem}.aux").is_file():
-        aux_txt = (tex_dir / f"{stem}.aux").read_text(encoding="utf-8", errors="replace")
-        if r"\bibdata" in aux_txt:
-            if not bib_bin:
-                step = subprocess.CompletedProcess(["bibtex"], 127, "", "文献数据需要 BibTeX，但本机未找到可执行文件。")
-            else:
-                bib_flags = ["--disable-installer"] if _is_miktex(bib_bin) else []
-                bbl = tex_dir / f"{stem}.bbl"
-                old = bbl.stat().st_mtime_ns if bbl.is_file() else None
-                step = compile_step([bib_bin, *bib_flags, stem])
-                if step.returncode == 0 and (
-                        not bbl.is_file() or bbl.stat().st_mtime_ns == old or not bbl.read_bytes().strip()):
-                    step = subprocess.CompletedProcess(step.args, 1, step.stdout,
-                        (step.stderr or "") + f"\nBibTeX 没有生成新的非空 {bbl.name}。请核对数据库、样式和 .blg 日志。")
+    if step.returncode == 0:
+        bib_step = bibliography.run(ws, main_tex, bcf.is_file() and bcf.stat().st_mtime_ns != previous_bcf,
+                                    find_binary, _is_miktex, compile_step, bib_report)
+        if bib_step is not None:
+            step = bib_step
     for _ in range(2):
         if step.returncode != 0:
             break
@@ -597,8 +625,10 @@ def compile_latex_paper(
             issues.extend(f"缺少 {item['file']}。{item.get('error') or '请检查本机宏包或镜像。'}"
                           for item in unresolved[-3:])
         else:
-            summary = (step.stderr or step.stdout or "").strip()
-            issues.append(f"{Path(step.args[0]).name} 执行失败（退出码 {step.returncode}）。{summary[-420:]}")
+            summary = ((step.stdout or "")[-700:] + "\n" + (step.stderr or "")[-240:]).strip()
+            if eff_engine == "pdflatex" and "fontspec" in summary and "cannot-use-pdftex" in summary:
+                issues.append("当前稿件使用 fontspec，pdfLaTeX 无法加载它。请核对模板要求，指定 engine=xelatex 或 lualatex，或换用兼容字体设置。")
+            issues.append(f"{Path(step.args[0]).name} 执行失败（退出码 {step.returncode}）。{summary[-900:]}")
     ok = step.returncode == 0 and not issues
     progress.append_event(
         ws,
@@ -612,6 +642,7 @@ def compile_latex_paper(
         "engine": eff_engine,
         "main_tex": str(main_tex),
         "package_repairs": repairs,
+        "bibliography": bib_report,
         "diagnostics": issues,
         **({"error": "编译未完成。" + " ".join(issues)} if issues else {}),
         "pdf": str(pdf_out) if ok else None,

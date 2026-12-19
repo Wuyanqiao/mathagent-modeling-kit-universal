@@ -21,7 +21,7 @@ def check(**selection):
 
 def test_every_menu_and_id_can_be_selected():
     counts = {row["id"]: row["total"] for row in gallery.browse()["items"]}
-    assert counts == dict(styles=7, custom=6, palettes=54, publishers=23, purposes=10,
+    assert counts == dict(designs=9, styles=7, custom=6, palettes=54, publishers=23, purposes=10,
                           groups=102, recipes=274, templates=188, diagram_palettes=4,
                           illustrations=6, ai=2535, cns=13048)
     questions = {q["key"]: q for q in intake.describe_intake()["questions"]}

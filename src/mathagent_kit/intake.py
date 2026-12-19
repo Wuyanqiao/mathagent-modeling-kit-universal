@@ -188,7 +188,7 @@ def _normalize_problem_scope(raw: Any) -> tuple[str | None, str | None]:
     if _SECRET_VALUE_RE.search(joined):
         return None, "problem_scope appears to contain a secret token, which is forbidden."
 
-    if joined.lower() == "all":
+    if joined.lower() in ("all","全部","全部问题","所有问题","所有题目","全做"):
         return "all", None
 
     # Both scope checks consume a numeric, comma-separated MH_PROBLEM_SCOPE marker.
@@ -499,6 +499,7 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
     requested, _ = _normalize_deliverables(raw_answers.get("deliverables"))
     source, _ = _normalize_data_source(raw_answers.get("data_source"))
     scope, _ = _normalize_problem_scope(raw_answers.get("problem_scope"))
+    from . import writing_reference
     inspected = startup.preflight(source, scope, valid_early_preset)
     spec_by_key = {q["key"]:q for q in specs}
     need_file_list = inspected["submission_files"]
@@ -522,6 +523,8 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         recommended_outputs.append("support_zip")
     if "support_zip" in (requested if requested is not None else recommended_outputs):
         spec_by_key["submission_check"]["default"] = "official_plus_support_zip"
+    if raw_answers.get("solver_stack") in ("python","scipy_highs","ortools") and "code" in (requested or recommended_outputs):
+        spec_by_key["code_delivery"]["default"] = "click_to_run"
     if inspected["simulation"]:
         spec_by_key["simulation_mode"].update(default=None, required_without_default=True)
     if valid_early_diag == "ai-schematic":
@@ -678,7 +681,7 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
 
         elif key in {"deadline", "budget_minutes", "max_parallel", "contest_year", "paper_sections",
                      "method_ids", "algorithm_ids", "writing_reference", "figures", "default_variants",
-                     "rules_documents", "submission_files", "subproblem_plans"}:
+                     "rules_documents", "submission_files", "subproblem_plans", "contest_context"}:
             try:
                 normalized[key] = startup.extra_value(q, val, _SECRET_VALUE_RE)
                 supplied.append(key)
@@ -691,6 +694,30 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
                 supplied.append(key)
             except ValueError as exc:
                 _record_field_error(key, "invalid_choice", str(exc))
+
+        elif key == "decision_page":
+            from . import editorial
+            try:
+                normalized[key] = editorial.preference(val)
+                supplied.append(key)
+            except (TypeError, ValueError) as exc:
+                _record_field_error(key, "invalid_value", str(exc))
+
+        elif key == "simulation_contract":
+            from .simulation import validate
+            try:
+                normalized[key] = validate(normalized.get("simulation_mode"),val)
+                supplied.append(key)
+            except (TypeError, ValueError) as exc:
+                _record_field_error(key, "invalid_value", str(exc))
+
+        elif key == "visual_profile":
+            from . import visual_profile
+            try:
+                normalized[key] = visual_profile.normalize(valid_early_preset, val)
+                supplied.append(key)
+            except ValueError as exc:
+                _record_field_error(key, "invalid_value", str(exc))
 
         elif key == "figure_style_custom":
             options = gallery.style_dimensions()
@@ -759,7 +786,7 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             else:
                 low = val.strip().lower()
                 allowed = [str(c) for c in (q["choices"] or [])]
-                if low not in allowed:
+                if low not in allowed and not (key=="writing_style" and low in writing_reference.LEGACY):
                     _record_field_error(key, "invalid_choice", f"Invalid '{key}' value {val!r}. Valid choices: {allowed}.")
                 else:
                     normalized[key] = low
@@ -805,8 +832,21 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
                 normalized.setdefault(k, val)
         except ValueError as exc:
             _record_field_error("figures", "invalid_combination", str(exc))
-    if normalized.get("writing_style") not in (None, "reference") and normalized.get("writing_reference"):
-        _record_field_error("writing_reference", "invalid_combination", "仅参考范文模式需要范文路径。")
+    style=normalized.get("writing_style")
+    if normalized.get("writing_reference"):
+        reference=normalized["writing_reference"]
+        if style and style not in writing_reference.BY_REFERENCE:
+            _record_field_error("writing_reference","invalid_combination","个人风格或现场定制才会使用本地论文。")
+        elif style in ("personal_cumcm","personal_mcm") and Path(reference["path"] if isinstance(reference,dict) else reference).suffix.lower()!=".pdf":
+            _record_field_error("writing_reference","invalid_combination","个人风格请指定对应 PDF。源文件可选现场定制。")
+        elif style:
+            try:
+                preview=writing_reference.source_check(style,reference)
+                inspected["writing_reference"]=preview
+                if not preview["ok"]:
+                    _record_field_error("writing_reference","manual_review",preview["reason"])
+            except (ValueError,OSError,TypeError,RuntimeError):
+                _record_field_error("writing_reference","invalid_value","无法安全读取参考稿。请检查本地文件。")
     if normalized.get("preset"):
         expected_lang = {"mcm_report":"en","zh_contest":"zh"}.get(normalized.get("writing_style"))
         if expected_lang and expected_lang != presets[normalized["preset"]]["lang"]:
@@ -817,6 +857,10 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         elif "additional_data" in defaulted:
             normalized["additional_data"] = "public"
             defaulted.remove("additional_data")
+    from . import visual_profile
+    width_limit = visual_profile.check_width(normalized)
+    if width_limit and width_limit[0] == "visual_profile":
+        _record_field_error("visual_profile", "invalid_combination", width_limit[1])
     # 5. Cross-field validation & conditional `variant_targets` handling.
     if "slides_pptx" in normalized.get("deliverables", []) and normalized.get("editable_pptx") is False:
         _record_field_error("editable_pptx", "invalid_combination",
@@ -927,9 +971,26 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
                             or normalized.get("diagram_engine") == "ai-schematic"
                             or normalized.get("figure_palette") == "custom" or (eff_variants or 1) > 1)
     unneeded = {"default_variants", "figure_types", "figure_variants", "figure_style_family"}
+    if "code" not in (selected or recommended_outputs):
+        unneeded.add("code_delivery")
+        if normalized.get("code_delivery") == "click_to_run":
+            _record_field_error("code_delivery","invalid_combination","请在交付物中勾选 code。")
+    if normalized.get("code_delivery") == "click_to_run" and normalized.get("solver_stack") in ("matlab","r"):
+        _record_field_error("code_delivery","invalid_combination","无参导出适用于 Python。请为所选语言保留原始脚本与运行说明。")
+    if not visuals and normalized.get("plot_bridge","python_only") != "python_only":
+        _record_field_error("plot_bridge","invalid_combination","需要绘图数据时请指定要交付的图表。")
+    if normalized.get("simulation_mode") not in ("official_live", "local_surrogate"):
+        unneeded.add("simulation_contract")
+    else:
+        spec_by_key["simulation_contract"]["required"] = True
+        if normalized["simulation_mode"] == "local_surrogate":
+            spec_by_key["simulation_contract"]["example"] = {"scope":"已标定的场景范围内，不能外推到真实平台",
+                                                            "identity_policy":"support_only"}
     if proof_only:
         unneeded.update(("sensitivity_mode", "solver_stack", "baseline_strategy", "validation_plan"))
     if not paper:
+        if normalized.get("decision_page"):
+            _record_field_error("decision_page","invalid_combination","简报需要逐项回查正文，请同时选择 paper。")
         unneeded.update(q["key"] for q in specs if q["group"] == "writing")
         unneeded.update(("reviewer_mode","compile_mode"))
     if not visuals:
@@ -947,7 +1008,7 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         unneeded.add("submission_files")
     if normalized.get("figure_reference") == "none":
         unneeded.update(("reference_domain","reference_ids"))
-    if normalized.get("writing_style") == "reference":
+    if normalized.get("writing_style") in writing_reference.BY_REFERENCE:
         unneeded.discard("writing_reference")
     if custom_template:
         unneeded.discard("template_path")
@@ -971,7 +1032,7 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
                 if key in supplied:
                     supplied.remove(key)
             continue
-        if key == "writing_reference" and normalized.get("writing_style") != "reference":
+        if key == "writing_reference" and normalized.get("writing_style") not in writing_reference.BY_REFERENCE:
             continue
         if key == "figure_colors" and normalized.get("figure_palette") != "custom":
             continue
@@ -1001,6 +1062,8 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
                     "missing_required",
                     f"Required user-supplied field '{mk}' is missing (must be explicitly provided even when use_defaults=true).",
                 )
+            elif mk == "simulation_contract":
+                _add_error(mk,"missing_required","请核实仿真条件和身份保护范围，无法使用默认值。")
             elif mk == "figure_colors":
                 _add_error(mk, "missing_required", "Custom colors require two or more explicit #RRGGBB values.")
             elif mk == "template_path":
@@ -1085,7 +1148,19 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         pid = normalized["preset"]
         preset_info = dict(presets[pid])
         preset_info["id"] = pid
-        official_rules = _get_official_rules(pid)
+        from .contest_rules import resolve
+        context = dict(normalized.get("contest_context") or {})
+        year = normalized.get("contest_year","preset")
+        if year != "preset":
+            if str(context.get("year", year)) != year:
+                _record_field_error("contest_context","invalid_combination","规则年份与所选比赛年份不一致，请核对。")
+                ok = ready = False
+            context["year"] = int(year)
+        try:
+            official_rules = resolve(pid, context)
+        except ValueError as exc:
+            _record_field_error("contest_context","invalid_value",str(exc))
+            ok = ready = False
 
     if ready:
         summary = f"Startup intake is complete and confirmed for preset '{normalized['preset']}' ({normalized['title']})."
@@ -1110,7 +1185,7 @@ def describe_intake(answers: dict[str, Any] | None = None) -> dict[str, Any]:
     confirmation = startup.receipt(questions_out, normalized, preset_info, official_rules, missing, previous,
                                    errors, preflight_info=inspected)
     palette = normalized.get("figure_palette")
-    warnings = []
+    warnings = [width_limit[1]] if width_limit else []
     if palette in gallery.renderer().PALETTES or palette in CNS_PALETTE_SHORTHANDS or normalized.get("figure_colors"):
         count = max((entry.get("series_count", 0) for entry in normalized.get("figures", {}).values()), default=0)
         selection = {"colors":normalized["figure_colors"]} if normalized.get("figure_colors") else {"palette":palette}

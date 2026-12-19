@@ -1,5 +1,7 @@
 # Nature Figure: Publication-Quality Figures for Nature/High-Impact Journals
 
+先读[科研制图实操](../../references/figure-studio.md)和[选图与分析价值核验](../../references/figure-selection.md)。用 menu 和 sample 先看合成样图，按用户指定的版式、色板、目标和逐图总数执行。真实结果表就绪后 consult，比较反例、适用性和替代方案。优先使用可直接回答问题的分析设计，或以机制和数据约束为依据原创建图。按[原创图实绘](../../references/original-figures.md)核对 support_checks 和 inventions。独立绘图加 standalone，原创建图调用 author.draw，内置图用 render。仅已有项目的外部成图使用 proof。完成校样后，逐幅打开彩色和灰阶实图，修正后 accept，再用 figure review 登记。论文编译后用 page 核查落版。下文 gen_fig、配方脚本、预热和脚本检查仅适用于选用相应旧绘图脚本的情形。
+
 > 逐图计划优先。先核对 `.mh/figure_plan.json` 的 `figures`，按目标使用已确认的类型和总数。没有点名的目标只出一版。下文 `figure_variants` 与 `variant_targets` 只适用于没有逐图计划的旧项目。
 > **Startup Confirmation Gate & Cross-Agent Compatibility Note (MathAgent Modeling Kit)**:
 > - **Resumed initialized project**: First check `.mh/writing_spec.json`. If it exists with `intake.confirmed == true`, strictly follow the saved plan (`preset`, `figure_style`, `figure_palette`, `figure_language`, `figure_layout`, `figure_format`, `figure_types`, `figure_variants`, `variant_targets`, `vision_qc_mode`, `fast_mode`, etc.) without re-asking from scratch.
@@ -426,7 +428,7 @@ After generating each PDF, run `$PYTHON _utils/figure_pdf_quality_check.py figur
 <!-- MH-ONLY:data-fig-vision -->
 从 `.mh/writing_spec.json` 读取 `intake.vision_qc_mode`。所有模式执行本地确定性检查。`host_and_deterministic` 另由当前宿主直接看图，`deterministic_only` 跳过模型看图。仅在 `external_if_configured` 且 `mma config list` 显示 `[vision]` 已配置且启用时，才运行下面的外部视觉脚本和最终账本检查。外部模型不可用时回到宿主加本地检查，并如实说明。
 
-先跑下面这段**检测脚本**：每张数据图看一次，三种结论——✅ 通过；⛔ ISSUE（必须修）；⚠ 没审成（未配置视觉模型、服务不可用、空回复或看不懂的回复，记为"视觉审查未完成"，不阻断、不要为此改图或反复重试）：
+仅在用户已启用附加视觉服务时运行下列检测。服务不可用时保留未审状态。各图仍须在本地逐幅查看真实校样，无法查看时不得登记通过。
 
 ```bash
 # ⛔ 门 1：默认关。CLAUDE.md 无 MH_DATA_FIG_VISION=1 标记就整段跳过（一个字不打，静默）

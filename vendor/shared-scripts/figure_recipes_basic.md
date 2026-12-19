@@ -5,10 +5,10 @@
 
 ---
 
-## 1. 分组柱状图（Grouped Bar）— 淡色填充 + 原色边框 + 参考线 + 顶部数值 + 最优高亮
+## 1. 分组柱状图（Grouped Bar）— 同量纲多组对比与重复波动
 
 **场景**：多方法在多指标上的对比，如不同模型在 Accuracy/F1/Recall 上的得分对比。
-**要点**：淡色填充+原色边框柱体、水平参考线标注均值、顶部数值标注、最优值★高亮、误差线、淡色背景渐变 + 柱子阴影。
+**要点**：只比较同尺度指标，标明重复次数与误差线定义。只有几个点估计时先比较小表格与区间点图。
 
 ```python
 import numpy as np
@@ -28,19 +28,14 @@ stds = {
     '方法C':   [2.1, 2.5, 1.6, 1.8],
 }
 
-fig, ax = plt.subplots(figsize=(9, 5.5))
+fig, ax = plt.subplots(figsize=(6, 4))
 x = np.arange(len(categories))
 n = len(groups)
 width = 0.22
 
-# 淡蓝背景渐变
-ax.axhspan(0, max(max(v) for v in groups.values()) * 1.2, alpha=0.03, color=PALETTE[0], zorder=0)
-
 for i, (name, vals) in enumerate(groups.items()):
     offset = (i - n / 2 + 0.5) * width
     is_ours = '本文' in name
-    # 柱子阴影
-    ax.bar(x + offset + 0.02, vals, width, color='#cccccc', alpha=0.08, zorder=1)
     # ★ 主柱子：淡色填充 + 原色边框
     bars = ax.bar(x + offset, vals, width, yerr=stds[name], capsize=3,
                   color=_lighten(PALETTE[i], 0.4), edgecolor=PALETTE[i],
@@ -51,25 +46,15 @@ for i, (name, vals) in enumerate(groups.items()):
     for j, (bar, v, s) in enumerate(zip(bars, vals, stds[name])):
         all_vals_j = [groups[g][j] for g in groups]
         is_best = (v == max(all_vals_j))
-        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + s + 0.5,
-                f'{"★" if is_best else ""}{v:.1f}',
-                ha='center', va='bottom', fontsize=7.5,
-                fontweight='bold' if is_best else 'normal',
-                color=PALETTE[i] if is_best else COLORS['text'],
-                bbox=dict(boxstyle='round,pad=0.1', facecolor='white', edgecolor='none', alpha=0.7) if is_best else {})
-
-# 水平参考线：全局均值
-global_mean = np.mean([v for vals in groups.values() for v in vals])
-ax.axhline(y=global_mean, color=COLORS['ref_line'], linestyle='--', linewidth=0.8, alpha=0.4)
-ax.text(len(categories) - 0.3, global_mean + 0.5, f'均值 {global_mean:.1f}',
-        fontsize=8, color=COLORS['ref_line'], ha='right', style='italic',
-        bbox=dict(boxstyle='round,pad=0.2', facecolor='white', edgecolor='none', alpha=0.8))
+        if is_best:
+            ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + s + 1,
+                    f'{v:.1f}', ha='center', va='bottom', fontsize=9.5, color=COLORS['text'])
 
 ax.set_xticks(x)
 ax.set_xticklabels(categories, fontsize=10)
 ax.set_ylabel('得分', fontsize=11)
-ax.legend(frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=9, loc='best')
-ax.set_ylim(0, max(max(v) for v in groups.values()) * 1.2)
+ax.legend(frameon=False, ncol=3, fontsize=10, loc='lower center', bbox_to_anchor=(.5,1))
+ax.set_ylim(0, max(max(v) for v in groups.values()) * 1.16)
 ax.grid(axis='y', alpha=0.12, linestyle='--', color=COLORS['grid'])
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
@@ -80,7 +65,7 @@ save_fig(fig, 'figures/fig_grouped_bar.pdf')
 **★ 防遮挡技巧（分组柱状图专用）：**
 ```python
 # 1. 顶部数值标签：bar_height + 0.01，不要放在柱子内部（柱子矮时会溢出）
-# 2. 柱子多（>6 组 × 4 指标）时：fontsize 降到 7，或只标注最优值
+# 2. 柱子过密时改为热表或分面，仅标关键差异。论文缩放后核查字号。
 # 3. ylim 上方留 15%：ax.set_ylim(0, max_val * 1.15)，给标签留空间
 # 4. x 轴标签长（中文>4 字）：rotation=15, ha='right'，防止重叠
 # 5. 图例放在图外上方：bbox_to_anchor=(0.5, 1.12), loc='center', ncol=N
@@ -173,10 +158,10 @@ save_fig(fig, 'figures/fig_stacked_bar.pdf')
 
 ---
 
-## 3. 折线图（渐变填充 + 极值标注箭头 + 微妙网格）
+## 3. 折线图（重复实验离散度与峰值）
 
 **场景**：时序趋势展示、多方法性能随参数/epoch 变化、年度指标对比。
-**要点**：渐变填充误差带（±1 SD，由重复实验算出）、极值点★标注+箭头、白色描边标记点、微妙网格背景。
+**要点**：按实际采样位置绘制。重复观测才画均值 ±1 SD，独立标注峰值。单次观测保留原始点。
 
 ```python
 import numpy as np
@@ -197,7 +182,7 @@ _means = {
 }
 runs = {k: m[None, :] + rng.normal(0, 1.8, (N_RUNS, len(m))) for k, m in _means.items()}
 series = {k: r.mean(axis=0) for k, r in runs.items()}
-stds = {k: r.std(axis=0, ddof=1) for k, r in runs.items()}   # 重复之间的样本标准差
+stds = {k: r.std(axis=0, ddof=1) if len(r)>1 else None for k, r in runs.items()}
 markers = ['o', 's', '^']
 
 fig, ax = plt.subplots(figsize=(8, 5))
@@ -211,10 +196,8 @@ for i, (name, y) in enumerate(series.items()):
     is_ours = '本文' in name
     noise = stds[name]
 
-    # 渐变填充误差带：最外层 = ±1 SD；内两层只是渐变视觉效果，没有单独的统计含义
-    for layer, alpha in enumerate([0.15, 0.08, 0.03]):
-        ax.fill_between(x, y - noise * (1 - layer * 0.2), y + noise * (1 - layer * 0.2),
-                        alpha=alpha, color=PALETTE[i], linewidth=0)
+    if noise is not None:
+        ax.fill_between(x, y - noise, y + noise, alpha=.18, color=PALETTE[i], linewidth=0)
 
     # 主折线
     ax.plot(x, y, f'{markers[i]}-', color=PALETTE[i],
@@ -242,14 +225,14 @@ ax.grid(alpha=0.12, linestyle='--', color=COLORS['grid'])
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 fig.tight_layout()
-print(f'[图注] 折线为 {N_RUNS} 次重复的均值，阴影外缘为 ±1 SD（按 {N_RUNS} 次重复计算）。')
+print(f'[图注] 折线为 {N_RUNS} 次重复的均值，阴影为 ±1 SD。' if N_RUNS>1 else '[图注] 单次观测。')
 save_fig(fig, 'figures/fig_line.pdf')
 ```
 
 **★ 防遮挡技巧（折线图专用）：**
 ```python
 # 1. 极值标注箭头方向：根据数据走势选择 xytext 偏移方向，避免和折线重叠
-# 2. 误差带 3 层渐变：外缘 = ±1 SD（由重复实验算出），内两层只是视觉渐变；图注写明 SD 与重复次数
+# 2. 图注写明 SD 与重复次数，不能当成预测区间。
 # 3. 多系列（>4 条）时：只标注本文方法的极值，其余省略
 # 4. x 轴标签密集时：每隔 2 个标注一次，或 rotation=30
 ```
@@ -359,7 +342,7 @@ save_fig(fig, 'figures/fig_scatter.pdf')
 
 ---
 
-## 5. 热力图（fig.add_axes 手动布局 + 聚类树状图 + 下三角遮罩 + 分组色条）
+## 5. 热力图（聚类排序 + 下三角相关系数 + 同序行列树）
 
 **场景**：相关系数矩阵、混淆矩阵、任何二维网格数据的可视化。
 **要点**：聚类树状图排序、下三角遮罩（相关矩阵）、分组色条、数值标注自动对比度。
@@ -381,9 +364,9 @@ n = len(labels)
 data = np.random.randn(100, n)
 corr = np.corrcoef(data.T)
 
-fig = plt.figure(figsize=(8, 7))
-gs = gridspec.GridSpec(2, 2, width_ratios=[1, 6], height_ratios=[1, 6],
-                       wspace=0.02, hspace=0.02)
+fig = plt.figure(figsize=(6.3, 5.5), layout="constrained")
+gs = fig.add_gridspec(2, 3, width_ratios=[1, 6, .3], height_ratios=[1, 6],
+                      wspace=0.02, hspace=0.02)
 
 # 顶部树状图
 ax_dtop = fig.add_subplot(gs[0, 1])
@@ -399,6 +382,10 @@ for spine in ax_dtop.spines.values():
 ax_dleft = fig.add_subplot(gs[1, 0])
 dendrogram(Z, ax=ax_dleft, orientation='left', no_labels=True,
            color_threshold=0, above_threshold_color=PALETTE[0])
+ax_dleft.invert_yaxis()
+order = dn['leaves']
+corr = corr[np.ix_(order, order)]
+labels = [labels[i] for i in order]
 ax_dleft.set_xticks([])
 ax_dleft.set_yticks([])
 for spine in ax_dleft.spines.values():
@@ -422,7 +409,7 @@ for i in range(n):
             val = corr[i, j]
             text_color = 'white' if abs(val) > 0.5 else COLORS['text']
             ax_heat.text(j, i, f'{val:.2f}', ha='center', va='center',
-                         fontsize=7.5, color=text_color, fontweight='bold' if abs(val) > 0.7 else 'normal')
+                         fontsize=9.5, color=text_color, fontweight='bold' if abs(val) > 0.7 else 'normal')
 
 # 遮罩上三角为白色
 for i in range(n):
@@ -430,16 +417,15 @@ for i in range(n):
         ax_heat.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=True,
                                          facecolor='white', edgecolor='white', zorder=2))
 
-fig.colorbar(im, ax=ax_heat, shrink=0.6, label='相关系数', pad=0.08)
-fig.tight_layout()
+fig.colorbar(im, cax=fig.add_subplot(gs[1, 2]), label='相关系数')
 save_fig(fig, 'figures/fig_heatmap.pdf')
 ```
 
 **★ 防遮挡技巧（热力图专用）：**
 ```python
-# 1. 数值标注字号根据矩阵大小调整：n<=8 用 8pt，n>8 用 6.5pt
+# 1. 先按树叶顺序重排，再核对双轴标签。矩阵过大时仅标出关键值并附全表。
 # 2. 标签长（中文>3 字）：rotation=45, ha='right'
-# 3. 色条标签放在右侧：不要和矩阵标签重叠
+# 3. 色条使用独立列，保持顶部树与矩阵列中心对齐。
 # 4. 树状图高度控制在主图的 1/6：不要喧宾夺主
 ```
 
@@ -585,7 +571,7 @@ ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 ax.grid(axis='y', alpha=0.12, linestyle='--', color=COLORS['grid'])
 fig.tight_layout()
-save_fig(fig, 'figures/fig_raincloud.pdf')
+save_fig(fig, 'figures/fig_raincloud_groups.pdf')
 ```
 
 **★ 防遮挡技巧（Rain Cloud 图专用）：**
@@ -742,7 +728,7 @@ ax2.set_ylim(0, 105)
 ax1.spines['top'].set_visible(False)
 ax1.grid(axis='y', alpha=0.12, linestyle='--', color=COLORS['grid'])
 fig.tight_layout()
-save_fig(fig, 'figures/fig_pareto.pdf')
+save_fig(fig, 'figures/fig_pareto_cumulative.pdf')
 ```
 
 **★ 防遮挡技巧（帕累托图专用）：**

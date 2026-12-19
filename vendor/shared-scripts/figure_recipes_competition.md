@@ -539,7 +539,7 @@ for i, (name, vals) in enumerate(methods.items()):
 ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.08), ncol=len(methods),
           frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=9)
 fig.tight_layout()
-save_fig(fig, 'figures/fig_radar.pdf')
+save_fig(fig, 'figures/fig_radar_alternatives.pdf')
 ```
 
 **⚠ 雷达图定制生成注意事项：**
@@ -794,39 +794,37 @@ save_fig(fig, 'figures/fig_residual_diag.pdf')
 
 ---
 
-## 9. 特征重要性排序图（渐变柱状图）
+## 9. 特征重要性排序图（棒棒糖 + 留出集置换区间）
 
 **场景**：机器学习模型的特征重要性排序展示，如随机森林、XGBoost 的 feature importance。
-**要点**：水平柱状图、按重要性降序排列、渐变色映射重要性、数值标签右对齐。
+**要点**：在相同留出集上逐列重复置换，显示误差增量的中位数和经验范围。负值保留。该范围只反映给定样本下的置换波动，不能当成总体置信区间或因果效应。
 
 ```python
 import numpy as np, matplotlib.pyplot as plt
 from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS, _lighten
 setup_style()
 
-features = ['人均GDP', '城镇化率', '教育支出', '医疗投入', '交通密度',
-            '产业结构', '人口密度', '绿化覆盖', '科技投入', '能源消耗']
-importance = np.array([0.182, 0.156, 0.134, 0.112, 0.098, 0.087, 0.076, 0.065, 0.054, 0.036])
-sort_idx = np.argsort(importance)
-features = [features[i] for i in sort_idx]
-importance = importance[sort_idx]
-
-n = len(features)
-fig, ax = plt.subplots(figsize=(7, max(4, n*0.45)))
-y = np.arange(n)
-max_val = importance.max()
-
-for i in range(n):
-    ratio = importance[i] / max_val
-    c = _lighten(PALETTE[0], 0.5 * (1 - ratio))
-    ax.barh(y[i], importance[i], height=0.6,
-            color=_lighten(c, 0.3), edgecolor=c, linewidth=1.2, zorder=3)
-    ax.text(importance[i] + max_val*0.02, y[i], f'{importance[i]:.3f}',
-            va='center', ha='left', fontsize=9, fontweight='bold', color=c)
-
-ax.set_yticks(y); ax.set_yticklabels(features, fontsize=10)
-ax.set_xlabel('特征重要性', fontsize=11)
-ax.set_xlim(0, max_val * 1.2)
+from sklearn.datasets import load_diabetes
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import train_test_split
+# 离线示例。套用时替换为实际特征、模型及预先确定的独立划分。
+X,y = load_diabetes(as_frame=True, scaled=False, return_X_y=True)
+train, test, y_train, y_test = train_test_split(X, y, test_size=.3, random_state=35)
+estimator = Ridge().fit(train, y_train)
+delta = permutation_importance(estimator, test, y_test, scoring='neg_mean_absolute_error',
+                               n_repeats=80, random_state=35).importances
+lo, med, hi = np.quantile(delta, [.05,.5,.95], axis=1)
+order = np.argsort(med)
+yy = np.arange(len(order))
+fig, ax = plt.subplots(figsize=(6, 4.1))
+ax.axvline(0, ls='--', color=COLORS['text'], lw=1)
+ax.hlines(yy, 0, med[order], lw=2, color=PALETTE[0], alpha=.33)
+ax.errorbar(med[order], yy, xerr=[(med-lo)[order],(hi-med)[order]], fmt='o',
+            capsize=3, color=PALETTE[0], label='中位数及 5% 至 95% 分位数')
+ax.set_yticks(yy, X.columns[order], fontsize=10)
+ax.set_xlabel('留出集置换后的 MAE 增量', fontsize=11)
+ax.legend(loc='lower right', frameon=False)
 ax.spines['top'].set_visible(False); ax.spines['right'].set_visible(False)
 ax.grid(axis='x', alpha=0.12, linestyle='--')
 fig.tight_layout()
@@ -835,8 +833,8 @@ save_fig(fig, 'figures/fig_feature_importance.pdf')
 
 **⚠ 特征重要性图定制生成注意事项：**
 ```python
-# 1. 数值标签紧贴条形右端（x=val+margin, ha='left'）
-# 2. xlim 右侧留 20% 空间给数值标签
+# 1. 数据存在分组或时间结构时，按组或沿时间划分，并采用对应的受限置换。
+# 2. 强共线时同时报告成组置换，不能据此删去单列。
 # 3. 特征名如果过长（>6 字），用 fontsize=8.5 或缩写
 # 4. 特征数 >15 时自适应高度 _fig_h = max(4, n * 0.45)
 ```
@@ -1043,24 +1041,25 @@ X, Y = np.meshgrid(x, y)
 Z = (1-X)**2 + 100*(Y-X**2)**2  # Rosenbrock 函数
 Z = np.log10(Z + 1)
 
-fig, ax = plt.subplots(figsize=(7, 6))
+fig, ax = plt.subplots(figsize=(5.6, 4.6))
 cf = ax.contourf(X, Y, Z, levels=20, cmap='YlOrRd', alpha=0.8)
 cs = ax.contour(X, Y, Z, levels=10, colors='white', linewidths=0.5, alpha=0.6)
-ax.clabel(cs, inline=True, fontsize=7, fmt='%.1f')
+
 
 # 最优点
 ax.scatter([1], [1], s=100, color=COLORS['down'], edgecolor='white', linewidth=2, zorder=5, marker='*')
 # 标注框放在最优点右下方的空白处：右上方 (1.8, 2.2) 正是谷底等高线标签最密的地方，
 # 引线会穿过 clabel 数字（引线对其他文字也算遮挡）
-ax.annotate('全局最优\n(1.0, 1.0)', xy=(1, 1), xytext=(2.1, 0.1), ha='center', va='center',
-            fontsize=9, fontweight='bold', color=COLORS['down'],
+ax.annotate('全局最优\n(1.0, 1.0)', xy=(1, 1), xytext=(1.6, -0.6), ha='center', va='center',
+            fontsize=10, fontweight='bold', color='#17304A',
             arrowprops=dict(arrowstyle='->', color=COLORS['down'], lw=1.2),
             bbox=dict(boxstyle='round,pad=0.3', facecolor='white', edgecolor=COLORS['down'], alpha=0.9))
 
-fig.colorbar(cf, ax=ax, shrink=0.8, label='$\\log_{10}(f+1)$')
+fig.colorbar(cf, ax=ax, shrink=0.8, label='log₁₀(f + 1)')
 ax.set_xlabel('参数 $x_1$', fontsize=11); ax.set_ylabel('参数 $x_2$', fontsize=11)
 ax.spines['top'].set_visible(False); ax.spines['right'].set_visible(False)
-# save_fig 先处理中文公式混排，再按画布类型布局。
+fig._mh_manual_layout = True
+fig.subplots_adjust(left=.17, bottom=.19, right=.93, top=.94)
 save_fig(fig, 'figures/fig_contour.pdf')
 ```
 
@@ -1306,7 +1305,7 @@ ax.set_xticks(steps)
 ax.legend(frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=9, loc='best')
 ax.spines['top'].set_visible(False); ax.spines['right'].set_visible(False)
 fig.tight_layout()
-save_fig(fig, 'figures/fig_multistep_decay.pdf')
+save_fig(fig, 'figures/fig_multistep_decay_models.pdf')
 ```
 
 **⚠ 多步预测衰减图定制生成注意事项：**
@@ -1571,7 +1570,7 @@ save_fig(fig, 'figures/fig_bubble_kde.pdf')
 
 ## 23. K-means 聚类双面板图（外部轮廓 + 内部散点）
 
-**场景**：聚类分析结果展示，左图为聚类散点+质心，右图为轮廓系数。
+**场景**：聚类分析结果展示，上图为聚类散点与质心，下图为轮廓系数。
 **要点**：不同聚类用不同颜色、质心标注、轮廓系数柱状图。
 
 ```python
@@ -1588,9 +1587,9 @@ km = KMeans(n_clusters=4, random_state=42, n_init=10).fit(X)
 labels = km.labels_
 centers = km.cluster_centers_
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(5.0, 6.6), layout="constrained")
 
-# 左图：聚类散点
+# 上图展示聚类散点
 for k in range(4):
     mask = labels == k
     ax1.scatter(X[mask, 0], X[mask, 1], s=20, alpha=0.5, color=PALETTE[k],
@@ -1601,7 +1600,7 @@ ax1.set_xlabel('特征维度 1', fontsize=11); ax1.set_ylabel('特征维度 2', 
 ax1.legend(frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=8, loc='best')
 ax1.spines['top'].set_visible(False); ax1.spines['right'].set_visible(False)
 
-# 右图：轮廓系数
+# 下图展示轮廓系数
 from sklearn.metrics import silhouette_samples
 sil = silhouette_samples(X, labels)
 y_lower = 0
@@ -1610,17 +1609,17 @@ for k in range(4):
     y_upper = y_lower + len(cluster_sil)
     ax2.fill_betweenx(np.arange(y_lower, y_upper), 0, cluster_sil,
                        alpha=0.5, color=PALETTE[k])
-    ax2.text(-0.05, y_lower + 0.5 * len(cluster_sil), f'簇{k+1}',
-            fontsize=9, fontweight='bold', color=PALETTE[k])
     y_lower = y_upper + 5
 avg_sil = np.mean(sil)
 ax2.axvline(avg_sil, color=COLORS['down'], linewidth=1.5, linestyle='--',
            label=f'平均轮廓系数={avg_sil:.3f}')
-ax2.set_xlabel('轮廓系数', fontsize=11); ax2.set_ylabel('样本索引', fontsize=11)
-ax2.legend(fontsize=8, loc='best')
+ax2.set_xlabel('轮廓系数', fontsize=11)
+sizes = np.bincount(labels)
+ax2.set_yticks(np.cumsum(sizes) - sizes/2 + 5*np.arange(4), [f'簇 {i+1}' for i in range(4)])
+ax2.set_ylim(0, y_lower + 72)
+ax2.legend(fontsize=10, loc='upper left')
 ax2.spines['top'].set_visible(False); ax2.spines['right'].set_visible(False)
 
-fig.tight_layout()
 save_fig(fig, 'figures/fig_kmeans_dual.pdf')
 ```
 

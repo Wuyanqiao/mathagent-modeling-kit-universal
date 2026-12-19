@@ -185,6 +185,7 @@ def test_recovery_resets_writers_and_skips_broken_checkpoint(tmp_path):
 
 def test_parallel_jobs_cannot_claim_overlapping_outputs(tmp_path, monkeypatch):
     ws = project(tmp_path/"parallel", subagent_mode="parallel", max_parallel=2,
+                 baseline_strategy="strict_arena", validation_plan="cv_and_diagnostics",
                  risk_and_sanity="strict_both", decision_checkpoints="milestone_summary", run_mode="auto")
     graph = {"subproblems":[{"id":"q1"},{"id":"q2"},{"id":"q3","depends_on":["q2"]}]}
     (ws/"SUBPROBLEM_DAG.json").write_text(json.dumps(graph))

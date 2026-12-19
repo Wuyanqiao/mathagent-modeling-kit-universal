@@ -778,6 +778,25 @@ def select_variant(ws: Path | str, figure_name: str, choice: int | str) -> dict[
                 except OSError:
                     pass
 
+    # Check the actual reviewed bytes before a stale candidate can replace a final.
+    try:
+        from . import studio
+        from .execution_checks import local
+        approval = studio._record(ws, f"studio/{fig}/accepted")
+        if approval.get("mode") == "render":
+            record,_ = studio._verify_receipt(ws,fig,approval["receipt"],approval["proof_id"])
+            if record["items"][idx-1]["design"] != chosen_variant["label"]:
+                raise ValueError("所选候选标签已变化。")
+            for rel,digest in approval["outputs"].items():
+                if _sha256_file(local(ws,rel)) != digest:
+                    raise ValueError(f"候选或脚本已变化 {rel}")
+            for ext in VARIANT_EXTS:
+                final = local(ws, f"figures/{fig}{ext}")
+                if final.exists() and _sha256_file(final) != (prev_rec or {}).get("sha256",{}).get(ext[1:]):
+                    raise ValueError(f"保护已存在的人工改稿 {final.name}")
+    except (OSError, TypeError, KeyError, IndexError, ValueError) as exc:
+        return {"ok":False, "error":str(exc)}
+
     # Atomically promote chosen variant files to figures/<fig>.<ext>
     fig_dir = ws / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)

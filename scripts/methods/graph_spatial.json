@@ -1,0 +1,475 @@
+[
+  {
+    "id": "gs_shortest_path",
+    "subdomain": "graph_algos",
+    "name": "最短路 (Dijkstra / Floyd / A*)",
+    "en": "Shortest Path Optimization",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "应急救援路径",
+      "管网最短路",
+      "交通导航",
+      "dijkstra",
+      "shortest path"
+    ],
+    "baseline_pair": "gs_shortest_path",
+    "upgrade_paths": [
+      "opt_vrptw",
+      "opt_min_cost_flow"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "route",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "用前缀最优性在图上累加代价",
+      "applicability": "边权代表可相加的时间、长度或成本",
+      "exclusions": "转弯代价依赖前一条边且状态中没有记录",
+      "formula": "d(v) = min_{(u,v) in E} (d(u) + w(u,v))",
+      "derivation": "最短游走的各前缀也最短。对每条边松弛距离，以前驱链给出达到端点的路径",
+      "estimation": "明确方向、零长边、不可达和多边的合并含义",
+      "solver": {
+        "tier": "T1",
+        "entry": "network_lab.paths",
+        "scope": "可加边长，非负用 Dijkstra，有向负边无负环时用 Bellman–Ford，可与 Floyd 互核"
+      },
+      "selection_validation": "小图枚举简单路径，核返回路径总长和所有边三角不等式",
+      "strong_baseline": "独立全源 Floyd 与已知可行路线",
+      "diagnostics": "核负环、不可达对、连通率与多条等长路线",
+      "failure_conditions": "负环可达或用连边强度原值当距离",
+      "improvement": "把到达时刻或前一节点并入状态，比较封路扰动",
+      "visualization": "标端点、瓶颈和替代路线，明确不可达区域",
+      "writing": "平均距离给分母和不可达比例，最短总成本不等于访问全体",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_shortest_path",
+        "checks": [
+          "tests/test_network_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "gs_mst_steiner",
+    "subdomain": "graph_algos",
+    "name": "最小生成树 (MST / 通信管网连通)",
+    "en": "Minimum Spanning Tree & Network Design",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "电网/管网连通",
+      "最小铺设成本",
+      "mst",
+      "spanning tree"
+    ],
+    "baseline_pair": "gs_mst_steiner",
+    "upgrade_paths": [
+      "opt_min_cost_flow",
+      "opt_milp"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "network",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "以无环连通结构降低总建设成本",
+      "applicability": "所有节点都必须接入且边建设费用可加",
+      "exclusions": "允许新增中继或要求任意单边故障后仍连通",
+      "formula": "min sum_{e in T} w_e  s.t. T spans all vertices",
+      "derivation": "取割上最廉价可接边。对每条非树边比较其代价与树上唯一路径的最大边以核交换",
+      "estimation": "固定候选边、施工禁区与单位造价，保留零成本连接",
+      "solver": {
+        "tier": "T1",
+        "entry": "network_lab.forest",
+        "scope": "无向固定顶点最小生成森林，未实现可增点的 Steiner 树"
+      },
+      "selection_validation": "小图枚举可行树，逐边做交换检验并查是否并列",
+      "strong_baseline": "独立 Prim 与可行既有网络",
+      "diagnostics": "核连通分量、边数、替换余量和关键割",
+      "failure_conditions": "图不连通却声称全域接入，或只报一种等价最优树",
+      "improvement": "加入备份边并权衡故障损失，必要时引入候选中继",
+      "visualization": "展示树、等价替边及最难替代的割",
+      "writing": "区分建设总费和运营路径长，注明节点能否新增",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_mst_steiner",
+        "checks": [
+          "tests/test_network_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "gs_centrality",
+    "subdomain": "complex_network",
+    "name": "复杂网络中心性与级联抗毁性分析",
+    "en": "Network Centrality & Robustness Analysis",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "关键节点识别",
+      "供应链脆弱性",
+      "电网级联失效",
+      "交通枢纽",
+      "centrality",
+      "pagerank",
+      "network"
+    ],
+    "baseline_pair": "gs_centrality",
+    "upgrade_paths": [
+      "gs_community",
+      "opt_min_cost_flow"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "network",
+    "diagnostic_refs": [
+      "network_lab.resilience"
+    ],
+    "knowledge": {
+      "essence": "从局部连接、最短路中介或稳态流量刻画节点作用",
+      "applicability": "已确定边方向及强度、长度含义",
+      "exclusions": "不同含义的权重混用或只用一个排名推断系统依赖性",
+      "formula": "p=(1−d)u+dPᵀp，悬挂点按 u 分配",
+      "derivation": "先将强度转成转移概率，加跳转质量确保稳态唯一，另以路径计数得中介指标",
+      "estimation": "根据过程定阻尼、悬挂点和负载重分配规则，声明是否重新排名",
+      "solver": {
+        "tier": "T1",
+        "entry": "graph_spatial.network_centrality_summary",
+        "scope": "中心性与 PageRank，抗毁性和级联须另调 resilience"
+      },
+      "selection_validation": "比较相同初始移除数量下的针对性失效与随机失效，重复抽样并保留连通分母",
+      "strong_baseline": "度中心性与相同预算随机移除",
+      "diagnostics": "查转移归一、残差界、孤点、连通率与二次失效波次",
+      "failure_conditions": "最重要节点只在某种权重编码下成立，或级联规则没有依据",
+      "improvement": "加入有来源的容量与应急重路由，按不同机制比较",
+      "visualization": "同编号对照中心性、移除后受影响分量及连通损失曲线",
+      "writing": "反事实限定于指定网络和失效规则，排名不等于实际因果重要性",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_centrality",
+        "checks": [
+          "tests/test_rating_rules.py",
+          "tests/test_network_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "gs_community",
+    "subdomain": "complex_network",
+    "name": "社区发现 (Louvain / 模块度优化)",
+    "en": "Community Detection (Louvain Modularity)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "网络分区",
+      "经济圈聚类",
+      "社交群体结构",
+      "community",
+      "louvain",
+      "modularity"
+    ],
+    "baseline_pair": "gs_centrality",
+    "upgrade_paths": [
+      "ml_kmeans_gmm"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "cluster_heatmap",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "比较组内连边质量和给定强度序列下的期望",
+      "applicability": "需要识别相对密集的互联群体",
+      "exclusions": "边权是费用或距离且未转换，或社区允许重叠",
+      "formula": "Q=Σ_c[m_c/m−γ(k_c/(2m))²]",
+      "derivation": "把邻接减去零模型期望按群体汇总，用局部移动和聚合搜索改进分区",
+      "estimation": "给出边强度、分辨率、重复种子与孤立节点规则",
+      "solver": {
+        "tier": "T1",
+        "entry": "network_lab.communities",
+        "scope": "无向边强度 Louvain，多种子与分辨率，独立重算模块度"
+      },
+      "selection_validation": "对同图扫分辨率并比较多种子成员共现，小图枚举划分",
+      "strong_baseline": "单群、已知分组和保持度结构的随机网络",
+      "diagnostics": "看同分不同划分、弱桥、规模极端及孤立点",
+      "failure_conditions": "把一次局部最优当唯一群体或跨图直接比模块度",
+      "improvement": "检验分区稳定核心和不确定成员，按时间追踪迁移",
+      "visualization": "以多种子同群频率表达稳定核心与边界节点",
+      "writing": "明确零模型、分辨率和未定成员，避免按业务标签倒推验证",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_community",
+        "checks": [
+          "tests/test_network_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "gs_moran",
+    "subdomain": "spatial_stats",
+    "name": "空间自相关检验 (全局/局部 Moran's I)",
+    "en": "Spatial Autocorrelation (Moran's I / LISA)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "省市空间集聚",
+      "空间溢出检验",
+      "热点冷点",
+      "moran",
+      "lisa",
+      "spatial"
+    ],
+    "baseline_pair": "gs_moran",
+    "upgrade_paths": [
+      "gs_slm_sem",
+      "gs_gwr"
+    ],
+    "data_requirements": {
+      "min_n": 10,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": true,
+      "requires_labeled_y": false
+    },
+    "chart_group": "moran",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "衡量相邻对象离均差的加权乘积",
+      "applicability": "事先给出空间关系，零假设下标签可交换",
+      "exclusions": "剩余趋势或异质方差破坏全局标签交换",
+      "formula": "I = (n / S_0) * (z^T W z) / (z^T z)",
+      "derivation": "将观测中心化为 z，计算邻域协变相对总平方和的比，置换中心为 −1/(n−1)",
+      "estimation": "按地理过程定邻接和距离阈值，记录孤立点",
+      "solver": {
+        "tier": "T1",
+        "entry": "graph_spatial.morans_i",
+        "scope": "仅全局 Moran，非负零对角行标准化，至多八点精确标签枚举"
+      },
+      "selection_validation": "比较预设权重定义，小样本枚举所有重排，大样本固定双侧中心并校正抽样分母",
+      "strong_baseline": "无空间趋势模型的残差自相关与置换零分布",
+      "diagnostics": "查孤点、常量、多个距离阈值择优及未剔除趋势",
+      "failure_conditions": "无变异、总权重为零或把局部热点等同全局检验",
+      "improvement": "先调整已知趋势，局部检验另控多重性",
+      "visualization": "展示中心化量与空间滞后，标出孤立点和异常象限",
+      "writing": "写清权重标准化、交换条件及检验尾向，全局显著不指定热点",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_moran",
+        "checks": [
+          "tests/test_units_uncertainty.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "gs_slm_sem",
+    "subdomain": "spatial_econometrics",
+    "name": "空间滞后 / 空间误差 / 空间杜宾模型 (SLM/SEM/SDM)",
+    "en": "Spatial Lag / Error / Durbin Model",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "区域溢出效应",
+      "空间计量",
+      "邻域影响",
+      "sdm",
+      "slm",
+      "spatial econometrics"
+    ],
+    "baseline_pair": "cs_twfe",
+    "upgrade_paths": [
+      "gs_gwr"
+    ],
+    "data_requirements": {
+      "min_n": 25,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": true,
+      "requires_labeled_y": true
+    },
+    "chart_group": "layer_map",
+    "diagnostic_refs": [
+      "graph_spatial.morans_i"
+    ],
+    "knowledge": {
+      "essence": "通过邻域结果、外因或误差相关表达空间依赖",
+      "applicability": "已知外生空间权重，结构反馈与误差机制可区分",
+      "exclusions": "权重由结果调出或邻项同时性未处理",
+      "formula": "y=ρWy+Xβ+WXθ+u，u=λWu+ε，按假设限制参数",
+      "derivation": "将同时响应项左移，空间乘数逆矩阵描述传播。若只有误差相关则条件均值不含同类反馈",
+      "estimation": "预定 W 和允许谱区间，估计时核行列式与误差结构",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅可检查全局空间相关，空间似然和反馈效应须另建"
+      },
+      "selection_validation": "更换合法权重做空间块留出，对比残差相关和总效应",
+      "strong_baseline": "同协变量非空间回归与显式区域效应",
+      "diagnostics": "查谱边界、残差、自变量和邻项共线",
+      "failure_conditions": "把 Wy 当普通外生变量或逆矩阵接近奇异",
+      "improvement": "用制度或地理来源限制相邻机制并做异质分区",
+      "visualization": "区分直接影响、邻域传导和原始残差分布",
+      "writing": "区分空间误差与因变量反馈，系数不能直接替代含溢出的总效应",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_slm_sem",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "gs_gwr",
+    "subdomain": "spatial_econometrics",
+    "name": "地理加权回归 (GWR / 空间异质性)",
+    "en": "Geographically Weighted Regression (GWR)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "空间异质性",
+      "系数随地理变化",
+      "局部回归",
+      "gwr",
+      "spatial heterogeneity"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "gs_slm_sem"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": true,
+      "requires_labeled_y": true
+    },
+    "chart_group": "layer_map",
+    "diagnostic_refs": [
+      "graph_spatial.morans_i"
+    ],
+    "knowledge": {
+      "essence": "让局部线性近似在空间中平滑变化",
+      "applicability": "位置相关异质性有先验根据且局部样本充分",
+      "exclusions": "坐标距离无意义、稀疏区域或要推断因果溢出",
+      "formula": "y_i = beta_0(u_i, v_i) + sum_k beta_k(u_i, v_i) x_ik + eps_i",
+      "derivation": "在每个查询点按距离加权残差平方和，局部设计满秩时求斜率",
+      "estimation": "明确投影距离单位，带宽只在训练区域内选择",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.geographic",
+        "scope": "投影坐标、高斯固定带宽的局部线性回归，支撑不足不报斜率"
+      },
+      "selection_validation": "整区留出，与全域模型比较并检验不同带宽下方向稳定性",
+      "strong_baseline": "全域固定斜率与分区交互回归",
+      "diagnostics": "看局部有效样本量、条件数、边界偏差和系数翻转",
+      "failure_conditions": "局部病态或显著区域依赖多次尝试后的带宽",
+      "improvement": "采用局部正则或回退分层模型，核未覆盖区域",
+      "visualization": "斜率地图与有效样本遮罩对齐，标明未估计点",
+      "writing": "将局部差异表述为条件关联，不把插值当局部回归",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_gwr",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "gs_kriging_idw",
+    "subdomain": "spatial_interp",
+    "name": "空间插值 (反距离加权 IDW / 克里金 Kriging)",
+    "en": "Spatial Interpolation (IDW / Kriging)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "离散站点插值",
+      "气象/污染空间面",
+      "地质品位估计",
+      "kriging",
+      "idw",
+      "interpolation"
+    ],
+    "baseline_pair": "gs_kriging_idw",
+    "upgrade_paths": [
+      "gs_moran",
+      "mech_pde_fdm"
+    ],
+    "data_requirements": {
+      "min_n": 8,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": true,
+      "requires_labeled_y": false
+    },
+    "chart_group": "spatial_dot",
+    "diagnostic_refs": [
+      "interpolation_lab.scattered"
+    ],
+    "knowledge": {
+      "essence": "以随距离衰减的凸组合估未测点值",
+      "applicability": "近邻更相似，站点可达距离可信",
+      "exclusions": "有硬屏障、强方向结构或要求无依据的概率误差带",
+      "formula": "ŵ_i(s)∝d(s,s_i)^{−p}，Σŵ_i=1，ẑ=Σŵ_i z_i",
+      "derivation": "对距离衰减权归一，精确站点单独返回观测，重复站须先裁决",
+      "estimation": "以投影距离定义尺度，在开发区域选幂，空间块按应用范围预定",
+      "solver": {
+        "tier": "T1",
+        "entry": "graph_spatial.idw_interpolate",
+        "scope": "仅支持度量距离 IDW、逐点和整块留出。未实现克里金协方差拟合"
+      },
+      "selection_validation": "同时比较留一点与留整区，另列凸包外误差",
+      "strong_baseline": "最近邻和同一支撑域上的三角线性插值",
+      "diagnostics": "看站点聚集、边缘外推、重复坐标与块间误差差距",
+      "failure_conditions": "密集区域留一误差低但整区留出失效",
+      "improvement": "拟合有依据的空间变异模型，加入地形或分区边界",
+      "visualization": "将站点覆盖、外推空白与留区误差对齐",
+      "writing": "区分确定性距离权重和随机场假设，不宣称已得克里金方差",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/graph_spatial.json#gs_kriging_idw",
+        "checks": [
+          "tests/test_units_uncertainty.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  }
+]

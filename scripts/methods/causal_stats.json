@@ -1,0 +1,717 @@
+[
+  {
+    "id": "cs_ols_baseline",
+    "subdomain": "regression",
+    "name": "多元线性 / 稳健标准误回归 (OLS/WLS)",
+    "en": "OLS / Robust Regression Baseline",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "影响因素",
+      "相关性检验",
+      "回归基线",
+      "ols",
+      "regression"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "cs_twfe",
+      "cs_did",
+      "cs_quantile"
+    ],
+    "data_requirements": {
+      "min_n": 25,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "residual",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "把结果投影到可观测解释变量张成的线性空间",
+      "applicability": "有可核观测单位和预设变量，设计矩阵满秩",
+      "exclusions": "依赖误差未经处理或把条件相关当识别因果",
+      "formula": "β̂=argmin ‖y−Xβ‖²，Xᵀ(y−Xβ̂)=0",
+      "derivation": "最小化平方误差，对系数求导得残差正交条件。异方差时另估协方差",
+      "estimation": "按抽样设计设控制变量和量纲，保持未删样本版本",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.regression_review",
+        "scope": "带截距 OLS 和稳健性核查，非任意 WLS 权重模型"
+      },
+      "selection_validation": "比较保留全样本、可证纠错、稳健估计、逐点删除及独立留出",
+      "strong_baseline": "常数模型与有明确机制的受限回归",
+      "diagnostics": "核杠杆、共线、影响、残差结构和独立单元",
+      "failure_conditions": "关键结论依赖一个无法核实的删除点或缺少有效自由度",
+      "improvement": "改函数形式或分组结构，并用预设外部损失验证",
+      "visualization": "让残差、影响点与留出预测偏差共享对象编号",
+      "writing": "报告原始效应单位和不确定性，删点原因须独立于拟合改善",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_ols_baseline",
+        "checks": [
+          "tests/test_statistics_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "cs_twfe",
+    "subdomain": "panel",
+    "name": "面板双向固定效应模型 (TWFE)",
+    "en": "Two-Way Fixed Effects Panel Model",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "省市面板",
+      "企业面板",
+      "个体与时间效应",
+      "panel",
+      "fixed effects"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "cs_did",
+      "cs_iv_2sls",
+      "gs_slm_sem"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": false,
+      "requires_panel": true,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "coef_stability",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "从共同时间冲击和对象恒定差异之外取组内变化",
+      "applicability": "同一单位多次观测且解释量还有剩余变异",
+      "exclusions": "处理仅随时间或仅随个体改变，或异质分批政策直接套用",
+      "formula": "y_it = alpha_i + lambda_t + X_it beta + eps_it",
+      "derivation": "先从结果和解释量中投影掉两组虚拟变量，再回归剩余部分",
+      "estimation": "核单位时间唯一键，接入共同尺度的时变协变量",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.two_way",
+        "scope": "加性个体和时点截距下估斜率，无自动聚类推断"
+      },
+      "selection_validation": "与完整虚拟变量回归对拍，逐单位留出检验敏感性",
+      "strong_baseline": "个体固定效应与一阶差分",
+      "diagnostics": "查断开的观测图、单位内方差、序列相关和共同冲击",
+      "failure_conditions": "固定效应吸收全部变化，或政策时点混杂",
+      "improvement": "按识别来源决定聚类层与分组动态效应",
+      "visualization": "对比加入时间及个体效应后的斜率变化与有效变异",
+      "writing": "给出组内解释范围，不能用普通横截面误差条替代聚类推断",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_twfe",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "cs_did",
+    "subdomain": "causal",
+    "name": "双重差分与事件研究法 (DID + Event Study)",
+    "en": "Difference-in-Differences & Event Study",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "政策评估",
+      "试点冲击",
+      "碳交易",
+      "环保政策",
+      "因果效应",
+      "did",
+      "policy",
+      "causal"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "cs_psm_did",
+      "cs_staggered_did"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": false,
+      "requires_panel": true,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "did",
+    "diagnostic_refs": [
+      "causal_suite.parallel_trend_event_study",
+      "causal_suite.placebo_permutation_test"
+    ],
+    "knowledge": {
+      "essence": "以对照组同期变化近似处理组未经干预时的变化",
+      "applicability": "可辩护的共同趋势，无预期、溢出和同期差异冲击",
+      "exclusions": "处理时点交错、组别反复变化或受处理变量当控制",
+      "formula": "y_it = alpha_i + lambda_t + beta (Treat_i * Post_t) + gamma X_it + eps_it",
+      "derivation": "先作时间差消去固定水平，再作组间差消去共同变化，剩余对照偏差需论证",
+      "estimation": "预先定处理组、基期、观察窗、外生控制与推断单元",
+      "solver": {
+        "tier": "T1",
+        "entry": "causal_suite.did_twfe",
+        "scope": "统一事件时点和固定处理组，HC3 或单位聚类。分批处理不可用"
+      },
+      "selection_validation": "查处理前动态、负对照与不同窗口，置换须可交换",
+      "strong_baseline": "未经调整双差和只用处理前特征构造的对照",
+      "diagnostics": "核事件期遗漏、可检验前期数、聚类数和样本构成",
+      "failure_conditions": "无前期可检验、组间不可比、共线或控制组已受影响",
+      "improvement": "改用组别时点效应或构造可辩护的替代对照",
+      "visualization": "显示基期、有效样本、事件前后效应和区间，尾部不强行合并",
+      "writing": "平行趋势检验未拒绝不足以证明反事实成立，注明制度假设",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_did",
+        "checks": [
+          "tests/test_panel_contrasts.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "cs_staggered_did",
+    "subdomain": "causal",
+    "name": "多期分批双差（组别与时点对照）",
+    "en": "Staggered adoption DID (unadjusted group-time contrasts)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "分批试点",
+      "多时点政策",
+      "交错实施",
+      "staggered did",
+      "callaway"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "cs_psm_did"
+    ],
+    "data_requirements": {
+      "min_n": 60,
+      "requires_time_index": true,
+      "requires_panel": true,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "heatmap",
+    "diagnostic_refs": [
+      "observation_graph.snapshot"
+    ],
+    "knowledge": {
+      "essence": "让首次接受处理的批次在各日仅与仍合格的单位比较",
+      "applicability": "可确认首次处理时点，有从未或尚未处理的可比组",
+      "exclusions": "事件可逆、明显预期效应或后期已无有效对照",
+      "formula": "ATT(g,t)=E[Y_t(1)−Y_t(0)∣G=g]，t≥g",
+      "derivation": "固定批次与基期，减去合格对照的同期变化。在无额外预期及平行反事实趋势等条件下识别批次效应。用批次规模聚合，并列全可用窗与相同批次窗",
+      "estimation": "声明控制组规则、无干扰和无预期范围，求每批与对照的平均变化之差。始终保留缺少对照的单元及其原因",
+      "solver": {
+        "entry": "policy_panel.group_time",
+        "tier": "T1",
+        "scope": "吸收式处理的平衡面板，未调整协变量。按批次固定基期，预期窗内与已处理的单位不充当有效对照。仅在假定单位独立时给固定批次构成下的逐点标准误"
+      },
+      "selection_validation": "分批作处理前安慰剂，比较平衡事件窗与完整事件窗",
+      "strong_baseline": "逐批取同一基期的变化量，对处理指示与截距单独回归，控制组限合格对象。再用从未处理组和固定批次的事件窗做敏感性对照。全样本双向固定效应仅作描述",
+      "diagnostics": "查已处理对照污染、事件窗成分变化和稀疏单元",
+      "failure_conditions": "无可比单位还报告远期效应，或将不同批次效应相互抵消",
+      "improvement": "缩短至共同支撑窗口，按暴露时长分层",
+      "visualization": "以批次和日历时间标示效应、对照数和不可识别区",
+      "writing": "写明聚合目标及权重，区分批次构成变化与动态响应",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_staggered_did",
+        "checks": [
+          "tests/test_group_time.py"
+        ],
+        "status": "bounded_solver_check",
+        "references": [
+          {
+            "url": "https://bcallaway11.github.io/did/articles/multi-period-did.html",
+            "section": "Group-Time Average Treatment Effects",
+            "page": null
+          },
+          {
+            "url": "https://bcallaway11.github.io/did/reference/att_gt.html",
+            "section": "control_group, anticipation, base_period",
+            "page": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "cs_psm_did",
+    "subdomain": "causal",
+    "name": "倾向得分匹配-双重差分 (PSM-DID)",
+    "en": "Propensity Score Matching + DID",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "非随机试点",
+      "自选择偏差",
+      "匹配对照组",
+      "psm",
+      "matching"
+    ],
+    "baseline_pair": "cs_did",
+    "upgrade_paths": [
+      "cs_iv_2sls"
+    ],
+    "data_requirements": {
+      "min_n": 50,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "psm",
+    "diagnostic_refs": [
+      "causal_suite.psm_nearest_neighbor"
+    ],
+    "knowledge": {
+      "essence": "先在处理前特征上建立共同支撑，再对可比对象作双差",
+      "applicability": "处理前协变量充分且有重叠，匹配后仍有共同趋势依据",
+      "exclusions": "使用处理后的特征或未观察冲击同时决定处理和结果",
+      "formula": "e(x)=P(T=1∣X=x)，τ̂=Σ_{(i,j)}(ΔY_i−ΔY_j)/m",
+      "derivation": "倾向得分压缩选择信息，在给定卡尺内配对，固定对象再比较变化",
+      "estimation": "每个对象仅用基期信息，报告卡尺量尺、是否放回和未配对数",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅提供基期一对一匹配。面板追踪、加权聚合和匹配后推断需独立实现"
+      },
+      "selection_validation": "比较多组卡尺下的覆盖、平衡、趋势及同对象未匹配分析",
+      "strong_baseline": "原始双差与共同支撑内的协变量调整",
+      "diagnostics": "核标准化差、分布尾部重叠及匹配后样本损失",
+      "failure_conditions": "匹配去掉主要目标群体或仅报告配对成功率",
+      "improvement": "改用预设重叠权重并重述目标人群",
+      "visualization": "同时展示前后平衡、共同支撑和被舍弃的处理对象",
+      "writing": "区分匹配人群效应与原目标群体，平衡不保证没有未观测混杂",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_psm_did",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "cs_rdd",
+    "subdomain": "causal",
+    "name": "断点回归设计 (RDD)",
+    "en": "Regression Discontinuity Design",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "阈值政策",
+      "分数线",
+      "年龄/面积/补贴门槛",
+      "rdd",
+      "discontinuity"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "cs_iv_2sls"
+    ],
+    "data_requirements": {
+      "min_n": 80,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "scatter",
+    "diagnostic_refs": [
+      "statistics_lab.regression_review"
+    ],
+    "knowledge": {
+      "essence": "用分配阈值两侧极限差识别局部效应",
+      "applicability": "阈值固定、潜在结果连续且运行量无法精细操纵",
+      "exclusions": "阈值同时触发其他干预、整数堆积或两侧无局部支撑",
+      "formula": "tau = lim_{x->c+} E[Y|X=x] - lim_{x->c-} E[Y|X=x]",
+      "derivation": "在阈值邻域分别取条件均值极限，连续性消去未处理结果差，模糊分配还需除以处理跳跃",
+      "estimation": "中心化运行量，预设局部多项式阶数、带宽和核",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅核一般回归影响点，不提供断点专用带宽和偏差校正"
+      },
+      "selection_validation": "改变带宽、伪断点和预定协变量，核密度与局部样本",
+      "strong_baseline": "局部线性与简单窄窗均值差",
+      "diagnostics": "查操纵、堆积、支持点数、首阶段和偏差修正",
+      "failure_conditions": "处理概率不跳变却计算比值效应",
+      "improvement": "局部随机化或离散运行量敏感性分析",
+      "visualization": "叠加原始支持点、双侧局部拟合和带宽，严禁跨断点连线",
+      "writing": "结论限于阈值附近，交代分配规则及同期政策",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_rdd",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "cs_iv_2sls",
+    "subdomain": "causal",
+    "name": "工具变量两阶段最小二乘 (IV / 2SLS)",
+    "en": "Instrumental Variables (2SLS)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "内生性",
+      "双向因果",
+      "遗漏变量",
+      "工具变量",
+      "iv",
+      "2sls",
+      "endogeneity"
+    ],
+    "baseline_pair": "cs_twfe",
+    "upgrade_paths": [
+      "cs_did"
+    ],
+    "data_requirements": {
+      "min_n": 50,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "coef_stability",
+    "diagnostic_refs": [
+      "statistics_lab.regression_review"
+    ],
+    "knowledge": {
+      "essence": "利用外生工具解释的变异估计结构效应",
+      "applicability": "工具相关且排除限制与外生性可辩护",
+      "exclusions": "工具可直接影响结果或主要靠一个高杠杆样本",
+      "formula": "β̂=(XᵀP_Z X)⁻¹XᵀP_Z y，P_Z 为含外生控制的工具投影",
+      "derivation": "设样本矩条件，用工具空间中的解释变量投影构造第二阶段，残差仍取原结构式",
+      "estimation": "两阶段用同一人群和控制，按设计处理异方差及聚类",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅可核普通回归诊断，工具强度、两阶段协方差与弱识别推断须另建"
+      },
+      "selection_validation": "逐工具删除，核弱识别稳健置信集与负对照",
+      "strong_baseline": "OLS 相关参照及约化式",
+      "diagnostics": "查相关强度、秩、工具有效性论证与异常影响",
+      "failure_conditions": "工具偏弱，或直接采用第二阶段普通回归标准误",
+      "improvement": "寻找独立外部冲击或改为区间识别",
+      "visualization": "对齐第一阶段、约化式和结构估计，标不有界置信集",
+      "writing": "明确排除限制为何合理，不能用显著第一阶段证明外生性",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_iv_2sls",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "cs_quantile",
+    "subdomain": "regression",
+    "name": "分位数回归 (Quantile Regression)",
+    "en": "Quantile Regression",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "分布异质性",
+      "厚尾/异常值",
+      "高/低收入群体差异",
+      "quantile regression"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "ml_gbdt"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "quantile",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "用不对称绝对损失刻画条件分布不同位置",
+      "applicability": "不同尾部损失有实际意义，局部样本支撑足够",
+      "exclusions": "条件分位数被误当个体跨分位转移或尾部几乎无样本",
+      "formula": "ρ_τ(u)=u(τ−1{u<0})，min_β Σ_iρ_τ(y_i−x_iᵀβ)",
+      "derivation": "最优截距的次梯度包含零对应分位数条件，将正负残差分别作非负变量",
+      "estimation": "预设分位点与协变量，按尾部有效独立样本约束复杂度",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.quantile",
+        "scope": "单分位数线性规划与原对偶差，推断和跨分位约束另加"
+      },
+      "selection_validation": "留出集核分位损失、符号覆盖与相邻分位交叉",
+      "strong_baseline": "无特征经验分位数及同特征中位数回归",
+      "diagnostics": "看对偶差、相等残差、支持稀疏和系数跳跃",
+      "failure_conditions": "分位线严重交叉或单个尾部点控制全部结论",
+      "improvement": "联合估计避免交叉，按独立单元重抽复核",
+      "visualization": "系数随分位点变化，注明各尾部样本量与不确定性来源",
+      "writing": "限制解释于条件分位数，报告损失与误差不对称的决策依据",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_quantile",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "cs_sem",
+    "subdomain": "latent",
+    "name": "结构方程模型 (SEM / 路径分析)",
+    "en": "Structural Equation Modeling",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "潜变量",
+      "调查问卷",
+      "量表",
+      "路径机制",
+      "sem",
+      "latent variable"
+    ],
+    "baseline_pair": "cs_mediation",
+    "upgrade_paths": [
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 120,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "network",
+    "diagnostic_refs": [
+      "statistics_lab.quality_profile"
+    ],
+    "knowledge": {
+      "essence": "把潜在构念测量及构念间关系分开建模",
+      "applicability": "多个可追溯指标测量同一构念且量尺可固定",
+      "exclusions": "只有总分或样本协方差无法区分等价结构",
+      "formula": "x=Λη+δ，η=Bη+Γξ+ζ",
+      "derivation": "从结构关系解出潜变量再代入观测方程，用隐含协方差与实测协方差比较",
+      "estimation": "固定每个因子量尺，说明误差相关和可识别自由参数",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只体检观测矩阵，测量模型及结构参数识别须另证"
+      },
+      "selection_validation": "比较理论竞争结构，留出样本核测量不变性与局部残差",
+      "strong_baseline": "无结构路径的测量模型和可观测变量回归",
+      "diagnostics": "看负方差、近奇异信息矩阵、标准化残差及等价模型",
+      "failure_conditions": "仅靠一组拟合指数截点宣称结构真实",
+      "improvement": "按外部理论限制交叉载荷，引入独立测量或时间顺序",
+      "visualization": "区分观测、潜变量、自由路径与限制，标重点残差",
+      "writing": "分开解释测量信度、结构拟合和因果依据，公开修改路径的来源",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_sem",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "cs_survival",
+    "subdomain": "survival",
+    "name": "生存分析 (Kaplan-Meier + Cox 比例风险)",
+    "en": "Survival Analysis (KM & Cox PH)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "设备寿命",
+      "患者生存",
+      "右删失数据",
+      "客户留存时长",
+      "survival",
+      "cox",
+      "hazard"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "ml_gbdt"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "survival",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "以各事件时刻的条件生存概率连乘估时长分布",
+      "applicability": "起点、终点清楚，删失独立性有依据",
+      "exclusions": "失访与风险强相关，或竞争终点被当独立删失",
+      "formula": "Ŝ(t)=∏_{t_j≤t}(1−d_j/n_j)",
+      "derivation": "按事件时刻拆分仍未到达终点的条件概率，事件与删失同刻按预定顺序更新风险集",
+      "estimation": "统一起算日与单位，逐个核事件、末次随访和删失",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.survival",
+        "scope": "无延迟入组的右删失 Kaplan–Meier。比例风险与竞争事件需另处理"
+      },
+      "selection_validation": "用手算风险集复核乘积，比较不同删失假设和随访截点",
+      "strong_baseline": "完整随访子集的经验曲线与恒定风险参照",
+      "diagnostics": "检查在险人数、尾部删失和中位数是否可达",
+      "failure_conditions": "生存率尚高于一半却外推中位时间",
+      "improvement": "需要时显式模拟信息删失或按竞争原因估累计发生",
+      "visualization": "阶梯曲线配风险表、删失点和可解释区间",
+      "writing": "区分到事件时间和删失时间，不以该曲线宣称比例风险成立",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_survival",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "cs_mediation",
+    "subdomain": "mechanism_stats",
+    "name": "中介效应与调节效应检验 (Bootstrap)",
+    "en": "Mediation & Moderation Analysis",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "作用机制",
+      "传导路径",
+      "中介变量",
+      "调节作用",
+      "mediation",
+      "moderation"
+    ],
+    "baseline_pair": "cs_ols_baseline",
+    "upgrade_paths": [
+      "cs_did",
+      "cs_sem"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "forest",
+    "diagnostic_refs": [
+      "statistics_lab.regression_review"
+    ],
+    "knowledge": {
+      "essence": "把总关联拆为中间路径和给定中介后的直接路径",
+      "applicability": "处理、中介和结果有明确顺序，混杂结构可说明",
+      "exclusions": "中介和结果同期互为因果或有处理后混杂",
+      "formula": "无交互线性模型 M=aX+u，Y=c′X+bM+v，间接项 ab",
+      "derivation": "将中介方程代入结果方程，给出何种线性与独立条件下可加分解",
+      "estimation": "固定同一估计样本与控制集，调节项另列条件效应",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅核单个回归，联合路径估计与按单元重抽须实现"
+      },
+      "selection_validation": "以独立单位成组重抽两式，核相反路径和遗漏混杂敏感性",
+      "strong_baseline": "不含中介的总关联模型与交互模型",
+      "diagnostics": "看间接项分布、缺失选择、抑制效应和量尺一致性",
+      "failure_conditions": "总效应接近零却报告中介百分比或假设不支持因果",
+      "improvement": "报告未识别路径的敏感性区间或补充纵向测量",
+      "visualization": "同时给总量、直接与间接项区间，标单位和共同样本",
+      "writing": "区分代数分解、调节与因果中介，列最弱识别条件",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_mediation",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "cs_bayes_hier",
+    "subdomain": "bayesian",
+    "name": "贝叶斯层次 / 经验贝叶斯模型",
+    "en": "Hierarchical Bayesian Regression",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "分组小样本借力",
+      "先验知识融合",
+      "后验不确定性",
+      "bayesian",
+      "hierarchical"
+    ],
+    "baseline_pair": "cs_twfe",
+    "upgrade_paths": [
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 20,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "mcmc",
+    "diagnostic_refs": [
+      "statistics_lab.quality_profile"
+    ],
+    "knowledge": {
+      "essence": "组间共享信息并通过部分汇聚约束小样本组",
+      "applicability": "多组可交换性合理且组别有独立来源",
+      "exclusions": "组数极少却需精确估层间方差，或层级存在系统错配",
+      "formula": "y_ij ~ N(alpha_j + x_ij beta, sigma^2),  alpha_j ~ N(mu_alpha, tau^2)",
+      "derivation": "从条件观测律和组参数分布构造联合密度。正态特例按组内误差与组间方差加权收缩",
+      "estimation": "按量纲和先验预测限制尺度，分开组内与组间效应",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "可核数据和分组结构，先验、后验与采样诊断须另实现"
+      },
+      "selection_validation": "留整组预测，对比弱先验与更强收缩，核模拟校准",
+      "strong_baseline": "完全汇聚和逐组独立估计",
+      "diagnostics": "查多链混合、有效样本、发散和后验预测残差",
+      "failure_conditions": "关键结论由单一先验确定或链间未混合",
+      "improvement": "非中心化、重尾组效应或引入可核组层协变量",
+      "visualization": "并列轨迹、组别收缩和预测覆盖，不用单条密度代表收敛",
+      "writing": "标明先验、似然与数据各自的作用，后验区间注明条件",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/causal_stats.json#cs_bayes_hier",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  }
+]

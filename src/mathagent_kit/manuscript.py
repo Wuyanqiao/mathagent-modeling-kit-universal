@@ -91,7 +91,7 @@ def locate(files, loc, literal: str) -> dict:
     return {**loc, "line": places[0]}
 
 
-def _sources(files, main, *, skip_generated=False):
+def _sources(files, main, *, skip_generated=False, figure_slots=None):
     """Walk active local chapters only. Exclude archived files and excluded includes."""
     seen = {}
     pending = [main]
@@ -119,6 +119,10 @@ def _sources(files, main, *, skip_generated=False):
                     continue
                 inc = inc if inc.endswith(".tex") else inc + ".tex"
                 child = (Path(main).parent / inc).as_posix()
+                if figure_slots is not None and (match:=re.fullmatch(
+                        r"paper/_generated/maFigure_([A-Za-z0-9][A-Za-z0-9_-]{0,79})\.tex",child)):
+                    figure_slots.add(match[1])
+                    continue
                 if skip_generated and child == "paper/_generated/vars.tex":
                     continue
                 if not files.path(child).is_file() and name != main:
@@ -301,9 +305,17 @@ def review(files, spec: dict, payload: dict, records: dict) -> dict:
     body = active_body(files.ws, files.path(main), flag, [])
     if body:
         examine(files.ws, main, body, flag)
+    from . import writing_reference
+    style_review=writing_reference.review(files.ws,intake,body,flag)
     for row in compare_claims(records):
         (findings if row["severity"] == "error" else warnings).append(row)
-    links = _figure_targets(text)
+    graphic_source = text
+    if ext == "tex":
+        from .eval_judge import _import_shared_script
+        scope = _import_shared_script("paper_source_scope")
+        graphic_source = _import_shared_script("tex_graphics").expand_graphics(
+            text, scope.strip_comments(files.read(main, text=True)))
+    links = _figure_targets(graphic_source)
     if spec.get("output_mode") and files.path(main).suffix.lower() != "." + ext:
         findings.append({"code": "wrong_template_format", "expected": ext})
     titles = [m[1] or m[2] or ("abstract" if m[3] == "begin" else "") for m in _HEADINGS.finditer(text)]
@@ -366,7 +378,7 @@ def review(files, spec: dict, payload: dict, records: dict) -> dict:
     return {
         "ok": not findings, "findings": findings, "warnings": warnings,
         "files": files.hashes, "sections": [s for s in titles if s], "citations": cited,
-        "scholarship": scholarship,
+        "scholarship": scholarship, "writing_review": style_review,
         "matched_local_records": local_matches, "writing_style": intake.get("writing_style", "preset"),
         "citation_style": intake.get("citation_style", "preset"),
         "manual_review": ["检查推导、假设、符号、单位和因果解释。", "核对原文、文献真实性及 AI 使用记录。",

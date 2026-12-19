@@ -12,15 +12,22 @@
 - 预测先锁定每个决策点真实可用的特征。将校准期和最终留出期分开。严禁用最终测试集寻找有利改法。统计因果任务另外列出识别假设、混杂路径及可实行的负对照。
 - 证明题写清命题量词、必要与充分方向、边界取等、最小反例。证明与计算并存时分开设置每问的验证方法。
 
-## 从诊断到确认
+## 自适应研究设计
 
-1. 开工前仅确认目标、评价方向、信息条件、允许的分析和失败后的处理原则。尚需计算的诊断结果保留待定。不得编造校准结果。
-2. 开工后在校准样本上先运行基准。用 diagnose 读取逐例损失、残差及最差案例，区分噪声、结构偏差、不可识别和执行瓶颈。提出能区分两种解释的下一次实验。
-3. 不同问题可在 subproblem_plans 中分别选 contribution 为 comparison（对照）或 ablation（实证消融），只针对指定问题加强。全局深入推导或创新偏好覆盖所有适用问，逐问选择优先。用户选择这些选项时，在 modeling 完成前将各问的文件 MODEL_DESIGN.json 随建模报告提交。按 help 的 modeling_design.example 填写问题、假设、反驳条件、具体改动、竞争参照、比较编号、候选及参照运行编号、指标方向和原单位的最小实际改进量。证明等豁免部分对应启动时的 baseline=exempt 和 reason。执行 mma evidence design 核对。普通模式可采用同一方法，未指定文件时不强制填表。
-4. 固定设计后，在相同的约束、预算、信息、精度和留出案例下运行候选、强参照与消融。每次实验的 artifacts 包括本次回执，基准还须登记校准文件。诊断可在独立脚本内完成。避免重复使用最终留出样本调参，方案变化要重新说明并使用独立评估数据。
-5. 按 help 的 innovation 示例用 compare 登记协议、改动、竞争参照、消融和工况切片。改动名、强参照及阈值与设计一致。缺少可实施的单开关消融时，按能做到的范围报告结果，不要伪造开关。单一确定性算例用 single_instance，不能推广到所有实例。
-6. 用 design 并传入 {"final":true} 核对最终对照。对负结果、平均增益掩盖子群失效、删一后逆转等情况，说明具体失败条件及备选决策。最终采用基准也可以是有价值的结论。不要把受限场景增益写成学术首创。
+1. 从 `mma evidence help` 读取 `modeling_design.adaptive` 的可运行示例和各范式检验组。在 `MODEL_DESIGN.json` 按 q1、q2 分问。每问记录 `source` 的本地题面摘录、原句 `quote`、强制性 `requirement`（mandatory 或 optional）、问题 question、假设 assumption、方法 method、可推翻条件 falsifier、模型标识 model。可选项明确不做时写 omit_reason。不得把未答的必答项改为可选。
+2. 逐问指定 paradigm、目标 target、实际观测 observed、输入路径列表 data 和范围 scope（sample、local、population、scenario、mathematical）。总体外推写 representativeness，代理变量须注明 proxy_rationale 和 counterexample，可用 proxy_check 引用目标独立验证。因果主张令 inference 为 causal，解释 selection、confounders、identification、alternative_explanation。预测增益与共同支撑仍不能单独识别因果。
+3. 逐问登记 checks。键为独立证据编号，值列出 kind、target、unit、detects、cannot_establish。每项检验应直接支撑相应结论。需要独立程序时同时声明 solver 与 independent 的路径。两段实现仍需按不同数学路线独立核对。若任务有预警、按单元取整、变化检测，分别启用 alerts、integer_rounding、changes。决策任务指定 inference 为 decision，列全部可行 alternatives 及 strong_reference_reason。重复检查同一中间量无法代替决策验证。
+4. 跨问依赖用 upstream 记录。每个前序题号映射到 input、model、score_scale 和 relation。仅传结果选 result，沿用模型选 reuse，替换模型选 replacement 并解释 reason。迁移模型必须明确 inherits_threshold，尺度或模型变化后先重新校准。只有下游明确使用否定结果且不再依赖被推翻的前提时，才用 result 并以 accepts_negative 说明如何使用。上游证据不足会影响所有依赖的结论。
+5. 对动态、机理及情景问题，把参数按名称登记在 parameters 中。每条含 source_type、source（工作区内文件）、locator、unit、value、range、rationale、uncertainty、critical。文献数值必须附可定位 quote 和 quantitative 类型的 support，换算时附 conversion。实际没有数值参数时说明 no_parameters_reason。将关键固定结构、扰动时相和预算开关列为 structural_factors。单独改变每个关键因素，再按需联合扰动。未知量不能冒充观测，情景采样比例不能当作现实概率。
+6. 没有合法基准时写 baseline_reason。比较有实际意义时先锁定可行强对照与等价条件。旧项目沿用已确认的验证和豁免。显式选择严格对照或消融的任务仍须完成对应协议。详见下节。
+7. 先执行 `mma evidence design` 检查。把 `{"register":true}` 保存为 register.json 并执行 `mma evidence design --payload register.json` 冻结，在实验、正式验证前确认 frozen 为真。改变设计需新证据编号、写明 revision_reason 并重新登记。保留旧台账和失败结果，不用已经看过的最终留出做新确认试验。冻结保护本地登记先后次序，不能证明用户从未在别处看过数据。
+8. 只运行适用的实际检查，按 [验证指南](verification.md) 写入证据。对照当前结论逐项核对遗漏及反例。最终检查 `{"final":true}` 的 research_complete、每问状态和具体边界。资料不足时如实报告部分结果和未验证条件。
 
+## 有可比增益主张时
+
+在 `modeling_design.example` 的字段外，采用自适应协议时还须登记 strong_reference_reason、metric_definition、metric_unit、objective（error、utility、constraint、cost 或 score）。在 compare 所用的验证文件中为每个运行提供 contracts，对照 target、unit、definition、budget、information、window、initial、constraints。误差比较提供 heldout 真值与逐例预测。相同算法在不同问题可以用相同的局部运行名，台账返回全局编号供正式引用。
+
+声称单个组件的独立贡献时，先在开发数据上 diagnose，找到可反驳的残差原因。按 help 中的 innovation 格式预登记 protocol、ablation，以及不同于强参照时的 baseline_run。逐一保留基准、候选、消融和竞争参照的回执及校准文件，log 时同时登记 artifacts。若为 single_instance，按单个算例验证，不能外推到其他实例。诊断只支持假设，仍须用独立样本重验。
 ## 先问模型哪里会失效
 
 向用户说明相关选项及成本，不要求用户替模型选择具体算法。书面承诺要验证哪一问、什么主指标、多少改进才值得换方法、哪些工况不能牺牲。数据尚未到手时保留未知。若用户同意推荐，由 Agent 解释取舍。拿到最终测试结果后禁止回头挑有利的阈值。

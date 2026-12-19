@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """reviewer_client.py — 调用外部 LLM 进行评审（替代 Codex MCP）
 
 环境变量:
@@ -24,11 +24,20 @@
     python reviewer_client.py --system "你是一个资深ML审稿人" --prompt "..."
 """
 import argparse
+import hashlib
+from pathlib import Path
 import http.client
 import json
 import os
 import ssl
-from trusted_gateway_config import verified_tls_context
+# Embedded Python can resolve an unrelated module of the same name from site-packages.
+# Load the kit's own client transport beside this program, including workspace copies.
+import importlib.util
+_transport_spec = importlib.util.spec_from_file_location("mathagent_reviewer_transport",
+                                                        Path(__file__).with_name("trusted_gateway_config.py"))
+_transport = importlib.util.module_from_spec(_transport_spec)
+_transport_spec.loader.exec_module(_transport)
+verified_tls_context = _transport.verified_tls_context
 import sys
 import time
 from urllib.parse import urlparse
@@ -65,21 +74,10 @@ def _retry_safe(exc: Exception, account_mode: bool) -> bool:
 def call_api(base_url: str, api_key: str, model: str,
              messages: list, timeout: int = 600) -> str:
     """调用 OpenAI 兼容的 Chat Completions API"""
-    if api_key.startswith(("mxtp_", "mxcp_")):
-        from trusted_gateway_config import local_model_proxy_url
-        parsed = urlparse(local_model_proxy_url("/v1/chat/completions", api_key))
-    else:
-        from trusted_gateway_config import api_url
-        # Account mode can supply a per-user provider credential plus a loopback
-        # base instead of a short mxtp_ ticket; it has no signed gateway document,
-        # so the signed-config path would fail with "签名配置缺失".  Older embedded
-        # copies of this module lack the helper, so fall back to signed routing.
-        try:
-            from trusted_gateway_config import backend_loopback_url
-        except ImportError:
-            backend_loopback_url = lambda *_a, **_k: None
-        direct = backend_loopback_url(base_url, "/v1/chat/completions")
-        parsed = urlparse(direct or api_url("/v1/chat/completions"))
+    parsed = urlparse(_transport.api_url("/v1/chat/completions", base_url=base_url))
+    if (parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in
+                                         {"127.0.0.1","localhost","::1"})):
+        raise ValueError("外部审稿服务要求 HTTPS。")
     scheme = parsed.scheme or "https"
     host = parsed.hostname
     port = parsed.port or (443 if scheme == "https" else 80)
@@ -109,8 +107,7 @@ def call_api(base_url: str, api_key: str, model: str,
             ctx.check_hostname = True
             ctx.verify_mode = ssl.CERT_REQUIRED
             ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-            from trusted_gateway_config import https_connection
-            conn = https_connection(host, port, timeout=timeout, context=ctx)
+            conn = _transport.https_connection(host, port, timeout=timeout, context=ctx)
         else:
             conn = http.client.HTTPConnection(host, port, timeout=timeout)
 
@@ -239,6 +236,8 @@ def note_reviewer(doc: str, who: str) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="调用外部 LLM 进行评审")
+    parser.add_argument("--request-file", help=argparse.SUPPRESS)
+    parser.add_argument("--request-hash", help=argparse.SUPPRESS)
     parser.add_argument("--prompt", help="评审 prompt（直接传入文本）")
     parser.add_argument("--prompt-file", help="从文件读取 prompt")
     parser.add_argument("--thread-file", help="多轮对话文件路径（自动保存/恢复上下文）")
@@ -247,6 +246,18 @@ def main():
     parser.add_argument("--review-doc", default="",
                         help="自动审稿的审稿记录（AUTO_REVIEW.md）：在它开头写一行这次是谁审的")
     args = parser.parse_args()
+
+    if os.getenv("MATHAGENT_OFFLINE","").casefold() in {"1","true","yes","on"}:
+        parser.error("离线模式不调用外部评审。")
+    request = None
+    if args.request_file:
+        data = Path(args.request_file).read_bytes()
+        if not args.request_hash or hashlib.sha256(data).hexdigest()!=args.request_hash:
+            parser.error("评审请求内容已改变。")
+        request = json.loads(data.decode("utf-8"))
+        args.thread_file, args.review_doc, args.system = request["thread"], request["report"], request["system"]
+        if isinstance(request["content"],list) and (args.thread_file or args.review_doc):
+            parser.error("盲审必须使用独立会话。")
 
     # 读取环境变量
     api_key = os.environ.get("OPENAI_API_KEY", "")
@@ -257,14 +268,16 @@ def main():
                 else f"外部审稿模型 {model}")
 
     if not api_key:
-        note_reviewer(args.review_doc, "写稿模型自审（没配外部审稿模型）")
+        note_reviewer(args.review_doc, "外部评审未配置，尚未独立审稿")
         print("错误: 未设置 OPENAI_API_KEY 环境变量。请在 MH Agent 设置页面配置审稿者 Agent 的 API Key。",
               file=sys.stderr)
         sys.exit(1)
 
     # 获取 prompt
     prompt = ""
-    if args.prompt:
+    if request is not None:
+        prompt = request["content"]
+    elif args.prompt:
         prompt = args.prompt
     elif args.prompt_file:
         with open(args.prompt_file, "r", encoding="utf-8") as f:
@@ -275,7 +288,7 @@ def main():
         print("错误: 请通过 --prompt、--prompt-file 或 stdin 提供评审内容。", file=sys.stderr)
         sys.exit(1)
 
-    if not prompt.strip():
+    if not prompt or (isinstance(prompt,str) and not prompt.strip()):
         print("错误: prompt 为空。", file=sys.stderr)
         sys.exit(1)
 
@@ -295,9 +308,13 @@ def main():
 
     # 调用 API
     try:
-        response = call_api_with_retry(base_url, api_key, model, messages, timeout=args.timeout)
+        # Blind packets can be costly. Never retry or send a partial batch without authorization.
+        invoke = call_api if isinstance(prompt,list) else call_api_with_retry
+        response = invoke(base_url, api_key, model, messages, timeout=args.timeout)
+        if not isinstance(response,str) or not response.strip():
+            raise ValueError("empty review")
     except Exception as e:
-        note_reviewer(args.review_doc, f"{reviewer} 有一轮没调通，那一轮由写稿模型自审")
+        note_reviewer(args.review_doc, f"{reviewer} 未完成，不能作为独立评审")
         print(f"评审 API 调用失败: {e}", file=sys.stderr)
         sys.exit(1)
     note_reviewer(args.review_doc, reviewer + ("另开一次调用审" if "MODEX_ACCOUNT_DIRECT" in os.environ else ""))

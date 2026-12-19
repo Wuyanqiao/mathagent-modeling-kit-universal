@@ -22,7 +22,7 @@ from .execution_checks import fingerprint, local, read_json
 from .execution_policy import digest, plan
 
 ACTIONS = ("initialize", "status", "audit", "claim", "complete", "build", "approve", "fail", "takeover",
-           "resume", "handoff")
+           "resume", "handoff", "build_status", "publish", "probe", "revise", "context", "transfer")
 
 
 def _meta(ws, name):
@@ -43,13 +43,8 @@ def _lock(ws):
 
 def _write(path, value):
     data = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as fp:
-        tmp = Path(fp.name)
-        fp.write(data)
-    try:
-        tmp.replace(path)
-    finally:
-        tmp.unlink(missing_ok=True)
+    from .local_lock import atomic_write
+    atomic_write(path, data, durable=path.name == "state.json")
 
 
 def _resources():
@@ -131,6 +126,9 @@ def _save(ws, state, model, event, key="", reason=""):
     ])
     _write(_meta(ws, "execution_plan.json"), model)
     _write(_meta(ws, "task_graph.json"), task_graph)
+    from . import coordination
+    compact=coordination.reduced_state(ws,read_json(_meta(ws,"writing_spec.json")),state)
+    _write(_meta(ws,"compact_state.json"),compact)
     _write(_meta(ws, "artifacts.json"), {"revision": state["revision"], "artifacts": artifacts})
     lines = ["# 执行交接", "", f"更新于 {state['updated_at']}，第 {state['revision']} 次记录。", "",
              "使用 status 查看可领取任务及最新预算。接手运行中任务要显式调用 takeover。",
@@ -141,6 +139,8 @@ def _save(ws, state, model, event, key="", reason=""):
         task = records[name]
         note = task.get("reason") or task.get("note") or ""
         lines.append(f"- {name} [{task['status']}] {task.get('owner', '')} {note}")
+        if name in compact["returns"]:
+            lines.append("  已验收摘要 "+compact["returns"][name][:12]+"。用 context 的 return_task 单独读取。")
         if task["status"] != "done":
             lines.append("  " + rule["acceptance"] + " " + "、".join(rule["outputs"]))
     _write(_meta(ws, "handoff.md"), "\n".join(lines) + "\n")
@@ -218,49 +218,42 @@ def _fingerprints(ws, names, cache):
     for name in names:
         if name not in cache:
             path = local(ws, name)
-            if name == "PARAMETER_SOURCES.json":
+            if name in ("MODEL_DESIGN.json","MATH_SANITY_SPEC.json","SUBPROBLEM_DAG.json",
+                        "PROBLEM_FACTS.json","DATA_SOURCES.json"):
+                cache[name] = digest(checks.read_json(path))
+            elif name == "PARAMETER_SOURCES.json":
                 params = checks.read_json(path)
                 for row in params.get("parameters", []):
                     if isinstance(row, dict):
                         row.pop("sensitivity_tested", None)
                 cache[name] = digest(params)
+            elif name in ("MODELING_REPORT.md","PROBLEM_ANALYSIS.md","DATA_AUDIT.md","TOPIC_PLAN.md"):
+                # Universal newline decoding preserves paragraphs, code indentation and math.
+                source = path.read_text(encoding="utf-8-sig")
+                cache[name] = digest(source.rstrip("\n"))
             else:
                 cache[name] = fingerprint(path)
         result[name] = cache[name]
     return result
 
 
-# A compiler may adjust table spacing or suggest a line break after review.
-# Preserve every other command, numeric value, formula and paragraph boundary.
-_TEX_LAYOUT = re.compile(
-    r"(?<!\\)\\(?:"
-    r"(?:small|footnotesize|scriptsize|normalsize|allowbreak)(?![A-Za-z@])"
-    r"|setlength\s*\{\\tabcolsep\}\s*\{\s*[0-9.]+(?:pt|mm|cm|em)\s*\}"
-    r"|renewcommand\s*\{\\arraystretch\}\s*\{\s*[0-9.]+\s*\}"
-    r")"
-)
-
-
 def _layout_digest(path):
-    source = path.read_text(encoding="utf-8-sig")
-    normalized = []
-    for line in source.splitlines():
-        new = _TEX_LAYOUT.sub("", line)
-        if line == new or new.strip():
-            normalized.append(new.rstrip())
-    return digest(normalized)
+    from .tex_layout import signature
+    return signature(path)
 
 
 def _layout_change(ws, task, changed, actual, compiler):
-    """Allow only audited TeX presentation edits inside an active compile cycle."""
-    if compiler.get("status") not in ("running", "failed"):
+    """Keep editorial decisions only while all semantic hashes are unchanged."""
+    if compiler.get("status") not in ("running", "failed", "done", "awaiting_approval", "pending", "stale"):
         return False
     known = task.get("layout_digests", {})
     if not all(name in known and _layout_digest(local(ws, name)) == known[name] for name in changed):
         return False
+    if compiler.get("status") in ("done", "awaiting_approval"):
+        _stale(compiler, "版式已调整，需重新编译并查看最终渲染页面。")
     for name in changed:
         task.setdefault("layout_revisions", []).append({
-            "file": name, "before": task["files"][name], "after": actual[name], "at": _now(),
+            "file": name, "before": task["files"][name], "after": actual[name], "at": _now(), "proof": known[name],
         })
         task["files"][name] = actual[name]
     return True
@@ -270,11 +263,22 @@ def _reference_hash(spec, key):
     """Fingerprint external inputs only for the stages using them, without copying data."""
     answers = spec["intake"]
     raw = None
+    if key == "analysis" and answers.get("rules_documents"):
+        from .startup import _local_file
+        rules = {}
+        for name in answers["rules_documents"]:
+            path = Path(name)
+            if not path.is_file() or not _local_file(path):
+                raise ValueError("当届规则依据已失效，请复核原件和条款。")
+            rules[name] = fingerprint(path)
+        return digest(rules)
     if key == "data" and answers.get("data_copy_policy")=="reference_only":
         if answers["data_source"] not in ("workspace_data", "pasted", "none"):
             raw = answers["data_source"]
     if key == "writing":
         raw = answers.get("writing_reference")
+        if isinstance(raw,dict):
+            raw=raw["path"]
     if not raw:
         return ""
     source = Path(raw)
@@ -293,9 +297,18 @@ def _gather(ws, rule, spec, state):
     excluded = set()
     if key == "solve":
         for name, record in state["tasks"].items():
-            if name != "solve" and not name.startswith("solve."):
+            if name != "solve" and not name.startswith(("solve.","solve_and_plot.")):
                 excluded.update(path.casefold() for path in record.get("extra", []))
-    return set(checks.gather(ws, rule, spec, excluded=excluded)) | set(state["tasks"][key].get("extra", []))
+    rec = state["tasks"][key]
+    files = set(checks.gather(ws, rule, spec, excluded=excluded))
+    # Bind all existing solver helpers and results, including undeclared imports.
+    # _refresh ignores later additions but never ignores a changed bound file.
+    for root in rec.get("output_dirs", []):
+        paths = checks._files(ws, root)
+        if not paths:
+            raise ValueError(f"已保留的输出目录没有产物 {root}")
+        files.update(paths)
+    return files | set(rec.get("extra", []))
 
 
 def _refresh(ws, spec, state, model):
@@ -312,6 +325,9 @@ def _refresh(ws, spec, state, model):
             _stale(task, "上游待复核 " + ", ".join(blocked))
             continue
         try:
+            if task.get("delegated") and task["status"]!="running":
+                if not task.get("summary") or task.get("summary_sha256")!=digest(task["summary"]):
+                    raise ValueError("交接摘要缺失或已更改。")
             if _reference_hash(spec, key) != task.get("source_hash",""):
                 raise ValueError("引用的外部输入已经变化。")
             files = task.get("inputs", {})
@@ -323,15 +339,24 @@ def _refresh(ws, spec, state, model):
                 if key == "solve":
                     # Later validators and plotters may add their own scripts.
                     observed = {f for f in observed if not f.startswith(("code/", "results/")) or f in files}
-                if observed != task["files"].keys():
+                expected = task["files"].keys()
+                if key != "delivery":
+                    # Exports have their own final audit. A declared read is still binding.
+                    expected = {f for f in expected if not checks.derived(f)}
+                    observed = {f for f in observed if not checks.derived(f)}
+                    files = {f: h for f, h in files.items() if f in task.get("inputs", {}) or not checks.derived(f)}
+                if observed != expected:
                     raise ValueError("产物或输入清单已变化。")
                 if key == "delivery":
                     checks.check_evidence(ws, spec)
-                if key == "validation" and any(task.get("checks", {}).get(k) for k in ("validators", "simulation")):
+                if key == "validation" and any(task.get("checks", {}).get(k) for k in ("validators", "simulation", "research")):
                     # A revised source log or proof review must invalidate downstream tasks.
                     # Registering unrelated figures and comparisons must not.
                     checks.verify(ws, spec, rule, rule["outputs"])
                 if key == "figures":
+                    review = _meta(ws,"figure_review.json")
+                    if (fingerprint(review) if review.is_file() else "") != task.get("figure_review",""):
+                        raise ValueError("科研图分析依据已变化。")
                     choice = _meta(ws, "figure_variants.json")
                     if (fingerprint(choice) if choice.is_file() else "") != task.get("selection", ""):
                         raise ValueError("选图记录已变化。")
@@ -341,7 +366,19 @@ def _refresh(ws, spec, state, model):
                     if not decision or decision not in records:
                         raise ValueError("用户确认记录需重新核对。")
             actual = _fingerprints(ws, files, cache)
+            # A legacy hash is accepted for migration only when the bytes still match.
+            if "fingerprint_version" not in task:
+                for f in files:
+                    if files[f] != actual[f] and fingerprint(local(ws,f)) == files[f]:
+                        actual[f] = files[f]
             changed = [f for f in files if files[f] != actual[f]]
+            if changed and key in ("review", "compile"):
+                for row in items.get("writing", {}).get("layout_revisions", []):
+                    f = row["file"]
+                    if (f in changed and f in task.get("inputs", {}) and row["before"] == task["inputs"][f]):
+                        task["inputs"][f] = row["after"]
+                        if actual[f] == row["after"]:
+                            changed.remove(f)
             if changed and not (key == "writing" and _layout_change(ws, task, changed, actual, items.get("compile", {}))):
                 raise ValueError("文件已变化 " + ", ".join(changed))
         except (OSError, ValueError) as e:
@@ -420,6 +457,25 @@ def _intersects(a, b):
     return left == right or left.startswith(right + "/") or right.startswith(left + "/")
 
 
+def _guidance(rule):
+    """Generate hints outside the task signature. Help text must not reset prior decisions."""
+    task = rule["id"]
+    hints = {
+        "analysis": "题面事实表附 _meta.problem_id、source_files 的 path 和 sha256。区分题设原值、设计设定与计算结果。",
+        "modeling": "事实表项目编码前准备 code/params.py。用 PARAMETER_MAP.json 和 evidence parameters 定位原值及研究阈值、检查单位并生成程序可读的参数。",
+        "data": "对照字段、单位与时点写 DATA_SOURCES.json，evidence sources 可先离线核验。",
+        "writing": "正文写定后，用 evidence editorial 定位可复算依据，摘要写清问题、方法、发现、检验与边界。选了决策页则逐条绑定行动、触发条件、理由与退路，审阅实际成图再确认。",
+        "review": "编译前核对推导、数据与写作。已选成稿独审的项目另在编译后审查匿名渲染页。",
+        "independent_review":"按已确认权限选 review_start 或独立宿主。缺席须如实登记。只给 packet，先复述最小结论，再覆盖摘要主张。",
+        "sensitivity": "oat.ranked_parameters 每项提供 parameter、base_value、y_low、y_high。不适用须写明依据并排除关键参数。",
+        "figures": "逐张对照研究问题、候选方案、数据绑定和可读性，再运行 figure review。",
+        "delivery": "已选无参包时先用 evidence export 静态检查、本机复算，辅助绘图用 evidence plot_bridge。用 evidence package 生成独立支撑包，审阅脚本后从本机命令行执行受信复算。",
+    }
+    if task=="data" and "DATA_SOURCES.json" not in rule["outputs"]:
+        return ""
+    return hints.get(task,"")
+
+
 def _claim(ws, state, model, key, payload, transfer=False):
     rule = model["tasks"][key]
     task = state["tasks"][key]
@@ -432,14 +488,28 @@ def _claim(ws, state, model, key, payload, transfer=False):
             raise ValueError("需先处理失效的上游或已耗尽的预算。")
         reason = _text(payload, "reason")
         extra, inputs = task["extra"], task["inputs"]
+        roots = task.get("output_dirs", [])
     else:
         if key not in view["ready"]:
             raise ValueError(view["unmet"].get(key, "结果已经验收，可复用。"))
         reason = ""
+        if key == "solve" or key.startswith(("solve.", "solve_and_plot.")):
+            from . import source_audit, design
+            spec = read_json(_meta(ws,"writing_spec.json"))
+            if source_audit.active(spec["intake"]):
+                review = design.assess(ws,spec,{})
+                if not review["ok"] or not review.get("frozen"):
+                    raise ValueError(f"先核对与冻结逐问设计 {review['findings']}")
         extra = _paths(ws, payload, "outputs")
+        roots = _paths(ws, payload, "output_dirs")
+        for root in roots:
+            target = local(ws, root)
+            if (not re.fullmatch(r"(?:results|code|figures|plot_data)/.+", root)
+                    or (target.exists() and not target.is_dir())):
+                raise ValueError("分问输出目录应为 results、code、figures 或 plot_data 下的子目录。")
         inputs = _fingerprints(ws, _paths(ws, payload, "inputs"), {})
     outputs = list(dict.fromkeys(rule["outputs"] + extra))
-    for name in outputs:
+    for name in outputs + roots:
         local(ws, name)
         if name.split("/")[0].lower() in ("data", "user_data", "_utils", "_templates"):
             raise ValueError(f"只读目录不能登记为产物 {name}。")
@@ -449,27 +519,95 @@ def _claim(ws, state, model, key, payload, transfer=False):
         if other == key:
             continue
         if (model["policy"]["max_parallel"] > 1 and rec.get("owner") == owner
-                and other in rule["depends_on"] and key in ("review", "critic", "validation")):
+                and other in rule["depends_on"] and (key in ("review", "independent_review", "critic", "validation") or key.startswith("result_critique."))):
             raise ValueError("独立审查应由不同于上游作者的角色认领。")
-        reserved = model["tasks"][other]["outputs"] + rec.get("extra", [])
+        reserved = model["tasks"][other]["outputs"] + rec.get("extra", []) + rec.get("output_dirs", [])
         if rec["status"] == "running" and any(_intersects(p, q) for p in inputs for q in reserved):
             raise ValueError(f"输入正在由 {other} 写入。")
         if rec["status"] in ("running", "done", "awaiting_approval"):
             reserved = list(set(reserved) | rec.get("files", {}).keys() | rec.get("inputs", {}).keys())
-        if any(_intersects(p, q) for p in outputs for q in reserved):
+        if any(_intersects(p, q) for p in outputs + roots for q in reserved):
             raise ValueError(f"产物路径与 {other} 冲突。")
     if key == "compile":
         checks.before_compile(ws, read_json(_meta(ws, "writing_spec.json")))
     if transfer:
         _stop(task, reason)
-    updated = {"status": "running", "contract": rule["contract"], "owner": owner, "lease": uuid4().hex,
-               "extra": extra, "inputs": inputs, "started_at": _now(), "started_epoch": time.time(),
-               "attempts": task["attempts"] + 1, "history": task.get("history", []),
+    updated = {"status": "running", "fingerprint_version":2, "contract": rule["contract"], "owner": owner, "lease": uuid4().hex,
+               "extra": extra, "inputs": inputs, "output_dirs": roots, "started_at": _now(), "started_epoch": time.time(),
+               "attempts": task["attempts"] + 1, "history": task.get("history", []), "revisions":task.get("revisions",[]),
                "duration_seconds": task["duration_seconds"]}
+    delegated = task.get("delegated",False) if transfer else payload.get("delegated",False)
+    if type(delegated) is not bool or (delegated and model["policy"]["subagent_mode"]=="off"):
+        raise ValueError("未允许分派专职任务。")
+    updated["delegated"]=delegated
     updated["source_hash"] = _reference_hash(read_json(_meta(ws,"writing_spec.json")),key)
     state["tasks"][key] = updated
-    return {"ok": True, "lease": updated["lease"], "task": key, "owner": owner,
-            "outputs": outputs, "read_only_inputs": list(inputs), "acceptance": rule["acceptance"]}
+    from . import private_kb
+    skip = payload.get("skip_preferences", [])
+    if not isinstance(skip,list) or any(not isinstance(entry,str) or entry not in private_kb.PREFERENCES for entry in skip):
+        raise ValueError("临时覆盖请用 skip_preferences 指定本次不应用的偏好列表。")
+    notes = []
+    if rule["role"]!="reviewer" and _meta(ws,"local_kb/index.json").is_file():
+        try:
+            notes = private_kb.hints(ws,key.split(".")[0],skip=skip)
+        except (OSError, ValueError, TypeError, KeyError):
+            notes = [{"notice":"私有知识不可用，按已确认的当前需求继续。"}]
+    from . import coordination
+    if key=="writing":
+        from . import writing_reference
+        notes.append({"composition":writing_reference.composition_for(ws,read_json(_meta(ws,"writing_spec.json"))["intake"])})
+    if key=="modeling":
+        from . import precedents
+        a=read_json(_meta(ws,"writing_spec.json"))["intake"]
+        if a.get("prior_strategy") in ("scout","matrix"):
+            notes.append({"precedents":precedents.status(ws,a)})
+    packet=coordination.context(ws,read_json(_meta(ws,"writing_spec.json")),model,state,key) if delegated else None
+    if delegated:
+        updated["packet_sha256"]=digest(packet)
+    return {"ok": True, "preferences":notes, "lease": updated["lease"],
+            **({"packet":packet,"packet_sha256":updated["packet_sha256"],
+                "return_receipt":"complete 时原样附回 packet_sha256 和本次 summary。",
+                "return_schema":coordination.FORMAT} if delegated else {}), "task": key, "owner": owner,
+            "staging": ".mh/staging/" + updated["lease"], "output_dirs": roots,
+            "outputs": outputs, "read_only_inputs": list(inputs), "acceptance": rule["acceptance"],
+            "hint": _guidance(rule), "complete_with": {"task": key, "owner": owner, "lease": updated["lease"]}}
+
+
+def _publish(ws, task, rule, payload):
+    """Commit staged bytes under the state lock. Stopped workers cannot publish."""
+    import hashlib
+    if (task["status"] != "running" or task.get("blocked_reason")
+            or _text(payload, "owner") != task["owner"] or _text(payload, "lease") != task["lease"]):
+        raise ValueError("任务已停止、受阻或已交接，不能发布产物。")
+    target = local(ws, _text(payload, "path"))
+    name = target.relative_to(ws).as_posix()
+    if (name not in rule["outputs"] + task["extra"]
+            and not any(name.startswith(root + "/") for root in task.get("output_dirs", []))):
+        raise ValueError("目标文件未在本次租约中预留。")
+    source = local(ws, f'.mh/staging/{task["lease"]}/{name}', internal=True)
+    expected = _text(payload, "sha256").lower()
+    if not source.is_file() or not source.stat().st_size or not re.fullmatch("[0-9a-f]{64}", expected):
+        raise ValueError("需提供非空暂存文件与 SHA-256。")
+    target.parent.mkdir(exist_ok=True, parents=True)
+    digest = hashlib.sha256()
+    temp = None
+    try:
+        # Snapshot bytes: never rename a file the previous writer might still have open.
+        with source.open("rb") as src, tempfile.NamedTemporaryFile(dir=ws/".mh", delete=False) as stream:
+            temp = Path(stream.name)
+            for block in iter(lambda: src.read(1024 * 1024), b""):
+                stream.write(block)
+                digest.update(block)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if digest.hexdigest() != expected:
+            raise ValueError("暂存文件摘要不符，原产物未变。")
+        temp.replace(local(ws, name))
+    finally:
+        if temp:
+            temp.unlink(missing_ok=True)
+    task.setdefault("published", {})[name] = expected
+    return {"ok": True, "task": rule["id"], "path": name, "sha256": expected}
 
 
 def _stop(task, reason):
@@ -508,6 +646,11 @@ def _complete(ws, spec, state, model, key, payload, action):
         return {"ok": True, "task": key, "status": "failed", "reason": reason}
     if action == "build" and key != "compile":
         raise ValueError("只有 compile 任务可以调用 build。")
+    # A mismatched return is not an attempt at accepting this task. Check
+    # the receipt before compiling, mutating state or revoking a live lease.
+    if task.get("delegated") and (not task.get("packet_sha256") or
+                                  payload.get("packet_sha256")!=task["packet_sha256"]):
+        raise ValueError("本次摘要回传的任务切片与领取时不一致。检查 packet_sha256 后用原 lease 重发。")
     try:
         if task.get("blocked_reason"):
             raise ValueError(task["blocked_reason"])
@@ -515,6 +658,8 @@ def _complete(ws, spec, state, model, key, payload, action):
             checks.build(ws, spec)
         files = sorted(_gather(ws, rule, spec, state))
         before = _fingerprints(ws, files, {})
+        if any(f not in before or fingerprint(local(ws, f)) != h for f, h in task.get("published", {}).items()):
+            raise ValueError("暂存发布后文件已被改动。")
         if key == "writing":
             task["layout_digests"] = {f: _layout_digest(local(ws, f)) for f in files
                                       if f.startswith("paper/") and f.endswith(".tex")}
@@ -523,7 +668,26 @@ def _complete(ws, spec, state, model, key, payload, action):
             if revisions and any(local(ws, row["file"]).stat().st_mtime_ns >
                                  local(ws, "paper/main.pdf").stat().st_mtime_ns for row in revisions):
                 raise ValueError("版式调整后请重新编译论文，当前 PDF 早于 TeX 修改。")
+        if task.get("delegated") or "summary" in payload:
+            from .coordination import summarize
+            from .startup import proof_only
+            task["summary"] = summarize(ws,rule,payload.get("summary"),files,theory=proof_only(spec["intake"]))
+            task["summary_sha256"]=digest(task["summary"])
         report = checks.verify(ws, spec, rule, files)
+        if key.startswith("proposal_card."):
+            requested = {name.casefold() for name in report["investigation"]["reserved"]}
+            for other, rec in state["tasks"].items():
+                if other!=key and other.startswith("proposal_card.") and rec["status"] in ("awaiting_approval","done"):
+                    existing=rec["checks"]["investigation"]["reserved"]
+                    if requested.intersection(f.casefold() for f in existing):
+                        raise ValueError(f"图名已由 {other} 保留。")
+        if key.startswith("solve_and_plot."):
+            for other,rec in state["tasks"].items():
+                if other==key or not other.startswith("solve_and_plot.") or rec["status"] not in ("running","done"):
+                    continue
+                overlap = set(files).intersection(set(rec.get("files",{})) | set(rec.get("extra",[])))
+                if any(f.startswith(("results/","figures/")) for f in overlap):
+                    raise ValueError("另一分问已认领输出，请使用独立文件。")
         if _fingerprints(ws, files, {}) != before:
             raise ValueError("检查期间产物发生变化，请重新验收。")
         if rule["stage"] or key == "delivery":
@@ -533,19 +697,63 @@ def _complete(ws, spec, state, model, key, payload, action):
         if key == "figures":
             selection = _meta(ws, "figure_variants.json")
             task["selection"] = fingerprint(selection) if selection.is_file() else ""
+            review = _meta(ws,"figure_review.json")
+            task["figure_review"] = fingerprint(review) if review.is_file() else ""
         if key == "analysis":
             state["dag"] = report.get("dag", {})
         _stop(task, "")
         status = "awaiting_approval" if rule["requires_approval"] else "done"
         task.update(status=status, verified_at=_now(), files=before, checks=report,
                     reason="等待用户确认。" if status == "awaiting_approval" else "")
-        return {"ok": True, "task": key, "status": status, "checks": report}
+        result={"ok": True, "task": key, "status": status, "checks": report}
+        if task.get("summary_sha256"):
+            result.update(summary_sha256=task["summary_sha256"],integrated=status=="done")
+        return result
     except (ValueError, OSError, RuntimeError, TypeError, AttributeError, KeyError,
             checks.zipfile.BadZipFile, ImportError) as exc:
         reason = str(exc)[:1600] or type(exc).__name__
         _stop(task, reason)
         task.update(status="failed", reason=reason)
         return {"ok": False, "task": key, "status": "failed", "error": reason}
+
+
+def _cycle(ws, state, model, key, payload, action):
+    from . import co_research
+    task = state["tasks"][key]
+    if (task["status"]!="running" or task.get("blocked_reason") or task["owner"]!=_text(payload,"owner")
+            or task["lease"]!=_text(payload,"lease")):
+        raise ValueError("请先领取当前分问任务。")
+    phase,_,sub=key.partition(".")
+    rule=model["tasks"][key]
+    if action=="transfer":
+        if phase!="solve_and_plot":
+            raise ValueError("transfer 仅用于本问求解任务。")
+        from .co_transfer import assemble
+        return assemble(ws,task,rule,payload,read_json(_meta(ws,"writing_spec.json"))["intake"])
+    if action=="probe":
+        if phase!="micro_eda":
+            raise ValueError("probe 仅用于已认领的 micro_eda。")
+        result={"ok":True, "upstream":co_research.upstream(ws,rule["settings"])}
+        if "input" in payload:
+            result["summary"]=co_research.probe(ws, rule["settings"], payload["input"])
+        return result
+    if phase!="result_critique":
+        raise ValueError("仅在实算评议时可提出 revise。")
+    target=payload.get("target","solve_and_plot")
+    if target not in ("proposal_card","solve_and_plot"):
+        raise ValueError("返修目标为方案或求解。")
+    reason=_text(payload,"reason")
+    revisions=task.setdefault("revisions",[])
+    if len(revisions)>=2:
+        raise ValueError("两次针对性改进后仍存在问题。暂停并重新评估假设、独立验证集及研究范围。")
+    previous = state["tasks"]["solve_and_plot."+sub]
+    revisions.append({"reason":reason,"target":target,"at":_now(),"files":dict(previous["files"])})
+    _stop(task,reason)
+    task.update(status="pending",reason=reason)
+    _stale(previous,reason)
+    if target=="proposal_card":
+        _stale(state["tasks"][target+"."+sub],reason)
+    return {"ok":True,"returned_to":target+"."+sub,"revision_count":len(revisions)}
 
 
 def _run(ws, action, payload):
@@ -574,12 +782,26 @@ def _run(ws, action, payload):
         return {"ok": True, "plan_id": model["id"], "task_count": len(model["tasks"]),
                 "revision": state["revision"], "plan": ".mh/execution_plan.json"}
     _refresh(ws, spec, state, model)
+    if action == "context":
+        from .coordination import context
+        return context(ws,spec,model,state,payload.get("task"),return_task=payload.get("return_task"),
+                       question_field=payload.get("question_field"))
     if action in ("status", "audit"):
         if action == "audit" and read_json(_meta(ws, "execution_plan.json")) != model:
             raise ValueError("execution_plan.json 与已确认配置不符，请检查后执行 resume。")
         result = _status(state, model, action == "audit")
+        result["next_steps"] = [{"task":k,"purpose":model["tasks"][k]["acceptance"],
+                                 "outputs":model["tasks"][k]["outputs"], "hint":_guidance(model["tasks"][k])} for k in result["ready"]]
+        result["awaiting_confirmation"] = [k for k,v in result["tasks"].items()
+                                             if v["status"]=="awaiting_approval"]
         if action == "audit":
             result["evidence"] = checks.audit_evidence(ws, spec)
+            if "research_complete" in result["evidence"]:
+                result["research_complete"] = result["evidence"]["research_complete"]
+                result["conclusion_scope"] = ("已核对约定的结论证据" if result["research_complete"]
+                                              else "仅交付限定结果。存在未验证的目标，请查看 research_decisions 及 sources。")
+            result["deliverables"] = sorted(set().union(*(set(t.get("files",{})) for k,t in
+                result["tasks"].items() if k in ("writing","compile","delivery","figures") and t["status"]=="done")))
             if not result["evidence"]["ok"]:
                 result.update(ok=False, finished=False, error="交付证据未通过检查，请核对 evidence 与 unmet。")
         return result
@@ -597,6 +819,10 @@ def _run(ws, action, payload):
         raise ValueError(f"未知任务 {key}。请根据 status 中的任务编号执行。")
     if action in ("claim", "takeover"):
         result = _claim(ws, state, model, key, payload, action == "takeover")
+    elif action in ("probe","revise","transfer"):
+        result = _cycle(ws, state, model, key, payload, action)
+    elif action == "publish":
+        result = _publish(ws, state["tasks"][key], model["tasks"][key], payload)
     elif action == "approve":
         _approve(ws, state, model, key, payload)
         result = {"ok": True, "task": key, "status": "done"}
@@ -607,6 +833,9 @@ def _run(ws, action, payload):
             _align(state, model)
     _save(ws, state, model, action, key, result.get("error") or result.get("reason") or "")
     result["ready"] = _status(state, model)["ready"]
+    if result.get("ok") is False:
+        result.update(code="verification_failed",retryable=True,
+                      recovery="失败已记录。按检查明细修正，在 ready 后重新领取，保留旧实验。")
     return result
 
 
@@ -621,9 +850,12 @@ def run(workspace: Path, action: str, payload: dict | None = None) -> dict[str, 
         if not ws.is_dir() or ws.is_symlink() or (getattr(ws.lstat(),"st_file_attributes",0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
             raise ValueError("工作区目录不存在或已重定向。")
         ws = ws.resolve()
+        if action == "build_status":
+            from . import tex_jobs
+            return tex_jobs.status(ws, (payload or {}).get("job_id"))
         if not _meta(ws, "writing_spec.json").is_file():
             raise ValueError("工作区没有已确认的 writing_spec.json。")
-        if action in ("status", "audit"):
+        if action in ("status", "audit", "context"):
             return _run(ws, action, payload or {})
         if read_json(_meta(ws, "writing_spec.json")).get("intake", {}).get("confirmed") is not True:
             raise ValueError("尚未确认启动计划。")
@@ -632,7 +864,8 @@ def run(workspace: Path, action: str, payload: dict | None = None) -> dict[str, 
     except BlockingIOError:
         return {"ok": False, "error": "另一执行者正在更新调度记录，请稍后重试。"}
     except (ValueError, OSError, RuntimeError, TypeError, AttributeError, KeyError, ImportError, OverflowError) as exc:
-        return {"ok": False, "error": str(exc) or type(exc).__name__}
+        return {"ok":False,"error":str(exc) or type(exc).__name__,"code":type(exc).__name__,
+                "action":str(action),"recovery":"先看 workflow status 的可领取任务、责任人及待确认项。状态损坏时用 resume。"}
 
 
 def initialize(workspace: Path) -> dict[str, Any]:

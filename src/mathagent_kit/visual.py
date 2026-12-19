@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import importlib.util
 import itertools
+
+from . import figure_argument
 import math
 import re
 from functools import lru_cache
@@ -19,8 +21,8 @@ from . import gallery, paths
 # Group IDs live in the recipe catalogue. These are ordered starting points,
 # not instructions to render every recommendation.
 PROFILE_GROUPS = {
-    "time_series": ("line", "prediction", "spacetime"),
-    "distribution": ("raincloud", "violin", "box", "beeswarm"),
+    "time_series": ("line", "prediction", "spacetime", "heatmap"),
+    "distribution": ("raincloud", "violin", "box", "beeswarm", "ridgeline"),
     "optimization": ("pareto_front", "parallel", "convergence"),
     "spatial": ("layer_map", "china_map", "world_map", "spatial_dot"),
     "field": ("heatmap", "surface", "spacetime"),
@@ -29,6 +31,13 @@ PROFILE_GROUPS = {
     "explanation": ("importance", "pdp"),
     "sensitivity": ("sensitivity", "surface"),
     "classification": ("roc", "confusion", "calibration"),
+    "regression": ("residual", "prediction", "scatter", "joint_density"),
+    "paired": ("paired", "dumbbell", "bland_altman"),
+    "network": ("network", "route", "sankey"),
+    "multivariate": ("pairplot", "parallel", "pca", "corr"),
+    "comparison": ("dumbbell", "dot_ci", "bar", "score_table"),
+    "composition": ("stacked_bar", "area", "ternary"),
+    "association": ("scatter", "joint_density", "corr"),
 }
 PALETTE_TAGS = {
     "nature": ("nature", "npg"),
@@ -44,18 +53,104 @@ _TEXT = {"type": "string", "minLength": 1}
 _CHARTS = {"type": "array", "minItems": 1, "uniqueItems": True, "items": _TEXT}
 _HEX = {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
 _FLAGS = ("irregular_time", "has_intervals", "includes_infeasible", "uses_rates",
-          "causal_design", "ranges_justified", "has_probabilities")
+          "causal_design", "ranges_justified", "has_probabilities",
+          "has_replicates", "has_pairs", "has_time", "has_truth", "has_edges",
+          "has_grid", "has_outliers", "has_groups")
 PROFILE_SCHEMA = {
     "type": "object", "required": ["kind"], "additionalProperties": False,
     "properties": {
         "kind": {"type": "string", "enum": list(PROFILE_GROUPS)},
-        "min_group_n": _NUMERIC, "sample_size": _NUMERIC, "objectives": _NUMERIC,
+        "min_group_n": _NUMERIC, "sample_size": _NUMERIC, "objectives": _NUMERIC, "dimensions": _NUMERIC,
         "minority_fraction": {"type": "number", "minimum": 0, "maximum": 0.5},
         "coordinate_system": _TEXT,
         **{key: {"type": "boolean"} for key in _FLAGS},
     },
 }
+_BRIEF_TEXT = "x y x_end y_end group time pair weight facet actual predicted lower upper denominator numerator response threshold_source chart intent interval_kind x_scale".split()
+BRIEF_SCHEMA = {"type":"object","additionalProperties":False,"properties":{
+    "evidence": figure_argument.SCHEMA,
+    **{k:_TEXT for k in _BRIEF_TEXT}, "row_kind":{"enum":["observations"]}, "monthly":{"type":"boolean"},
+    "offsets":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":True,
+               "items":{"type":"integer","minimum":1,"maximum":2**53}},
+    "cadence":{"enum":["year","quarter","month","week","day","hour"]},
+    "threshold":{"type":"number"}, "sense":{"enum":["<=",">="]},
+    "width_mm":{"type":"number","minimum":55,"maximum":250},
+    "directions":{"type":"array","minItems":2,"maxItems":2,"items":{"enum":["min","max"]}},
+    "columns":_CHARTS, "acknowledge_risks":_CHARTS, "order":{"type":"array","minItems":1,"uniqueItems":True,
+                              "items":{"type":["number","string"]}},
+    "color_order":{"type":"object","additionalProperties":{"type":"integer","minimum":0}},
+    **{k:{"type":"object","additionalProperties":_TEXT} for k in ("units","labels")},
+}}
+
+
+def normalize_brief(value):
+    if not isinstance(value,dict) or value.keys()-BRIEF_SCHEMA["properties"].keys():
+        raise ValueError("brief 只能包含变量角色、单位、版面与统计约定。")
+    for key,item in value.items():
+        if key == "evidence":
+            figure_argument.validate(item)
+        if key in _BRIEF_TEXT:
+            _text(item,key)
+        if key in ("units","labels","color_order"):
+            if not isinstance(item,dict):
+                raise ValueError(f"{key} 应为映射。")
+            for col,v in item.items():
+                _text(col,key)
+                if key=="color_order":
+                    if type(v) is not int or v<0:
+                        raise ValueError("color_order 使用从 0 开始的色板索引。")
+                else:
+                    _text(v,key)
+            if key=="color_order" and len(set(item.values()))!=len(item):
+                raise ValueError("不同类别的固定颜色下标不能重复。")
+        if key=="width_mm" and (type(item) not in (int,float) or not 55<=item<=250):
+            raise ValueError("请提供 55–250 mm 的印刷宽度。")
+        if key=="monthly" and type(item) is not bool:
+            raise ValueError("monthly 须为布尔值。")
+        if key=="x_scale" and item not in ("linear","log"):
+            raise ValueError("自动横轴只支持 linear 或 log。")
+        if key=="directions" and (not isinstance(item,list) or len(item)!=2 or any(d not in ("min","max") for d in item)):
+            raise ValueError("directions 需要两个 min 或 max。")
+        if key in ("order","columns","acknowledge_risks"):
+            if not isinstance(item,list) or not item or len(set(map(str,item)))!=len(item):
+                raise ValueError(f"{key} 需给出互不重复的值。")
+            for part in item:
+                if key!="order" or type(part) not in (float,int) or not math.isfinite(part):
+                    _text(part,key)
+    if "cadence" in value and (value["cadence"] not in BRIEF_SCHEMA["properties"]["cadence"]["enum"]
+                               or not value.get("time")):
+        raise ValueError("cadence 需指定 time，并按日历选择年、季、月、周、日或小时。")
+    if "offsets" in value:
+        offsets = value["offsets"]
+        if (not isinstance(offsets,list) or not 1 <= len(offsets) <= 32
+                or any(type(h) is not int or not 1 <= h <= 2**53 for h in offsets)
+                or len(set(offsets)) != len(offsets) or not value.get("y")
+                or bool(value.get("time")) == bool(value.get("x"))):
+            raise ValueError("offsets 需要 1–32 个不同的正整数间隔，以及 time 或 x 中的一项和 y。")
+    if "row_kind" in value and (value["row_kind"] != "observations" or "x_end" in value or "y_end" in value):
+        raise ValueError("row_kind=observations 仅用于核实后排除区间行，不能同时指定区段端点。")
+    if "x_end" in value or "y_end" in value:
+        if not all(value.get(k) for k in ("x","x_end","y","y_end")):
+            raise ValueError("区段需要 x、x_end、y、y_end 四个端点列。")
+        if set(value).intersection({"group","facet","weight","response","denominator","directions","time","threshold","pair","actual","predicted","lower","upper"}):
+            raise ValueError("端点表仅表示单个分段函数，其余情景请分开咨询。")
+    threshold_keys = {"threshold", "threshold_source", "sense"}
+    if threshold_keys.intersection(value):
+        threshold = value.get("threshold")
+        if type(threshold) is int and abs(threshold) > 2**53:
+            raise ValueError("整数判据超出浮点精确范围，请先等价换算或使用精确算术。")
+        if (type(threshold) not in (int,float) or not math.isfinite(threshold)
+                or value.get("sense") not in ("<=",">=") or not value.get("threshold_source")):
+            raise ValueError("需给出有限 threshold、来源 threshold_source 与达标方向 sense (<= 或 >=)。")
+        if not (value.get("response") or value.get("y") or (value.get("actual") and value.get("predicted"))):
+            raise ValueError("请指出判定达标的 response、y 或 actual/predicted。")
+    if value.get("numerator") and (not value.get("denominator") or not value.get("y")):
+        raise ValueError("核对分子需同时指定比值 y 与 denominator。")
+    return dict(value)
+
+
 _FIGURE_FIELDS = {
+    "brief": BRIEF_SCHEMA,
     "variants": _NUMERIC, "types": _CHARTS, "series_count": _NUMERIC,
     "data_source": _TEXT, "purpose": _TEXT, "paper_location": _TEXT,
     "data_profile": PROFILE_SCHEMA,
@@ -94,13 +189,13 @@ def _text(value: Any, key: str) -> str:
 
 def _profile(raw: Any) -> dict:
     if not isinstance(raw, dict) or set(raw) - PROFILE_SCHEMA["properties"].keys():
-        raise ValueError("请按 data_profile 的可选字段提供数据结构。")
+        raise ValueError("data_profile 只接收数据特征，例如 kind、sample_size、dimensions。真实表请用 figure studio consult。")
     if not isinstance(raw.get("kind"), str) or raw["kind"] not in PROFILE_GROUPS:
         raise ValueError(f"data_profile.kind 可选 {', '.join(PROFILE_GROUPS)}。")
     for key, value in raw.items():
         if key in _FLAGS and type(value) is not bool:
             raise ValueError(f"data_profile.{key} 只能为布尔值。")
-        if key in ("min_group_n", "sample_size", "objectives"):
+        if key in ("min_group_n", "sample_size", "objectives", "dimensions"):
             _positive(value, key)
         if key == "coordinate_system":
             _text(value, key)
@@ -132,6 +227,8 @@ def normalize_figures(value: Any) -> dict[str, dict]:
         if error or (types != ["auto"] and len(types) != count):
             raise ValueError(f"figures.{name}.types 必须与 variants 匹配且各不相同，也可使用 ['auto']。")
         resolved = {"variants": count, "types": types}
+        if "brief" in entry:
+            resolved["brief"] = normalize_brief(entry["brief"])
         for key in ("data_source", "purpose", "paper_location"):
             if key in entry:
                 resolved[key] = _text(entry[key], key)
@@ -177,13 +274,15 @@ def _suitability(profile: dict, labels: list[str]) -> dict:
     if kind == "time_series":
         if profile.get("irregular_time") is not False:
             notes.append("先核实采样间隔。若时间不等距，按实际日期定位并标记断点。")
-        if profile.get("has_intervals") is not True:
+        if profile.get("has_intervals") is True:
+            groups = ["prediction", "line", "horizon"]
+        else:
             groups.remove("prediction")
             notes.append("确认存在上下界列后再绘制置信带，缺少区间时先画观测折线。")
     elif kind == "distribution":
         minimum = profile.get("min_group_n", profile.get("sample_size"))
         if minimum is None or minimum < 10:
-            groups = ["beeswarm", "box"]
+            groups = ["beeswarm", "column_scatter", "box"]
             notes.append("各组样本量未核实或不足 10。小样本优先显示原始点，谨慎使用平滑密度。")
     elif kind == "optimization":
         if profile.get("objectives") == 1:
@@ -195,6 +294,14 @@ def _suitability(profile: dict, labels: list[str]) -> dict:
         notes.append("标明物理坐标、时间、单位和网格间距。非均匀网格按实际坐标绘制，分面比较统一色标。")
     elif kind == "matrix":
         notes.append("核对行列含义、排序和缺测位置。含正负值且有明确零点时可用以零为中心的发散色标。")
+    elif kind == "network":
+        notes.append("注明节点和边的来源、方向、阈值与孤立点。布局距离没有观测意义。")
+    elif kind == "paired":
+        notes.append("核对一一对应的观测标识与脱落样本。区分相关、变化和一致性。")
+    elif kind == "composition":
+        notes.append("核实构成总量、共同分母、缺项及各部分是否互斥。")
+    elif kind == "regression":
+        notes.append("用相同留出集显示残差、异方差或离群观测。未获得真值时不可检验准确度。")
     elif kind == "spatial":
         if not profile.get("coordinate_system"):
             notes.append("叠加空间图层前确认各层坐标系。")
@@ -211,6 +318,18 @@ def _suitability(profile: dict, labels: list[str]) -> dict:
         if profile.get("has_probabilities") is not True:
             groups = ["confusion"]
             notes.append("仅有硬标签时展示混淆矩阵。ROC 需要连续评分，校准曲线需要预测概率。")
+    if kind == "optimization" and profile.get("objectives", 0) > 2:
+        groups = ["parallel", "pareto_front", "convergence"]
+    if kind in {"field", "pde"} and profile.get("has_time"):
+        groups = ["spacetime", "heatmap", "surface"]
+    if kind == "comparison" and profile.get("has_pairs"):
+        groups = ["paired", "dumbbell", "bland_altman"]
+    if kind == "comparison" and (profile.get("has_intervals") or profile.get("has_replicates")):
+        groups = ["dot_ci", "forest", *groups]
+    if kind == "sensitivity" and profile.get("has_grid"):
+        groups = ["surface", "sensitivity"]
+    if kind == "association" and profile.get("sample_size", 0) >= 300:
+        groups = ["joint_density", "scatter", "corr"]
     records = gallery.by_id("recipes")
     for label in labels:
         if label == "auto":
@@ -330,9 +449,21 @@ def _image_suggestion(location: str, background: str) -> dict:
         return count
 
     xlines, ylines = rules(gray), rules(gray.transpose(Image.Transpose.TRANSPOSE))
+    # Reference geometry is a prompt for comparison, never a recovered data series.
+    box = gray.point(lambda v: 255 if v < 216 else 0).getbbox()
+    margins = [round(v,3) for v in (box[0]/gray.width,box[1]/gray.height,
+                                    1-box[2]/gray.width,1-box[3]/gray.height)] if box else []
+    ratio = round(rgb.width/rgb.height,2)
+    def similarity(key):
+        available = [tuple(bytes.fromhex(c[1:])) for c in gallery.renderer().PALETTES[key]]
+        return sum(min(math.dist(c,ref) for ref in available) for c in chromatic[:5])
+    nearest = sorted(gallery.renderer().PALETTES,key=similarity)[:3] if chromatic else []
     family = ("framed_journal" if xlines >= 3 and ylines >= 3 else
               "soft_grid" if xlines >= 3 else "clean_open")
     return {"figure_style": "academic", "figure_style_family": family, "colors": swatches,
+            "aspect_ratio":ratio, "ink_margins_ltrb":margins, "nearest_palettes":nearest,
+            "confirm":["哪些主色、强调色和线型需要保留？","保留构图比例或留白吗？实际栏宽以论文为准。",
+                       "哪些元素不要模仿？有无跨图必须同色的组别？"],
             "horizontal_rules": xlines, "vertical_rules": ylines,
             "note": "根据主色与长线条估计网格和版式。请用户核对后应用，不能据此推断字体或期刊规范。"}
 
@@ -364,6 +495,8 @@ def inspect_visual(*, reference_image: str = "", palette: str = "", colors: list
             suitability = _suitability(_profile(data_profile), chart_types or [])
             result["suitability"] = suitability
             result["warnings"].extend(suitability["warnings"])
+            from .figure_research import compare_designs
+            result["design_comparison"] = compare_designs(" ".join(chart_types or []), data_profile)
         if category:
             choices = list(PALETTE_TAGS[category])
             if category in ("nature", "science", "cell"):

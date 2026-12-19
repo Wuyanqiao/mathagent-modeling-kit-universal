@@ -13,10 +13,28 @@
 }
 ~~~
 
-CLI 可将该对象存为 verify.json 并运行 **mma evidence verify --payload verify.json**。失败时先记录反例与范围，回到原题排查。通过后查看 details 内的警告，核对输入文件的身份。需要多个检查可为同一问使用不同 id。换数据或脚本后用 trace 核对依赖，再重算旧记录。
+将上述对象保存为 verify.json 后运行 `mma evidence verify --payload verify.json`。需多个检查时使用不同编号，换数据或脚本后用 trace 核对失效范围。
+
+## 分层核对研究结论
+
+自适应设计先按 [研究设计](research.md) 冻结。verify 的 id 与预登记 checks 一致，inputs 包含该问 data 的路径。先看 verification_status 与 limits。计算可复核、结构成立、数据适用、结论得到支持、决策稳健属于不同层次。证据回执的 ok 仅表明执行成功。即使有反例，也要保留结果。
+
+| 检验 | 实际检查及限制 |
+|---|---|
+| sample_summary | 按样本复算统计量，核对来源表和样本代表性 |
+| heldout、alert_coverage | 独立留出及覆盖率、告警与错分交叉，另核对校准样本、分组、发布时间和漂移 |
+| zero_change | 输入相同时变化量应为零。还应提供真实变化的外部参照 |
+| common_support | 检查组间支撑域、删减样本的描述性差异，另查选择机制与因果路径 |
+| indicator_stability、allocation_rounding | 有效权重、重复指标、删项排名、取整膨胀、保底失活及最大余数并列结果范围 |
+| decision_stress | 对照每个方案的预算和信息等条件，计算机会成本、次优间隙和排序反转。固定因素与联合风险分开核对 |
+| structural_sensitivity | 对照每行实际变化与 vary 登记，找出跨阈值的扰动，检查关键因素漏测 |
+| derivation | 保留逐步证明、边界及反例检索，须由独立读者复核。可形式化时用 proof_certificate |
+
+在 `results/validation.json` 的 `subproblems.qN.research` 给出 status、result（结论文件的相对路径）、claim（该文件中的原句）、boundary、evidence（全部预登记核验编号）。status 可用 supported、negative、partial、inconclusive。部分或证据不足的结果写 missing。核验结果与论文数字用 bind、claim 绑定，明确哪些仅是局部现象、建议性试验或需要人工核实的假设。交付前用 design 的 final 模式复验，只报告系统实际检查的范围。
 
 | 任务 | 适用的复核 | 审稿人仍需核对 |
-|---|---|---|
+|---|---|---|| 灵敏度与稳健性 | sensitivity 必须提供 OAT 或全局指标，并在正式交付启用 strict 门禁时同时登记条件扰动、逐期删除或等价压力结果。逐年删留出只表示评分样本删除，必须写清后续历史是否仍可用 | 删除规则、发布时点、修订值、阈值来源和是否重新估计参数。一个最小值不能替代逐期结果表 |
+
 | 反演 | inverse_fit 对前 fit_count 条观测按 sigma 加权，在参数边界内拟合，剩余观测只验证。需要 NumPy 和 SciPy | 灵敏度矩阵病态、测量噪声及物理边界。局部可识别性无法保证全局唯一 |
 | 移动控制体 | moving_balance 以 x^dimension/dimension 为体积坐标，逐格核对扫掠量、面通量与源项 | 确认通量方向、参考系、时间积分及绝对物理体积的比例常数 |
 | 在线搜索 | mission_replay 回放移动、扇区观测、行动与截止条件，核对全部目标 | 仅限本地几何场景。不得代替协议执行或平台日志 |

@@ -132,7 +132,7 @@ def _score_weighted(tokens: list[str], weighted_fields: list[tuple[float, str]])
 
 def recipe_requires_multipanel(item: dict[str, Any]) -> bool:
     """Shared single-panel exclusion for the checklist and recommendations."""
-    return item.get("group") in ("multi_panel", "pairplot") or bool(re.search(
+    return item.get("multipanel") is True or item.get("group") in ("multi_panel", "pairplot") or bool(re.search(
         r"[多双二三四]面板|[双二三四]联|边际分布|边际图|分面|multi[- ]?panel|triplet|faceted",
         f"{item.get('name', '')} {item.get('en', '')}", re.I,
     ))
@@ -202,7 +202,37 @@ def search_recipes(
             # Slight boost for runnable code availability so runnable recipes rank first
             scored.append((sc + (0.25 if code_avail else 0.0), code_avail, item))
 
-    scored.sort(key=lambda x: (selected.get(x[2]["recipe"], 0), -x[0], not x[1], x[2]["recipe"]))
+    # A pin is a contract. Otherwise keep lexical relevance and use reviewed
+    # examples to resolve ties, without the old alphabetical category bias.
+    tier = {"representative": 0, "alternative": 1, "conditional": 2}
+    scored.sort(key=lambda x: (selected.get(x[2]["recipe"], 0), -x[0], not x[1],
+                               tier.get(x[2].get("selection"), 1)))
+    if not selected and not exact and not group_low:
+        # Give each equally relevant family a turn before showing near copies.
+        from itertools import groupby
+        ranked = []
+        for _, bucket in groupby(scored, key=lambda x: x[0]):
+            seen, first, more = set(), [], []
+            for candidate in bucket:
+                family = candidate[2]["group"]
+                (more if family in seen else first).append(candidate)
+                seen.add(family)
+            # No query means discovery. A short first page should expose
+            # different research goals and sources without favoring #1..#12.
+            if not query.strip():
+                goals, sources = {}, {}
+                while first:
+                    top = min(first, key=lambda x: (tier.get(x[2].get("selection"), 1),
+                                                     goals.get(x[2]["fit"], 0),
+                                                     sources.get(x[2]["category"], 0)))
+                    ranked.append(top)
+                    first.remove(top)
+                    for counter, field in ((goals, "fit"), (sources, "category")):
+                        key = top[2][field]
+                        counter[key] = counter.get(key, 0) + 1
+            ranked.extend(first)
+            ranked.extend(more)
+        scored = ranked
     out = []
     for sc, code_avail, item in scored[:max(1, limit) if limit is not None else None]:
         recipe_ref = str(item.get("recipe", ""))
@@ -221,6 +251,8 @@ def search_recipes(
             "fit": item.get("fit", ""),
             "when": item.get("when", ""),
             "needs": item.get("needs", ""),
+            "selection": item.get("selection", "unreviewed"),
+            "caution": item.get("caution", ""),
             "score": round(sc, 3),
             "code_available": code_avail,
             "thumb_path": str(thumb) if thumb.is_file() else None,
@@ -300,9 +332,14 @@ def get_recipe_code(category: str, number: int | str) -> dict[str, Any]:
             "available_in_category": headers[:40],
         }
     thumb = paths.RECIPE_GALLERY_DIR / "thumb" / f"{cat}-{num_str}.webp"
+    from . import gallery
+    meta = gallery.by_id("recipes").get(f"{cat} #{num_str}", {})
     return {
         "ok": True,
         "recipe": f"{cat} #{num_str}",
+        "selection": meta.get("selection", "unreviewed"),
+        "caution": meta.get("caution", ""),
+        "needs": meta.get("needs", ""),
         **recipe_example_info(f"{cat} #{num_str}"),
         "source_file": str(fpath),
         "thumb_path": str(thumb) if thumb.is_file() else None,
@@ -1318,7 +1355,7 @@ def _rendering_plan(spec: dict[str, Any] | None, figure_name: str = "", workspac
         if key.startswith("figure_") or key in (
             "variant_targets", "diagram_engine", "diagram_style", "flow_per_problem", "editable_pptx",
             "ai_diagram_opt_in", "vision_qc_mode", "diagram_palette", "diagram_templates",
-            "illustration_style", "journal_profile", "reference_domain", "reference_ids",
+            "illustration_style", "journal_profile", "visual_profile", "reference_domain", "reference_ids",
         )
     }
     count = prefs.get("figure_variants", 1)
@@ -1462,7 +1499,7 @@ def plan_figure_pack(
     workspace: Path | None = None,
 ) -> dict[str, Any]:
     """One-stop figure router: returns triplet blueprint, recipes, CNS playbooks, templates & audited palette."""
-    from . import visual
+    from . import visual, figure_research
 
     t_type = (task_type or "").strip().lower()
     if t_type not in _TASK_TYPE_RULES:
@@ -1529,18 +1566,25 @@ def plan_figure_pack(
         data_profile=target.get("data_profile"), series_count=target.get("series_count"),
         background="#F7F8FA" if plan.get("figure_style_custom", {}).get("bg") == "graytint" else "#FFFFFF",
     )
+    review.pop("design_comparison", None)  # The project-aware comparison below supersedes open browsing.
     if plan.get("journal_width_in") and plan["journal_width_in"] < plan["requested_journal_width_in"]:
         review.setdefault("warnings", []).append(
             f"期刊目标宽度 {plan['requested_journal_width_in']:.3f} in 超出版心，"
             f"按当前可用栏宽 {plan['journal_width_in']:.3f} in 估计插图字号。")
+    # Reason over the entire eligible catalogue and compare on paper only.
+    # The existing recipes field still respects the number of user-authorized renders.
+    comparison = figure_research.compare_designs(
+        " ".join(dict.fromkeys([query, target.get("purpose", "")])).strip(),
+        target.get("data_profile"), workspace=workspace, limit=max(5, plan["figure_variants"]),
+    )
     if figure_name:
         manifest = f"- {figure_name} — {target.get('purpose', query)}"
         if plan["figure_types"] == ["auto"]:
-            recommended = review.get("suitability", {}).get("recommended_groups", [])
-            if recommended:
-                # Retain explicit filters on the entire collection, then rank by fit.
-                pool = search_recipes("", workspace=workspace, code_only=True, limit=None)["items"]
-                recipes_list = [r for key in recommended for r in pool if r["group"] == key] + recipes_list
+            if not plan.get("figure_recipes") and not re.fullmatch(r"[A-Za-z]+ #\d+", query.strip()):
+                pool = {r["recipe"]: r for r in search_recipes("", workspace=workspace,
+                                                              code_only=True, limit=None)["items"]}
+                ranked = [pool[item["recipe"]] for item in comparison["candidates"]]
+                recipes_list = ranked if target.get("data_profile") else ranked + recipes_list
             chosen = {}
             for row in recipes_list:
                 chosen.setdefault(row["group"], row)
@@ -1575,6 +1619,8 @@ def plan_figure_pack(
         }
 
     unresolved = {"figure_types": missing_types} if missing_types else {}
+    if figure_name and target.get("data_profile") and not recipes_list:
+        unresolved["data_profile"] = "当前数据条件没有可核验的适配图型。请检查候选排除原因或改用表格。"
     for field, key, records in (
         ("figure_recipes", "recipe", recipes_list),
         ("figure_groups", "group", recipes_list),
@@ -1594,19 +1640,25 @@ def plan_figure_pack(
         unresolved["recipe_filters"] = "No recipe matches the confirmed types, layout, groups and purposes."
     detail = " · ".join(f"{key} = {', '.join(value) if isinstance(value, list) else value}"
                         for key, value in unresolved.items())
+    from . import figure_argument
+    requested_triplet = plan.get("figure_roles") in ("triplet_required","triplet_plus_eda")
     return {
         "ok": not unresolved,
+        "evidence_planning": {"roles": figure_argument.ROLES, "required_triplet": requested_triplet,
+                              "guide": "先 consult 回查原记录、基准与反例。只画能改变判断的面板。三联配方仅为示例，除非确认单明确要求。"},
         **({"error": f"Some confirmed selections are unavailable or incompatible. {detail}",
             "unresolved_selections": unresolved} if unresolved else {}),
         "query": query,
         "rendering_plan": plan,
         "visual_check": review,
+        "design_comparison": comparison,
         "detected_task_type": t_type,
         "detected_discipline": disc,
         "triplet_blueprint": {
             "recommended_composite_recipe": triplet_ref,
             "roles": roles,
-            "manifest_hint": manifest,
+            "manifest_hint": (manifest if figure_name or plan["figures"] or requested_triplet
+                              else "根据读者问题逐图填写，图表和面板均无数量下限。"),
         },
         "recipes": recipes_list,
         "selected_references": references,

@@ -1,5 +1,7 @@
 # Paper Figure: Publication-Quality Figure Generation
 
+先读[科研制图实操](../../references/figure-studio.md)和[选图与分析价值核验](../../references/figure-selection.md)。用 menu 和 sample 先看合成样图，按用户指定的版式、色板、目标和逐图总数执行。真实结果表就绪后 consult，比较反例、适用性和替代方案。优先使用可直接回答问题的分析设计，或以机制和数据约束为依据原创建图。按[原创图实绘](../../references/original-figures.md)核对 support_checks 和 inventions。独立绘图加 standalone，原创建图调用 author.draw，内置图用 render。仅已有项目的外部成图使用 proof。完成校样后，逐幅打开彩色和灰阶实图，修正后 accept，再用 figure review 登记。论文编译后用 page 核查落版。下文 gen_fig、配方脚本、预热和脚本检查仅适用于选用相应旧绘图脚本的情形。
+
 > 逐图计划优先。先核对 `.mh/figure_plan.json` 的 `figures`，按目标使用已确认的类型和总数。没有点名的目标只出一版。下文 `figure_variants` 与 `variant_targets` 只适用于没有逐图计划的旧项目。
 > **Startup Confirmation Gate & Cross-Agent Compatibility Note (MathAgent Modeling Kit)**:
 > - **Resumed initialized project**: First check `.mh/writing_spec.json`. If it exists with `intake.confirmed == true`, strictly follow the saved plan (`preset`, `figure_style`, `figure_palette`, `figure_language`, `figure_layout`, `figure_format`, `figure_types`, `figure_variants`, `variant_targets`, `ai_diagram_opt_in`, `vision_qc_mode`, `fast_mode`, etc.) without re-asking from scratch.
@@ -24,7 +26,7 @@ For each actual figure, record in `FIGURE_REPORT.md` its question/scenario, gene
 
 **配色作用域**：`diagram_style` / `MH_DIAGRAM_STYLE` 只约束流程图、架构图，不约束本步骤的数据图。数据图按 `.mh/writing_spec.json` 的 `intake.figure_palette` 和相应工作区标记取色。未指定数据色卡时保持工作区稳定默认配色；不得把“黑白流程图”或“灰度打印可辨认”解释成全部数据图灰阶。只有明确的数据图灰阶配置才允许统一灰度输出；中性文字、参考线、几何轮廓仍可合理使用黑灰色，不要求每张图必须彩色。不得自己添加“所有 RGB 通道必须相等”的验收项。
 
-`shared-scripts/plot_utils.py` is the **MANDATORY** style baseline. Every `gen_fig_*.py` script **MUST** begin with `from _utils.plot_utils import setup_style, save_fig, PALETTE, COLORS; setup_style()`.
+既有 gen_fig 脚本使用 `shared-scripts/plot_utils.py` 的 setup_style 和 save_fig。使用 plates 与 optics 时，直接沿用确认的 theme，避免二次布局。
 
 通过 `setup_style()` 读取开工确认的配色，使用 `PALETTE[n]` 或 `COLORS[...]` 引用颜色，避免硬编码覆盖用户选择。图内文字按 `figure_language` 生成，只有 `follow_preset` 跟随论文语言。
 
@@ -250,7 +252,7 @@ fi
 3. `figures/*_results.json` ≥ 1 个 但 `figures/fig_*.png/pdf` 全是 drawio 流程图 → 「核心数据图没生成」
 4. `prep_plot_data.py` 存在但 `gen_fig_*.py` 不存在 → 「数据准备完没真正画图」
 
-碰到上述任意一种 → **跳到 Step 3 强制为每组数据生成 gen_fig 脚本，逐个执行产出 PNG/PDF**。
+遇到缺图先核实数据和计划，走已确认的绘制路径。仅使用原配方脚本时按 Step 3 补齐 gen_fig。
 不允许靠"我已经有图了"来糊弄过去 — 数据图和流程图是两种东西，缺一不可。
 
 **⛔ 参数密集型题目必跑（题面参数 ≥ 20 时）：图脚本审计**
@@ -543,7 +545,7 @@ For each planned figure, create a Figure Type Audit Table. The "Chosen Type" sho
 
 One `gen_fig_xxx.py` script per figure, executed from workspace root. Each script starts with `_utils` initialization and `setup_style()` call.
 
-**MANDATORY**: Before writing each script, you MUST extract the matched recipe code using `get_recipe.py`. Copy its **structural chart grammar** as the starting point, then adapt it to the actual data. Do NOT write figure scripts from scratch. A recipe is a layout/type reference, not a decoration quota: gradient fills, KDE backgrounds, annotation boxes and layered effects are kept only when they encode data or materially improve comparison. Delete decorative layers that do not change what the reader can infer.
+用户指定配方时先用 get_recipe.py 取回并检查数据假设。允许从零构图。为每个面板写出一个独立可验证的判断，删除只起装饰作用的图层。
 
 **⛔ Subfigure 组合图实现（当 FIGURE_MANIFEST 标了 `[2-panel]` / `[4-panel]`）**：
 
@@ -917,7 +919,7 @@ $PYTHON _utils/figure_pdf_quality_check.py figures --paper paper
 <!-- MH-ONLY:data-fig-vision -->
 从 `.mh/writing_spec.json` 读取 `intake.vision_qc_mode`。所有模式执行本地确定性检查。`host_and_deterministic` 另由当前宿主直接看图，`deterministic_only` 跳过模型看图。仅在 `external_if_configured` 且 `mma config list` 显示 `[vision]` 已配置且启用时，才运行下面的外部视觉脚本和最终账本检查。外部模型不可用时回到宿主加本地检查，并如实说明。
 
-先跑下面这段**检测脚本**：每张数据图看一次，三种结论——✅ 通过；⛔ ISSUE（必须修）；⚠ 没审成（未配置视觉模型、服务不可用、空回复或看不懂的回复，记为"视觉审查未完成"，不阻断、不要为此改图或反复重试）：
+仅在用户已启用附加视觉服务时运行下列检测。服务不可用时保留未审状态。各图仍须在本地逐幅查看真实校样，无法查看时不得登记通过。
 
 ```bash
 # ⛔ 门 1：默认关。CLAUDE.md 无 MH_DATA_FIG_VISION=1 标记就整段跳过（一个字不打，静默）

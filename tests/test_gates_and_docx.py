@@ -26,7 +26,9 @@ def _make_sample_png(dest: Path) -> None:
 
 def test_code_gate_hard_blocks_bare_read_excel(tmp_path: Path):
     ws = tmp_path / "gate_code_ws"
-    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False)
+    # Exercise the original rc2 comparison contract independently of adaptive registration.
+    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False,
+        extra_intake={"baseline_strategy":"strict_arena","validation_plan":"cv_and_diagnostics"})
     (ws / "code" / "solve_q1.py").write_text(
         "import pandas as pd\ndf = pd.read_excel('data/a.xlsx')\n",
         encoding="utf-8",
@@ -49,8 +51,44 @@ def test_code_gate_hard_blocks_bare_read_excel(tmp_path: Path):
 
 def test_docx_export_with_math_table_image_and_compile_gate(tmp_path: Path):
     ws = tmp_path / "docx_ws"
-    init_confirmed_workspace(ws, preset="cumcm-docx", title="测试论文", copy_utils=False)
-    _make_sample_png(ws / "figures" / "fig_demo.png")
+    # Exercise the original rc2 comparison contract independently of adaptive registration.
+    init_confirmed_workspace(ws, preset="cumcm-docx", title="测试论文", copy_utils=False,
+        extra_intake={"baseline_strategy":"strict_arena","validation_plan":"cv_and_diagnostics"})
+    # The DOCX image must have an actual numerical source in a new workspace.
+    import runpy
+    from mathagent_kit import figure_research
+    (ws/"data/cost.csv").write_text("qty,cost\n"+"".join(f"{i},{12.5*i+0.25*(i-8)**2*10}\n"
+                                          for i in range(1,13)),encoding="utf8")
+    script=ws/"code/plot.py"
+    script.write_text("""from pathlib import Path
+import csv
+from matplotlib.figure import Figure
+root=Path(__file__).resolve().parents[1]
+with (root/'data/cost.csv').open() as f:
+    data=list(csv.DictReader(f))
+fig=Figure(figsize=(5,3),layout="constrained")
+ax=fig.subplots()
+ax.plot([int(r['qty']) for r in data],[float(r['cost']) for r in data],marker='o')
+ax.set(xlabel='Quantity',ylabel='Risk-adjusted cost')
+previous_canvas=fig.canvas
+fig.savefig(root/'figures/fig_demo.png',dpi=300)
+assert fig.canvas is previous_canvas
+""",encoding="utf8")
+    runpy.run_path(str(script))
+    assert figure_research.check_workspace(ws)["status"]=="fail"
+    from mathagent_kit import studio
+    sample = studio.run("proof", ws, {"figure":"fig_demo","width_mm":127})
+    assert sample["ok"], sample
+    accepted = studio.run("accept",ws,dict(figure="fig_demo",receipt=sample["receipt"],
+        proof_id=sample["proof_id"],observations=[dict(
+            readout="曲线先下降，在五、六件附近最低，再回升",grayscale="单条曲线有实心点，灰度不依靠色差",
+            value="展示同一目标函数在整数点上的曲率",limits="仅示给定成本参数下的十二个点")]))
+    assert accepted["ok"], accepted
+    figure_research.record_review(ws,"fig_demo",data="data/cost.csv",code="code/plot.py",
+        profile={"kind":"sensitivity"},chart="折线图",columns=["qty","cost"],
+        units="数量为件，成本为元",purpose="检查二次风险项如何改变总成本的最低点",
+        insight="数量为五或六时成本并列最低，偏离后成本上升",
+        alternative="仅列最优数值无法判断附近成本的曲率",readability="整数点标记，横纵轴标注成本和数量")
 
     md = """# 基于多目标优化的调度模型研究
 
@@ -107,7 +145,9 @@ $$
 
 def test_latex_writing_gate_passes_proper_args(tmp_path: Path):
     ws = tmp_path / "tex_ws"
-    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False)
+    # Exercise the original rc2 comparison contract independently of adaptive registration.
+    init_confirmed_workspace(ws, preset="cumcm", copy_utils=False,
+        extra_intake={"baseline_strategy":"strict_arena","validation_plan":"cv_and_diagnostics"})
     res = gates.run_gate("writing", ws)
     # modeling_tex_policy must NOT crash with argparse usage error (returncode 2 from argparse)
     mtp = next(c for c in res["checks"] if c["name"] == "modeling_tex_policy")

@@ -1,5 +1,7 @@
 # Competition Paper Compile & Compliance (Chinese)
 
+> 先看[赛事条款、论文论证与送审](../../references/publication.md)。按当届题面、官方条款、逐问研究设计和最终成稿核对。下文示范结构、强调方式、字数、图表数、工程文件名均为写作参考。不得据此添加无关内容、把内部记录列作论据或覆盖明确限制。
+
 > **开始前确认**
 > 先读取 `.mh/writing_spec.json`。若 `intake.confirmed == true`，沿用已确认的范围、格式和外部服务权限，变更时只确认受影响的选项。
 
@@ -484,16 +486,7 @@ if grep -q 'MH_STATS_MODE=1' CLAUDE.md 2>/dev/null && [ -s paper/main.pdf ]; the
 fi
 ```
 
-在写编译报告前复核 AI 声明支撑材料。只有 `MH_AI_DISCLOSURE=used/none` 时执行；未开启时零额外开销：
-
-```bash
-if grep -q 'MH_AI_DISCLOSURE=\(used\|none\)' CLAUDE.md 2>/dev/null; then
-  AI_TOOL=_utils/build_ai_disclosure.py
-  [ -f "$AI_TOOL" ] || AI_TOOL=skills/shared-scripts/build_ai_disclosure.py
-  python "$AI_TOOL" --manifest .mh/ai_disclosure.json --paper-source paper/main.tex \
-    --output "AI工具使用详情.pdf" --check-only || exit 1
-fi
-```
+阅读[盲审与使用说明](../../references/review.md)。核对届次、题号、使用范围和参赛队主导要求。使用 `manage_evidence(action="ai_usage")` 登记实际模型、环节、采纳与人工检查。将草稿交给队员核对，再按正式 PDF 复查。不能由空记录推断未使用。
 
 The report must be generated **after the final successful compile and after all
 source/PDF checks**, from the exact bytes of `paper/main.pdf`:

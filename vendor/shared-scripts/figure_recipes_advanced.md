@@ -682,7 +682,7 @@ ax.set_ylim(deltas[0] * 0.92, final_val * 1.12)
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 fig.tight_layout()
-save_fig(fig, 'figures/fig_waterfall.pdf')
+save_fig(fig, 'figures/fig_waterfall_ablation.pdf')
 ```
 
 **⚠ 易踩的坑（彩色层叠瀑布图专用）：**
@@ -1947,10 +1947,10 @@ for i, (method, row) in enumerate(zip(methods, data)):
             dy = 8 if room_up >= room_dn else -8
             ax.annotate(f'{v:.2f}', xy=(j, v), xytext=(0, dy), textcoords='offset points',
                         ha='center', va='bottom' if dy > 0 else 'top', fontsize=8.5,
-                        color=PALETTE[0], fontweight='bold')
+                        color='#17304A', fontweight='bold')
         # Highlight label（末端直接标注，锚在最后一个点右侧 10pt）
         ax.annotate(f'★ {method}', xy=(x[-1], row[-1]), xytext=(10, 0), textcoords='offset points',
-                    va='center', ha='left', fontsize=10, color=PALETTE[0], fontweight='bold')
+                    va='center', ha='left', fontsize=10, color='#17304A', fontweight='bold')
     else:
         # Simple line for other methods
         ax.plot(x, row, '-', color=PALETTE[i], linewidth=1.5, alpha=0.6,
@@ -1958,7 +1958,7 @@ for i, (method, row) in enumerate(zip(methods, data)):
         ax.scatter(x, row, color=PALETTE[i], s=50, zorder=4, alpha=0.7,
                    edgecolors='white', linewidths=0.8)
         ax.annotate(method, xy=(x[-1], row[-1]), xytext=(10, 0), textcoords='offset points',
-                    va='center', ha='left', fontsize=8.5, color=PALETTE[i], alpha=0.8)
+                    va='center', ha='left', fontsize=10, color='#25384B')
 
 ax.set_xticks(x)
 ax.set_xticklabels(metrics, fontsize=10.5)
@@ -3095,8 +3095,8 @@ attention = np.exp(-((x - 40)**2 + (y - 40)**2) / 500) * (input_img > 0.2)
 output_img = input_img * attention * 1.6
 
 # === 1 行 3 列 + 上方薄色条 ===
-fig = plt.figure(figsize=(9, 4))
-gs = GridSpec(2, 3, height_ratios=[0.5, 6], hspace=0.05, wspace=0.12)
+fig = plt.figure(figsize=(6.1, 3.2))
+gs = GridSpec(2, 3, height_ratios=[0.32, 6], hspace=0.4, wspace=0.20)
 
 titles = ['(a) 输入', '(b) 注意力图', '(c) 重构输出']
 images = [input_img, attention, output_img]
@@ -3115,8 +3115,10 @@ for col in range(3):
 # === 顶部共享色条 ===
 cbar_ax = fig.add_subplot(gs[0, :])
 cbar = fig.colorbar(axes_img[0][1], cax=cbar_ax, orientation='horizontal')
-cbar.set_label('归一化激活', fontsize=8)
-cbar.ax.tick_params(labelsize=7, length=2)
+cbar.set_label('激活值', fontsize=10)
+cbar.ax.xaxis.set_ticks_position('top')
+cbar.ax.xaxis.set_label_position('top')
+cbar.ax.tick_params(labelsize=10, length=2)
 cbar.outline.set_linewidth(0.4)
 cbar.outline.set_edgecolor(COLORS['grid'])
 
@@ -3135,8 +3137,8 @@ def add_arrow(fig, axL, axR, label=None):
                  fontsize=8, ha='center', color=COLORS['highlight'],
                  fontweight='bold', style='italic')
 
-add_arrow(fig, axes_img[0][0], axes_img[1][0], 'Encoder')
-add_arrow(fig, axes_img[1][0], axes_img[2][0], 'Decoder')
+add_arrow(fig, axes_img[0][0], axes_img[1][0])
+add_arrow(fig, axes_img[1][0], axes_img[2][0])
 
 save_fig(fig, 'figures/fig_triptych.pdf')
 ```
@@ -3322,7 +3324,7 @@ save_fig(fig, 'figures/fig_streamgraph.pdf')
 
 ---
 
-## 34. Bivariate Choropleth / 双变量热图 — 二维联合分布（3×3 配色矩阵 + 主图 + 图例）
+## 34. Bivariate grid / 双变量热图 — 二维联合分布（3×3 配色矩阵 + 主图 + 图例）
 
 **场景**: 双变量空间分布（社会-经济、风险-暴露、降水-气温）。一个图同时表达两个变量的高/中/低组合。配 3×3 颜色矩阵作图例。
 
@@ -3378,7 +3380,7 @@ ax_leg = fig.add_subplot(gs[0, 1])
 legend_grid = np.zeros((3, 3, 3))
 for i in range(3):
     for j in range(3):
-        legend_grid[2-i, j] = bivariate_color(j / 2, i / 2)
+        legend_grid[i, j] = bivariate_color(j / 2, i / 2)
 ax_leg.imshow(legend_grid, origin='lower', interpolation='nearest')
 ax_leg.set_xticks([0, 1, 2]); ax_leg.set_yticks([0, 1, 2])
 ax_leg.set_xticklabels(['低', '中', '高'], fontsize=8)
@@ -3392,7 +3394,7 @@ ax_leg.tick_params(length=0)
 # 在图例每格中标"AaBb"短标识
 for i in range(3):
     for j in range(3):
-        ax_leg.text(j, 2-i, f'A{j+1}B{i+1}', ha='center', va='center',
+        ax_leg.text(j, i, f'A{j+1}B{i+1}', ha='center', va='center',
                     fontsize=7, color=COLORS['text'], fontweight='bold')
 
 fig.tight_layout()
@@ -3714,15 +3716,15 @@ from _utils.plot_utils import (
 )
 
 setup_style()
-methods = ['本文模型', 'XGBoost', 'LightGBM', 'LSTM', 'ARIMA']
+methods = ['模型 A', '模型 B', '模型 C', '模型 D', '模型 E']
 metrics = [
     ('准确率 (%)', [94.2, 90.5, 91.1, 88.4, 82.6], [0.8, 1.1, 1.0, 1.3, 1.5]),
     ('F1 分数 (%)', [92.8, 88.9, 89.6, 86.7, 79.8], [0.9, 1.2, 1.1, 1.4, 1.8]),
     ('AUC (%)',    [96.5, 93.4, 94.0, 91.2, 85.1], [0.6, 0.9, 0.8, 1.1, 1.3]),
-    ('稳健性 (%)', [91.6, 86.2, 87.5, 84.0, 77.9], [1.0, 1.4, 1.3, 1.6, 2.0]),
+    ('召回率 (%)', [91.6, 86.2, 87.5, 84.0, 77.9], [1.0, 1.4, 1.3, 1.6, 2.0]),
 ]
 
-fig = plt.figure(figsize=(11.5, 3.8))
+fig = plt.figure(figsize=(6.5, 3.5))
 set_paper_placement(fig, width_fraction=0.98)
 gs = GridSpec(2, 4, height_ratios=[1.0, 0.22], hspace=0.22, wspace=0.28, figure=fig)
 axes = [fig.add_subplot(gs[0, i]) for i in range(4)]
@@ -3736,7 +3738,9 @@ for ax, (m_title, vals, errs) in zip(axes, metrics):
                label=m_name)
     ax.set_xticks([])
     ax.set_ylim(0, 108)
-    ax.set_ylabel(m_title)
+    ax.set_title(m_title, fontsize=10)
+    if ax is not axes[0]:
+        ax.tick_params(labelleft=False)
     declutter_axes(ax)
 
 dedicated_legend_axis(fig, gs[1, :], axes, ncol=5)
@@ -3747,8 +3751,7 @@ save_fig(fig, 'figures/fig_multimetric_panel.pdf')
 
 ## 41. 预测类三联证据板（Forecast Evidence Triplet: 结果 + 对照 + 衰减验证）
 
-- **场景**：时序预测、传染病/负荷/需求预测等核心求解问，一张跨栏三联组图同时满足 `[RESULT+COMPARE+VALIDATE]` 证据链：`(a)` 历史拟合与未来多步置信扇形带（结果）、`(b)` 多基线模型误差 0 基线对照（对照）、`(c)` 多步预测步长误差衰减与残差检验（验证）。
-- **要点**：统一使用 CNS 审计色板与独立无框底部图例槽（`dedicated_legend_axis`），零图例遮挡，适合双栏通宽排版。
+适用于有历史观测、分步区间、模型比较和滚动回测的预测任务。面板依次展示预测区间、相同留出的误差对照和分步滚动误差。独立保留每折数据和误差棒定义。该图本身不能检验残差独立性。
 
 ```python
 import numpy as np
@@ -3823,15 +3826,11 @@ ax_c = fig.add_subplot(gs[1, 1])
 ax_c.plot(h, err_ours, 'o-', color=PALETTE[0], linewidth=2.1, markersize=4.2, label='本文混合模型')
 ax_c.plot(h, err_lstm, 's--', color=PALETTE[1], linewidth=1.6, markersize=3.8, label='LSTM')
 ax_c.plot(h, err_arima, '^:', color=PALETTE[2], linewidth=1.5, markersize=3.8, label='ARIMA')
-ax_c.text(0.04, 0.94, '残差检验: $\\mu=0.04$, $p_{SW}=0.41$',
-          transform=ax_c.transAxes, fontsize=8.5, ha='left', va='top',
-          bbox=dict(boxstyle='round,pad=0.3', facecolor=_lighten(PALETTE[0], 0.78),
-                    edgecolor=PALETTE[0], linewidth=0.7))
 ax_c.set_xlabel('预测步长 $h$ (月)')
 ax_c.set_ylabel('滚动 RMSE (MW)')
 ax_c.set_xlim(1, 12.4)
 ax_c.set_ylim(0, max(err_arima) * 1.42)
-ax_c.text(-0.10, 1.08, '(c) 步长衰减与残差验证 [VALIDATE]', transform=ax_c.transAxes,
+ax_c.text(-0.10, 1.08, '(c) 分步滚动误差', transform=ax_c.transAxes,
           fontsize=10, fontweight='bold', va='bottom', ha='left')
 declutter_axes(ax_c)
 
@@ -3940,8 +3939,7 @@ save_fig(fig, 'figures/fig_triplet_optimize.pdf')
 
 ## 43. 评价与机器学习类三联证据板（Evaluation/ML Evidence Triplet: ROC + 消融 + SHAP）
 
-- **场景**：综合评价、风险预测、分类识别、机器学习建模问，一张跨栏三联组图同时满足 `[RESULT+COMPARE+VALIDATE]` 证据链：`(a)` 多模型 ROC 判别曲线（结果）、`(b)` 模块消融实验 0 基线误差棒对照（对照）、`(c)` SHAP 特征贡献度与 95% 置换置信区间（验证）。
-- **要点**：统一审计配色，柱状图保持 0 基线并标注 `n=5` 折与增量 Δ，SHAP 面板标出噪声显著性阈值线。
+适用于有多模型 ROC、同折消融和独立特征贡献估计的分类问题。示例展示三种读法。正式使用时由同一批独立真值与连续评分计算 ROC 和 AUC，消融保留逐折结果，说明贡献统计和误差棒定义。特征贡献不能代替验证。
 
 ```python
 import numpy as np
@@ -3957,19 +3955,18 @@ use_cns_palette('cns:ai-comp')
 
 # ── (a) 多模型 ROC 曲线 ──
 fpr = np.linspace(0, 1, 160)
-roc_models = [
-    ('本文集成 (AUC=0.952)', 1 - (1 - fpr) ** 6.8),
-    ('XGBoost (AUC=0.918)',  1 - (1 - fpr) ** 4.7),
-    ('LightGBM (AUC=0.905)', 1 - (1 - fpr) ** 4.1),
-    ('随机森林 (AUC=0.874)',  1 - (1 - fpr) ** 3.1),
-]
+from sklearn.metrics import auc
+roc_models = []
+for name, exponent in zip('ABCD', (6.8, 4.7, 4.1, 3.1)):
+    tpr = 1 - (1 - fpr) ** exponent
+    roc_models.append((f'模型 {name} · {auc(fpr, tpr):.3f}', tpr))
 
-# ── (b) 消融实验（严格 0 基线 + 5 折误差棒） ──
-ab_names = ['完整\n模型', '−特征\n交互', '−时空\n加权', '−残差\n校准', '基线\n模型']
+# 各子图为独立模拟示例。正式论文中的消融和参考线需共用相同检验集。
+ab_names = ['完整', '−交互', '−加权', '−校准', '基线']
 ab_scores = [0.952, 0.928, 0.915, 0.904, 0.869]
 ab_sd = [0.008, 0.011, 0.012, 0.013, 0.016]
 
-# ── (c) SHAP 特征重要性 + 95% 置换置信区间 ──
+# ── (c) SHAP 特征重要性 + 离散度示意 ──
 feats = ['历史违约率 $X_1$', '现金流波动 $X_2$', '行业景气度 $X_3$', '杠杆率 $X_4$', '账龄结构 $X_5$', '季节哑变量 $X_6$']
 shap_val = np.array([0.34, 0.27, 0.21, 0.16, 0.11, 0.05])
 shap_ci = np.array([0.032, 0.028, 0.024, 0.022, 0.019, 0.015])
@@ -3977,7 +3974,7 @@ ord_s = np.argsort(shap_val)
 
 fig = plt.figure(figsize=(8.4, 6.8))
 set_paper_placement(fig, width_fraction=0.98)
-gs = GridSpec(3, 2, height_ratios=[1.0, 1.18, 0.24], hspace=0.58, wspace=0.30,
+gs = GridSpec(3, 2, height_ratios=[1.0, 1.18, 0.24], hspace=0.58, wspace=0.50,
               top=0.93, bottom=0.04, left=0.18, right=0.96, figure=fig)
 
 ax_a = fig.add_subplot(gs[0, 0])
@@ -3995,33 +3992,29 @@ declutter_axes(ax_a)
 ax_b = fig.add_subplot(gs[0, 1])
 xb = np.arange(len(ab_names))
 cols_b = [PALETTE[0]] + [PALETTE[1]] * 3 + ['#94A3B8']
-bars = ax_b.bar(xb, ab_scores, width=0.54, yerr=ab_sd, capsize=2.8,
-                color=cols_b, alpha=0.90, edgecolor='white')
-for idx_b, (v, sd) in enumerate(zip(ab_scores, ab_sd)):
-    ax_b.text(idx_b, v + sd + 0.05, f'{v:.3f}', ha='center', va='bottom', fontsize=8)
-ax_b.set_xticks(xb)
-ax_b.set_xticklabels(ab_names, rotation=0, ha='center')
-ax_b.set_ylim(0, 1.22)
-ax_b.set_ylabel('5 折交叉验证 AUC (n=5)')
+for j, (mean, sd) in enumerate(zip(ab_scores, ab_sd)):
+    ax_b.errorbar(mean, j, xerr=sd, fmt='o', color=cols_b[j], capsize=3)
+ax_b.set_yticks(xb, ab_names)
+ax_b.invert_yaxis()
+ax_b.set_xlabel('AUC ± SD (5 折)')
 ax_b.set_title('(b) 核心模块消融对照', loc='left', fontsize=9.8, fontweight='bold', pad=6)
 declutter_axes(ax_b)
 
 ax_c = fig.add_subplot(gs[1, :])
 yc = np.arange(len(feats))
-ax_c.axvline(0.08, color=PALETTE[2], linestyle=':', linewidth=1.2, label='置换噪声阈值 (p=0.05)')
 for idx_y, k in enumerate(ord_s):
-    col = PALETTE[0] if shap_val[k] > 0.08 else '#94A3B8'
+    col = PALETTE[0]
     ax_c.hlines(idx_y, 0, shap_val[k], color=col, linewidth=2.2, alpha=0.85)
     ax_c.errorbar(shap_val[k], idx_y, xerr=shap_ci[k], fmt='o', color=col,
                   markersize=6.5, capsize=3, markeredgecolor='white', markeredgewidth=0.7)
     ax_c.text(shap_val[k] + shap_ci[k] + 0.015, idx_y, f'{shap_val[k]:.2f}',
-              va='center', ha='left', fontsize=7.8)
+              va='center', ha='left', fontsize=10)
 ax_c.set_yticks(yc)
 ax_c.set_yticklabels([feats[k] for k in ord_s])
 ax_c.set_ylim(-0.6, len(feats) - 0.4)
 ax_c.set_xlim(0, 0.44)
 ax_c.set_xlabel('平均绝对 SHAP 贡献度 (mean |SHAP|)')
-ax_c.set_title('(c) SHAP 特征重要性与置换稳健性', loc='left', fontsize=9.8, fontweight='bold', pad=6)
+ax_c.set_title('(c) SHAP 特征贡献与离散度（模拟）', loc='left', fontsize=9.8, fontweight='bold', pad=6)
 declutter_axes(ax_c)
 
 dedicated_legend_axis(fig, gs[2, :], [ax_a, ax_c], ncol=3)

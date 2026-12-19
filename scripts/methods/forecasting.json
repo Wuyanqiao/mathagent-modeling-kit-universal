@@ -1,0 +1,850 @@
+[
+  {
+    "id": "fc_linear_ridge",
+    "subdomain": "regression_baseline",
+    "name": "线性 / 岭回归时间趋势基线",
+    "en": "Linear / Ridge Trend Baseline",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "基线预测",
+      "趋势外推",
+      "小样本预测",
+      "linear baseline",
+      "ridge"
+    ],
+    "baseline_pair": "fc_linear_ridge",
+    "upgrade_paths": [
+      "fc_arima",
+      "fc_gbdt_ts",
+      "fc_ensemble"
+    ],
+    "data_requirements": {
+      "min_n": 10,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "coef_stability",
+    "diagnostic_refs": [
+      "forecast_suite.residual_diagnostics"
+    ],
+    "knowledge": {
+      "essence": "在滞后和已知外因上做可解释线性投影",
+      "applicability": "每个决策点都能重建当时的特征",
+      "exclusions": "外因只有事后修订值且无法重建发布版本",
+      "formula": "y_t = beta_0 + beta^T x_t + eps_t  (with L2 penalty lambda ||beta||^2)",
+      "derivation": "中心化后给斜率平方和加罚，解正规方程降低病态方向的方差",
+      "estimation": "标准化、趋势和惩罚强度只用当期训练部分",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.rolling_regression",
+        "scope": "标量目标按发布时刻逐期预测，选 ols 或 ridge，滞后由用户构造"
+      },
+      "selection_validation": "沿时间向前选窗口和罚项，固定后逐期与基准共用真实标签",
+      "strong_baseline": "上期值、同季值和不带惩罚的趋势回归",
+      "diagnostics": "看漂移、滞后残差、外推范围及系数稳定性",
+      "failure_conditions": "引入未来均值，或随机拆分把相邻样本分到两侧",
+      "improvement": "在结构改变时比较短窗口与时变系数",
+      "visualization": "展示滚动系数及对应分段外推误差",
+      "writing": "交代预测起点、步长和变量可知时刻，斜率限于给定特征",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_linear_ridge",
+        "checks": [
+          "tests/test_conditional_forecast.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_arima",
+    "subdomain": "classical_ts",
+    "name": "ARIMA / SARIMA 季节自回归差分滑动平均",
+    "en": "ARIMA / SARIMA Time Series",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "时间序列",
+      "季节性预测",
+      "月度销量",
+      "负荷预测",
+      "arima",
+      "sarima",
+      "timeseries"
+    ],
+    "baseline_pair": "fc_linear_ridge",
+    "upgrade_paths": [
+      "fc_gbdt_ts",
+      "fc_ensemble",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "horizon",
+    "diagnostic_refs": [
+      "forecast_lab.diagnostics",
+      "forecast_lab.order_grid",
+      "forecast_lab.score_trials"
+    ],
+    "knowledge": {
+      "essence": "差分后以历史偏差和创新的线性组合解释相关结构",
+      "applicability": "等间距，差分后有相对稳定的相关关系",
+      "exclusions": "间距不规则、生成机制突变且未分段",
+      "formula": "φ(B)Φ(Bˢ)(1−B)ᵈ(1−Bˢ)ᴰ y_t=θ(B)Θ(Bˢ)ε_t",
+      "derivation": "分别消去随机趋势和季节根，用滞后多项式描述差分后的自相关与创新，预测后还原尺度",
+      "estimation": "训练段定周期和差分阶，极大似然估计并记录每阶有效样本与收敛",
+      "solver": {
+        "tier": "T1",
+        "entry": "forecast_lab.challenge",
+        "scope": "固定周期标量 ARIMA 和 SARIMA，候选先在开发窗选，后段锁定"
+      },
+      "selection_validation": "同一信息集逐步长比较误差及区间分，冻结阶数后再滚动",
+      "strong_baseline": "同季朴素、漂移和加性 ETS",
+      "diagnostics": "看残差相关、根位置、短窗失败和异常方差",
+      "failure_conditions": "剩余强季节峰、过差分或只在少数成功窗口获胜",
+      "improvement": "加入已知日历项或给变点后独立评估",
+      "visualization": "各预测距离呈现相对同季基准的增益、误差带与失败数",
+      "writing": "逐项写周期依据、搜索范围和失败原因，禁止跨不同样本直接比信息准则",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_arima",
+        "checks": [
+          "tests/test_forecast_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_ets",
+    "subdomain": "classical_ts",
+    "name": "Holt-Winters 指数平滑 (ETS)",
+    "en": "Exponential Smoothing (ETS)",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "短期平滑预测",
+      "趋势与季节",
+      "指数平滑",
+      "holt-winters",
+      "ets"
+    ],
+    "baseline_pair": "fc_ets",
+    "upgrade_paths": [
+      "fc_arima",
+      "fc_prophet",
+      "fc_ensemble"
+    ],
+    "data_requirements": {
+      "min_n": 16,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "prediction",
+    "diagnostic_refs": [
+      "forecast_lab.diagnostics"
+    ],
+    "knowledge": {
+      "essence": "让水平、斜率和季节分量按新误差逐步更新",
+      "applicability": "水平缓变且季节幅度大致稳定",
+      "exclusions": "乘法波动很强却直接用固定幅度，或观测不足一个周期",
+      "formula": "ŷ_{t∣t−1}=ℓ_{t−1}+b_{t−1}+s_{t−m}，ℓ_t=ℓ_{t−1}+b_{t−1}+αe_t",
+      "derivation": "把当期值分成上期预测和创新，分别给三个状态分配创新权重",
+      "estimation": "在训练段估起始状态与平滑系数，核至少覆盖可重复周期",
+      "solver": {
+        "tier": "T1",
+        "entry": "forecast_lab.challenge",
+        "scope": "候选 ets，支持加性误差和趋势、可选加性季节项"
+      },
+      "selection_validation": "有无季节项同起点回测，单列远期漂移和区间覆盖",
+      "strong_baseline": "季节朴素及同阶差分趋势",
+      "diagnostics": "查端点斜率主导、残余季节和季节系数贴界",
+      "failure_conditions": "预测越过物理上限或节律在留出期间改变",
+      "improvement": "改用阻尼趋势或对数尺度并校正反变换",
+      "visualization": "分段展示水平与季节预测、误差和峰值错期",
+      "writing": "写出实际使用的误差、趋势、季节形式，区分状态与测量",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_ets",
+        "checks": [
+          "tests/test_forecast_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_gm11",
+    "subdomain": "small_sample",
+    "name": "灰色预测 GM(1,1) 及残差修正",
+    "en": "Grey Prediction GM(1,1) with Residual Correction",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "极小样本",
+      "4-15个数据点",
+      "贫信息预测",
+      "年鉴少样本",
+      "grey",
+      "gm11",
+      "gm(1,1)"
+    ],
+    "baseline_pair": "fc_linear_ridge",
+    "upgrade_paths": [
+      "fc_ets",
+      "fc_bass_logistic"
+    ],
+    "data_requirements": {
+      "min_n": 4,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "prediction",
+    "diagnostic_refs": [
+      "forecast_suite.rolling_cv_evaluate"
+    ],
+    "knowledge": {
+      "essence": "对累加序列拟合一阶常系数演化",
+      "applicability": "少量严格正值且相邻比率近似稳定",
+      "exclusions": "有频繁反向变化、结构断点、零或负值",
+      "formula": "dx^(1)/dt + a x^(1) = b  via AGO cumulative sequence",
+      "derivation": "累加弱化短波，用相邻累加值均值近似区间背景，拟合后差分还原",
+      "estimation": "对背景和常量回归，检查系数趋零时的稳定极限",
+      "solver": {
+        "tier": "T1",
+        "entry": "forecast_suite.gm11_forecast",
+        "scope": "正值等间隔初始 GM(1,1)，未内置任意残差修正"
+      },
+      "selection_validation": "按时间删去末段再预测，改变起点并报告级比与实际外推误差",
+      "strong_baseline": "末值、漂移和对数线性趋势",
+      "diagnostics": "检查级比、后验差比及局部偏差方向",
+      "failure_conditions": "级比严重违背或仅靠平移常数得到好分数",
+      "improvement": "比较分段和新陈代谢窗口，明确平移如何还原",
+      "visualization": "标原尺度留出段及多起点短期轨迹",
+      "writing": "小样本后验差不等于未来误差，用留出数和误差范围限定结论",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_gm11",
+        "checks": [
+          "tests/test_sampling_design.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_kalman",
+    "subdomain": "state_space",
+    "name": "卡尔曼滤波 / 状态空间模型",
+    "en": "Kalman Filter & State-Space Model",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "含噪观测",
+      "轨迹滤波",
+      "实时状态估计",
+      "动态参数跟踪",
+      "kalman",
+      "state space"
+    ],
+    "baseline_pair": "fc_ets",
+    "upgrade_paths": [
+      "mech_ode_fit",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 20,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "residual",
+    "diagnostic_refs": [
+      "forecast_lab.diagnostics"
+    ],
+    "knowledge": {
+      "essence": "对动态隐状态反复做先验预测和观测修正",
+      "applicability": "状态近似线性，观测含噪声且可区分来源",
+      "exclusions": "强多峰、非线性跳跃，或实时决策误用双向平滑值",
+      "formula": "x_t = F x_{t-1} + w_t,  y_t = H x_t + v_t",
+      "derivation": "传播上一时刻协方差，用预测误差与创新协方差之比构成增益，更新条件均值",
+      "estimation": "在开发段估过程与观测方差，比对边界估计和初态敏感性",
+      "solver": {
+        "tier": "T1",
+        "entry": "forecast_lab.challenge",
+        "scope": "state_space 为局部线性趋势加可选季节状态，任意转移另建"
+      },
+      "selection_validation": "逐期仅用过滤信息滚动，多步区间分与创新白噪声并查",
+      "strong_baseline": "同季朴素与加性指数平滑",
+      "diagnostics": "标准化创新、自相关和噪声方差近零",
+      "failure_conditions": "协方差分量无法区分或改写未来记录会改变历史预测",
+      "improvement": "加入新观测量打破状态混淆或按工况改噪声",
+      "visualization": "标出创新突变、置信带及状态修正时刻",
+      "writing": "区分实时过滤、事后平滑和未来预测的可用信息",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_kalman",
+        "checks": [
+          "tests/test_forecast_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_prophet",
+    "subdomain": "decomposition",
+    "name": "Prophet 加性分解与节假日变点预测",
+    "en": "Prophet Additive Decomposition Forecast",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "节假日效应",
+      "多周期",
+      "趋势变点",
+      "日度流量",
+      "prophet",
+      "changepoint"
+    ],
+    "baseline_pair": "fc_ets",
+    "upgrade_paths": [
+      "fc_gbdt_ts",
+      "fc_ensemble"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "calendar",
+    "diagnostic_refs": [
+      "forecast_suite.rolling_cv_evaluate"
+    ],
+    "knowledge": {
+      "essence": "分解趋势折点、日历周期和预先知道的特殊事件",
+      "applicability": "多个可重复日历效应，未来日历已公布",
+      "exclusions": "节假日样本极少或事件定义来自预测后的记录",
+      "formula": "y(t) = g(t) + s(t) + h(t) + eps_t",
+      "derivation": "用分段趋势和周期基函数解释确定性结构，约束斜率改变避免追逐噪声",
+      "estimation": "只在训练段定候选折点、傅里叶阶和正则",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅提供重训回测，外部加性模型及节庆表需自行核实"
+      },
+      "selection_validation": "按节日整段留出并比较去掉节日项的损失",
+      "strong_baseline": "同一日历特征的岭回归和季节朴素",
+      "diagnostics": "查节日与周期重合、趋势末段斜率与剩余相关",
+      "failure_conditions": "新事件超出历史支持或日历增益只发生一次",
+      "improvement": "合并稀疏事件，对趋势变点做稳定性检验",
+      "visualization": "按日历定位异常残差及跨年可重复性",
+      "writing": "交代事件清单何时可用，区分日历解释与干预因果",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_prophet",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "fc_gbdt_ts",
+    "subdomain": "ml_ts",
+    "name": "LightGBM / XGBoost 时序滞后特征预测",
+    "en": "Gradient Boosted Trees for Time Series",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "多外生变量",
+      "电力负荷",
+      "客流",
+      "气象+历史特征",
+      "lightgbm",
+      "xgboost",
+      "forecast"
+    ],
+    "baseline_pair": "fc_arima",
+    "upgrade_paths": [
+      "fc_ensemble",
+      "fc_conformal",
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 60,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "horizon",
+    "diagnostic_refs": [
+      "statistics_lab.quality_profile"
+    ],
+    "knowledge": {
+      "essence": "逐轮修正残差，以分裂表示非线性阈值",
+      "applicability": "足量可回放特征与多次出现的工况",
+      "exclusions": "仅有单调时间编号却需要远离历史支持的趋势外推",
+      "formula": "y_{t+h} = sum_m f_m(lag_features, calendar, exogenous_vars)",
+      "derivation": "对平方损失取负梯度，在训练集拟合一棵浅树并缩小步长累加",
+      "estimation": "在开发期定滞后组、树深、叶样本和轮数，冻结随机种子",
+      "solver": {
+        "tier": "T1",
+        "entry": "statistics_lab.rolling_regression",
+        "scope": "gbdt 是预装 sklearn 梯度提升回归树，用户给已发布滞后。非专有库实现"
+      },
+      "selection_validation": "在同折比较线性滞后，删掉外因并检查超出训练范围的时点",
+      "strong_baseline": "季节朴素与同特征的岭回归",
+      "diagnostics": "逐期标出越界变量、拟合失败及滞后同源泄漏",
+      "failure_conditions": "提升来自未来变量、尾部叶样本极少或仅记住年份",
+      "improvement": "先以结构趋势外推，再用树解释训练外残差",
+      "visualization": "分预测距离和工况列出相对增益，单标外推失败",
+      "writing": "写出每个窗口能取到的最新值，分清真实外因与另作预测的外因",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_gbdt_ts",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_lstm_tft",
+    "subdomain": "deep_ts",
+    "name": "LSTM / GRU / Transformer 深度序列预测",
+    "en": "Deep Sequence Forecasting (LSTM/GRU/TFT)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "大规模高频时序",
+      "长序列依赖",
+      "多变量时序",
+      "lstm",
+      "gru",
+      "deep learning"
+    ],
+    "baseline_pair": "fc_arima",
+    "upgrade_paths": [
+      "fc_ensemble",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 250,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": true
+    },
+    "chart_group": "acc_eff",
+    "diagnostic_refs": [
+      "forecast_suite.rolling_cv_evaluate"
+    ],
+    "knowledge": {
+      "essence": "以共享映射从历史片段学习记忆与多步响应",
+      "applicability": "独立轨迹或足够长的跨周期历史，有可控训练预算",
+      "exclusions": "单条短序列或标签窗高度重叠导致有效样本极少",
+      "formula": "h_t=F(h_{t−1},x_t)，ŷ_{t+1:t+H}=G(h_t,z_{t+1:t+H}^{known})",
+      "derivation": "限定编码器只能接触截点前信息，解码器只用决策时已知的未来协变量",
+      "estimation": "开发折内定窗口、隐藏维数和早停，按轨迹隔离归一化",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅核标量时序窗口，深度结构、训练及依赖须独立实现"
+      },
+      "selection_validation": "同预算多次初始化，与同特征浅层模型分步长对比",
+      "strong_baseline": "季节朴素、岭滞后与提升树",
+      "diagnostics": "看跨种子方差、学习曲线、掩码和重叠标签",
+      "failure_conditions": "扣除泄漏后收益消失或只能靠多次挑种子胜出",
+      "improvement": "缩小模型或共享跨实体表示并留出整个实体",
+      "visualization": "画算力、外推误差和重复种子的离散度",
+      "writing": "量化有效独立窗口和调参总开销，注意力图不能替代干预证据",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_lstm_tft",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "fc_var_vecm",
+    "subdomain": "multivariate_ts",
+    "name": "VAR / VECM 多变量脉冲响应与协整预测",
+    "en": "VAR / VECM Multivariate Time Series",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "多指标联动",
+      "宏观经济",
+      "格兰杰因果",
+      "脉冲响应",
+      "var",
+      "vecm",
+      "cointegration"
+    ],
+    "baseline_pair": "fc_arima",
+    "upgrade_paths": [
+      "fc_ensemble",
+      "cs_twfe"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "horizon",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "用多个内生序列的共同滞后解释联合动态",
+      "applicability": "等间隔且有共同已发布样本，稳定性可检验",
+      "exclusions": "含单位根却未考察协整或变量数远多于有效期数",
+      "formula": "Y_t = c + sum_{i=1}^p A_i Y_{t-i} + eps_t",
+      "derivation": "把每阶向量滞后拼接成设计矩阵，联立线性递推并由伴随矩阵判稳定",
+      "estimation": "只用开发段选择滞后阶，核有效列秩与协方差",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.vector_lags",
+        "scope": "仅含截距的平稳水平 VAR，阶数须给定。VECM 另作秩识别"
+      },
+      "selection_validation": "按目标逐个比较独立自回归，另用矩阵直接递推检查",
+      "strong_baseline": "单序列自回归和同季末值",
+      "diagnostics": "看伴随谱半径、联合残差和冲击排序敏感性",
+      "failure_conditions": "估计根超出单位圆或目标泄漏进同步变量",
+      "improvement": "必要时改误差修正或收缩估计，对冲击另设识别限制",
+      "visualization": "分变量对照预测衰减和互相引入滞后的边际价值",
+      "writing": "预测联动不能直接解释为结构冲击，报告稳定性与时序对齐",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_var_vecm",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "fc_garch",
+    "subdomain": "volatility",
+    "name": "GARCH 波动率与风险预测",
+    "en": "GARCH Volatility Forecasting",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "金融收益率",
+      "波动率聚类",
+      "VaR风险",
+      "异方差",
+      "garch",
+      "volatility"
+    ],
+    "baseline_pair": "fc_arima",
+    "upgrade_paths": [
+      "opt_portfolio_cvar",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 100,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "prediction",
+    "diagnostic_refs": [
+      "forecast_lab.diagnostics"
+    ],
+    "knowledge": {
+      "essence": "以冲击平方和历史方差递推条件方差",
+      "applicability": "均值已处理、时变波动聚集",
+      "exclusions": "直接对无界趋势水平拟合常均值",
+      "formula": "sigma_t^2 = omega + alpha eps_{t-1}^2 + beta sigma_{t-1}^2",
+      "derivation": "将创新分成条件尺度和标准化噪声，按历史平方冲击更新下一期风险",
+      "estimation": "极大似然估计，验非负和 α+β，保留未收敛窗口",
+      "solver": {
+        "tier": "T1",
+        "entry": "forecast_lab.challenge",
+        "scope": "正态常均值 GARCH(1,1)，用于区间竞争。非任意条件分布"
+      },
+      "selection_validation": "同起点比较区间分与超界聚集，不能只比点误差",
+      "strong_baseline": "同均值同尾概率的固定方差和滚动经验区间",
+      "diagnostics": "标准化残差及其平方、自相关、尾部与持久性",
+      "failure_conditions": "α+β 接近一导致长期方差不稳或区间严重漏尾",
+      "improvement": "考虑厚尾或非对称冲击，独立验证极端期",
+      "visualization": "预测带、超界方向及波动簇同轴对齐",
+      "writing": "区分均值预测、条件方差、实现波动代理及其误差来源",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_garch",
+        "checks": [
+          "tests/test_forecast_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_ensemble",
+    "subdomain": "combination",
+    "name": "误差倒数 / Stacking 组合预测",
+    "en": "Weighted / Stacking Ensemble Forecast",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "多模型融合",
+      "提升稳健性",
+      "混合预测",
+      "ARIMA+LGBM",
+      "ensemble",
+      "stacking",
+      "hybrid"
+    ],
+    "baseline_pair": "fc_arima",
+    "upgrade_paths": [
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 40,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "corr",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "借助误差互补降低组合损失",
+      "applicability": "基学习器在同一目标和时点上都有真实外推记录",
+      "exclusions": "用基学习器训练内拟合值学习二层权重",
+      "formula": "min_{w≥0,Σw=1} Σ_t(y_t−f_tᵀw)²/s²+λ‖w−1/K‖²",
+      "derivation": "预测残差的线性组合给出二次损失，在单纯形约束下用等权收缩，梯度差给最优性缺口",
+      "estimation": "仅用已公布校准真值选权，缺模型的窗口需统一处理",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.stack",
+        "scope": "非负和为一的正则组合，调用方提供逐期样本外预测、发布时间和待组合预测"
+      },
+      "selection_validation": "在未来完整起点比较组合、最佳单模和等权，报告全体失败",
+      "strong_baseline": "等权平均与开发段选出的最佳单模型",
+      "diagnostics": "验基模型误差相关、权重随时间变动和单纯形间隙",
+      "failure_conditions": "优势只来自择后调权或某一模型更新更早",
+      "improvement": "约束换手、缩短校准段并核结构变化",
+      "visualization": "误差相关与删模型后的滚动增益对应",
+      "writing": "明确二层训练截点和标签发布时刻，披露缺失预测占比",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_ensemble",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "fc_conformal",
+    "subdomain": "uncertainty_ts",
+    "name": "保形预测区间 (Conformal Prediction)",
+    "en": "Conformal Prediction Intervals",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "不确定性区间",
+      "置信扇形带",
+      "分布无关区间",
+      "覆盖率校准",
+      "conformal",
+      "interval"
+    ],
+    "baseline_pair": "fc_arima",
+    "upgrade_paths": [
+      "opt_stochastic"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "calibration",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "用校准分数和新分数的秩对称性给边际覆盖",
+      "applicability": "校准数据与未来目标可交换，拟合过程与校准集隔离",
+      "exclusions": "概念漂移或相依时序却沿用独立分布结论",
+      "formula": "k=⌈(n+1)(1−α)⌉，I(x)=f(x)±s_(k)，k>n 时无有限半宽",
+      "derivation": "固定训练器，对 n 个校准残差排序，新分数的秩决定未覆盖概率上界",
+      "estimation": "冻结评分函数、风险水平和校准样本，处理相同分数",
+      "solver": {
+        "tier": "T1",
+        "entry": "forecast_suite.conformal_prediction_interval",
+        "scope": "绝对残差分割保形区间。样本不足返回无有限端点，时序需另证交换性"
+      },
+      "selection_validation": "未见集同时报覆盖、宽度、区间分与子群漏覆",
+      "strong_baseline": "误差正态分位区间与同样校准窗的经验分位区间",
+      "diagnostics": "查可达秩、条件异方差与按时段聚集漏覆",
+      "failure_conditions": "分组样本太少，校准后调模型，或要求逐点条件覆盖",
+      "improvement": "用独立训练得到的尺度标准化残差，重新拆分校准",
+      "visualization": "分名义水平对齐实际覆盖和代价，标无有限界组",
+      "writing": "区分边际覆盖与给定个体覆盖，说明有限样本修正依据",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_conformal",
+        "checks": [
+          "tests/test_forecast_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "fc_bass_logistic",
+    "subdomain": "growth_curve",
+    "name": "Logistic / Bass 扩散与饱和增长模型",
+    "en": "Logistic / Bass Diffusion Growth Model",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "新能源渗透率",
+      "技术扩散",
+      "人口承载上限",
+      "S型增长",
+      "logistic",
+      "bass",
+      "adoption"
+    ],
+    "baseline_pair": "fc_linear_ridge",
+    "upgrade_paths": [
+      "mech_ode_fit",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 8,
+      "requires_time_index": true,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "param_recovery",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "存量越接近极限，剩余扩张空间越小",
+      "applicability": "累计量非负、单调、能观察增长速率转折",
+      "exclusions": "外部上限随时间变化或出现多轮扩张",
+      "formula": "N(t)=K/(1+exp[−r(t−t₀)])",
+      "derivation": "由自增长和剩余比例相乘得 N′=rN(1−N/K)，分离变量积分得饱和曲线",
+      "estimation": "用多起点有界拟合 K、增长率和拐点时刻，边界来自物理容量",
+      "solver": {
+        "tier": "T2",
+        "entry": "estimation_templates.saturation",
+        "scope": "三参数累计 Logistic 模板，非对称 Bass 需要另行标定"
+      },
+      "selection_validation": "截断到转折前重拟合，检验上限能否被数据区分",
+      "strong_baseline": "指数增长、阻尼趋势与同窗线性外推",
+      "diagnostics": "查上限贴界、拐点支撑、参数替代和累计误差相关",
+      "failure_conditions": "早期多种上限拟合同样好或累计口径变更",
+      "improvement": "引入外部采用率并以增量序列区分非对称扩散",
+      "visualization": "标观测跨度、容量候选和未来分叉",
+      "writing": "给上限的条件范围，不能把样本外拐点写成已观测事实",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_bass_logistic",
+        "checks": [
+          "tests/test_estimation_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "fc_markov",
+    "subdomain": "stochastic_ts",
+    "name": "马尔可夫链状态转移预测",
+    "en": "Markov Chain Transition Forecast",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "等级转移",
+      "状态占比演化",
+      "客户流失",
+      "土地利用转移",
+      "markov",
+      "transition"
+    ],
+    "baseline_pair": "fc_markov",
+    "upgrade_paths": [
+      "mech_ca",
+      "fc_kalman"
+    ],
+    "data_requirements": {
+      "min_n": 10,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "state_raster",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "当前状态条件下用转移概率更新分布",
+      "applicability": "状态离散、时间步一致、转移机制稳定",
+      "exclusions": "行为依赖停留时长，或记录被跨对象拼接",
+      "formula": "pi_{t+1} = pi_t P,  P_ij >= 0, sum_j P_ij = 1",
+      "derivation": "按当前状态分解下一期分布，全概率公式逐期迭代，闭类和周期决定长期行为",
+      "estimation": "逐轨迹统计有效转移，对未出现的起点不得擅自分配概率",
+      "solver": {
+        "tier": "T1",
+        "entry": "finite_chain.analyse",
+        "scope": "小型离散齐次链，显式转移律或分轨迹计数，区分极限与时间平均"
+      },
+      "selection_validation": "按独立轨迹或时间块留出，比较多步状态概率损失",
+      "strong_baseline": "原状态保持与不分当前状态的边际频率",
+      "diagnostics": "查不可达类、吸收概率、周期及各行支持数",
+      "failure_conditions": "周期链直接把平稳分布当作逐步极限",
+      "improvement": "引入停留时间或按可观测工况分层估计",
+      "visualization": "显示各初始状态经过多步的概率、相位和吸收去向",
+      "writing": "说明马尔可夫阶数的验证范围，区分个体轨迹与群体概率",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/forecasting.json#fc_markov",
+        "checks": [
+          "tests/test_finite_chain.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  }
+]

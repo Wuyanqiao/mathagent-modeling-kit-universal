@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import re
 
-from . import experiments
+from . import experiments, inquiry
 
 PATH = "MODEL_DESIGN.json"
 
@@ -101,15 +101,17 @@ def shortlist(query, explicit, pinned):
 
 
 def required(answers):
-    return (answers.get("model_depth") == "advanced" or answers.get("model_preference") == "innovation"
-            or any(v.get("contribution") or v.get("validation") == "proof_certificate"
+    return (answers.get("research_protocol")=="adaptive" or
+            answers.get("model_depth") == "advanced" or answers.get("model_preference") == "innovation"
+            or any(v.get("paradigm") or v.get("contribution") or v.get("validation") == "proof_certificate"
                    for v in answers.get("subproblem_plans",{}).values()))
 
 
 def guide():
     return {
         "file": PATH,
-        "when": "深入推导或创新偏好在建模阶段先登记。常规项目可选。用 design 检查，求解前确认主指标与最小实际改进量（原单位，非百分比）。",
+        "adaptive": inquiry.guide(),
+        "when": "按题确认研究范式和证据，建模阶段调用 design 检查，register=true 冻结。只有提出可比增益的研究才需要改进量。",
         "example": {"q1": {"question":"极端需求下怎样减少缺货？", "assumption":"提前一期可知下单量",
             "falsifier":"若独立高峰周的缺货量没有减少至少两件，保留原策略",
             "change":"依据滞后需求调整安全库存", "reference":"等预算滚动补货", "metric":"shortage",
@@ -185,9 +187,15 @@ def _compare(details, row, subject, innovative):
     ok = (meets and robust_gain > 0 and
           (robust_gain >= row["minimum_gain"] or math.isclose(robust_gain,row["minimum_gain"],rel_tol=1e-12))
           and (not innovative or info.get("supported") is True))
+    contest=details.get("competition")
+    if row.get("arena"):
+        if not contest:
+            raise ValueError("没有复算预登记的竞争条件。")
+        ok=ok and contest["granted"] is True
     return dict(gain=gain, meets_threshold=meets, supports_change=ok,
                 best_observed_rival=strongest, gain_vs_best_observed=robust_gain,
-                selected=details["winner"], innovation_status=info.get("status"),
+                selected=contest["selected"] if contest else details["winner"], innovation_status=info.get("status"),
+                numeric_leader=details["winner"],competition=contest,
                 instruction=("仅在给定样本和比较范围内讨论效果。"
                              if ok else "保留未达标或相反的结果。报告失败场景，不能宣称改动有效。"))
 
@@ -253,16 +261,30 @@ def _link_evaluation(files, row, subject, kind, comparison, records):
     return supported
 
 
+def comparison_decision(files, row, subject, records, innovative, linked_checks):
+    """Resolve the strongest feasible rival and any independent replay before propagation."""
+    comparison = records[row["comparison"]]
+    decision = _compare(comparison["details"], row, subject, innovative)
+    for kind in sorted(linked_checks):
+        if not _link_evaluation(files, row, subject, kind, comparison, records):
+            decision.update(supports_change=False, instruction="独立复算不足以支持稳定增益。检查更强对照、删点敏感性、重复样本和不利个案。")
+        decision["evaluation_matched"] = True
+    if row.get("arena") and not decision["supports_change"] and decision["selected"]==row["candidate"]:
+        decision["selected"]=decision["competition"]["eligible_rival"]
+    return decision
+
+
 def assess(ws,spec,p):
     from . import evidence
-    evidence._only(p, {"final"})
+    evidence._only(p, {"final","register","revision_reason"})
     final = p.get("final",False)
-    if type(final)!=bool:
-        raise ValueError("final must be a boolean")
+    freeze = p.get("register",False)
+    if type(final)!=bool or type(freeze)!=bool or final and freeze:
+        raise ValueError("final 与 register 应为布尔量且不能同时为真。")
     files = evidence._Files(ws)
     answers = spec["intake"]
     innovation = answers.get("model_preference")=="innovation"
-    result = {"ok":True,"findings":[],"decisions":{}, "required":required(answers),
+    result = {"ok":True,"findings":[],"decisions":{}, "required":required(answers),"frozen":False,
               "scope":"按已确认的题号、预先声明的标准和实际观测判读。不能自动评定对照的理论强度或学术首创性。"}
 
     def issue(code,message,key=None,severity="error"):
@@ -275,6 +297,12 @@ def assess(ws,spec,p):
             issue("missing_design","在建模阶段先为各问登记假设、依据和反例条件。查看 evidence help 的 modeling_design。")
         result["instructions"]=guide()
         return result
+    if answers.get("prior_strategy") in ("scout","matrix"):
+        from . import precedents
+        try:
+            result["precedents"]=precedents.check(ws,answers)
+        except (KeyError,ValueError,OSError,TypeError) as exc:
+            issue("unresolved_prior",str(exc))
     data = files.json(PATH)
     if not isinstance(data,dict) or not data:
         raise ValueError("MODEL_DESIGN.json 应按题号提供非空设计。")
@@ -285,11 +313,22 @@ def assess(ws,spec,p):
     records = evidence._store(ws) if final else {}
     targets = [k for k,v in records.items() if v["kind"]=="comparison"]
     stale = set(evidence._audit(ws,records,targets,[])["stale"]) if targets else set()
+    adaptive = {k for k in subjects|data.keys() if inquiry.adaptive(answers,k)}
+    if adaptive:
+        decisions,frozen = inquiry.assess(files,answers,data,adaptive,records,final,
+                                          freeze and result["ok"],p.get("revision_reason"),issue)
+        result.update(decisions=decisions,frozen=frozen)
+    elif freeze:
+        issue("legacy_protocol","旧协议没有按题登记的研究范式，不能事后冻结。新项目先确认 paradigm。")
     for sub in sorted(subjects | data.keys()):
         row = data.get(sub)
         override = answers.get("subproblem_plans",{}).get(sub,{})
         per_question = override.get("contribution")
         certificate = override.get("validation") == "proof_certificate"
+        if sub in adaptive:
+            # inquiry.assess judges these in topological order. A later pass
+            # would allow descendants to consume a rejected intermediate claim.
+            continue
         if (not certificate and not per_question and not innovation and answers.get("model_depth")!="advanced"
                 and sub not in data and required(answers)):
             continue
@@ -297,6 +336,12 @@ def assess(ws,spec,p):
         kind = override.get("validation")
         try:
             _validate(row,exempt)
+            if not final and not exempt and (per_question=="ablation" or (innovation and not per_question)):
+                from .innovation import preflight
+                try:
+                    preflight(files,row)
+                except evidence._ERRORS as exc:
+                    issue("ablation_prerequisites",str(exc),sub,"error" if row.get("protocol") else "warning")
             if certificate:
                 statement = row.get("formal_statement")
                 if (not isinstance(statement, dict) or statement.get("kind") != "proof_certificate"
@@ -316,23 +361,20 @@ def assess(ws,spec,p):
                     bad = set(evidence._audit(ws,records,ids,[])["stale"])
                     if list(_validation_findings(ws, answers, {k:records[k] for k in ids if k not in bad}, {sub:kind})):
                         raise ValueError("只豁免了基准对照，尚缺本问独立验证。")
-                result["decisions"][sub]={"route":"exempt","validation":kind,
-                    "review":"核对豁免依据。证明题逐项核对边界，实证题仍须独立验证。"}
+                result["decisions"].setdefault(sub,{}).update(route="exempt",validation=kind,
+                    review="核对豁免依据。证明题逐项核对边界，实证题仍须独立验证。")
                 continue
             if not final:
-                result["decisions"][sub]={"comparison":row["comparison"],"metric":row["metric"],
-                    "test":row["falsifier"],"minimum_gain":row["minimum_gain"]}
+                result["decisions"].setdefault(sub,{}).update(comparison=row["comparison"],metric=row["metric"],
+                    test=row["falsifier"],minimum_gain=row["minimum_gain"])
                 continue
             key = row["comparison"]
             if key not in targets or key in stale:
                 raise ValueError(f"对照 {key} 未登记或上游已变，请重新核算。")
-            decision = _compare(records[key]["details"],row,sub,
-                                innovation if not per_question else per_question=="ablation")
-            if kind in ("model_discovery", "baseline_arena"):
-                decision["evaluation_matched"] = True
-                if not _link_evaluation(files, row, sub, kind, records[key], records):
-                    decision.update(supports_change=False, instruction="独立复算不足以支持稳定增益。检查更强对照、删点敏感性、重复样本和不利个案。")
-            result["decisions"][sub]=decision
+            decision = comparison_decision(files,row,sub,records,
+                         innovation if not per_question else per_question=="ablation",
+                         {kind} & {"model_discovery","baseline_arena"})
+            result["decisions"].setdefault(sub,{}).update(decision)
             if not decision["supports_change"]:
                 issue("design_result_limited",decision["instruction"],sub,"warning")
         except ValueError as e:
@@ -340,6 +382,12 @@ def assess(ws,spec,p):
     if final and (innovation or answers.get("model_depth")=="advanced") and answers.get("problem_scope","all")=="all":
         for q in {records[k]["details"]["subproblem"] for k in targets}-set(data):
             issue("design_unplanned","该问已有实际对照，设计文件没有覆盖。请说明变更并重新审查。",q)
+    answered = [result["decisions"].get(q,{}) for q in adaptive
+                if result["decisions"].get(q,{}).get("status")!="optional_omitted"]
+    if final and adaptive and not answered:
+        issue("empty_research","所有问题均被标记为可选未答，没有可交付的研究结论。")
+    result["research_complete"] = bool(final and result["ok"] and answered and
+                                        all(d.get("complete") for d in answered))
     return result
 
 

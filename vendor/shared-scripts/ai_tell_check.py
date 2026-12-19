@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paper_source_scope import active_sources
+import academic_language
 
 # ⛔ 强制 UTF-8 输出：Windows 控制台默认 GBK，重定向到文件后中文与 ❌ 变成 GBK 字节，
 #    调用方用 grep 按 UTF-8 找就全落空（实测 writing_check.sh 因此只打印提示、丢了明细）。
@@ -36,19 +37,11 @@ for _s in (sys.stdout, sys.stderr):
 
 # ===== 硬拦项：工程/质检语汇（词 → 学术替代）=====
 BANNED = {
-    "口径": "定义 / 取法 / 计算方式 / 统计范围",
-    "闭环": "反馈校正 / 迭代修正 / 反馈回路",
-    "台账": "汇总表 / 一览表",
-    "自检": "校验 / 一致性检验 / 复核",
-    "对账": "核对 / 一致性检验",
-    "兜底": "缺省处理 / 默认取值",
-    "回填": "补充取值 / 反向代入",
+    "自检": "说明所检验的对象、具体误差和参考值",
     "上游": "前序 / 前一阶段",
     "下游": "后续 / 后一阶段",
-    "链路": "传递路径 / 因果链 / 作用路径",
     "复用": "沿用 / 采用",
     "落地": "实现 / 完成",
-    "打通": "贯通 / 衔接",
     "拉齐": "统一 / 一致化",
     "颗粒度": "粒度 / 精细程度 / 分辨率",
     "抓手": "（删改为具体说法）",
@@ -79,7 +72,6 @@ BANNED = {
     "返修记录": "（正文删除；修改过程不得写入论文）",
     "自动返修": "（正文删除；修改过程不得写入论文）",
     "工作流": "研究过程 / 建模步骤（仅在确有学术含义时改写）",
-    "流水线": "处理过程 / 计算流程（仅在确有学术含义时改写）",
     "零越界": "未超过容量上限，并给出最大利用率或余量",
     "全流程校验": "（删去验收流程，直接陈述误差、余量或适用范围）",
     "constraint validation passed": "report the concrete feasibility margin or residual",
@@ -120,21 +112,11 @@ PROCESS_LEAK_TERMS = frozenset({
 })
 PROCESS_LEAK_MARKS = frozenset({"内部通过状态", "验收式通过结论"})
 
-# ===== 学术论文的领域术语豁免（论证逻辑与文理分型第 5 期，语言线 Y-11）=====
-# 只在工作区有写作档案（.mh/writing_spec.json 的 profile 段）时生效；竞赛工作区没有写作档案，照旧全报。
-# 这些搭配是各学科的正当术语（闭环控制、通信链路、频率复用、CPU 流水线、统计口径、上游河段、基因上游、
-# 管理台账、设备自检、修正项、代码复用、Agent-based 模型），不是流水线语汇泄漏。与 writing_rules.md 的
-#"领域术语保留"一致。
-# tools/screenshot_capture.py 的 _DOMAIN_TERMS 抄了这里图里会用到的几项（流程图文字检查，不分工作区一律放行）：改词时两处都改。
+# Scientific terms have the same meaning in contest papers and journal manuscripts.
 DOMAIN_TERMS = {
-    "闭环": r"闭环(?:控制|系统|反馈|传递|增益|极点|稳定|辨识|调节|响应|带宽)|开环[^，。；\n]{0,8}闭环|(?:反馈|控制)闭环",
-    "链路": r"(?:通信|无线|有线|传输|光纤?|卫星|数据|上行|下行|物理|逻辑|网络|信号)链路|链路(?:预算|层|质量|容量|状态|损耗|增益|聚合|余量)",
     "复用": r"(?:频率|时分|频分|码分|波分|空分|正交频分|代码|软件|模块|资源|空间)复用|复用(?:器|率|技术|因子|距离|模式)",
-    "流水线": r"(?:CPU|指令|处理器|超标量|装配|生产|数据|渲染|图形|并行)\s*流水线|流水线(?:级|并行|处理器|作业|冒险|停顿|技术)",
-    "口径": r"(?:统计|核算|计算|测算|调查|指标|统一|不同|一致)口径|口径(?:一致|不一|调整|差异|统一)",
     "上游": r"上游(?:河段|河道|水库|来水|流域|地区|区域|企业|产业|行业|供应商|厂商|原料|基因|序列|启动子|调控|区段|站)|(?:产业链|供应链|河流|基因)上游|上下游",
     "下游": r"下游(?:河段|河道|水位|流域|地区|区域|企业|产业|行业|客户|需求|市场|基因|序列|靶标|任务|应用|站)|(?:产业链|供应链|河流|基因)下游|上下游",
-    "台账": r"(?:管理|设备|资产|安全|环境|排污|物资)台账|台账(?:管理|制度|记录)",
     "自检": r"(?:设备|上电|开机|系统|硬件|内置|周期)自检|自检(?:电路|程序|功能|模块|测试)",
     "修正项": r"修正项",
     "颗粒度": r"颗粒度(?:分布|分析|测定|组成)|(?:土壤|粉体|颗粒)颗粒度",
@@ -255,14 +237,18 @@ def scan(path: Path, academic: bool = False):
     lines = txt.split("\n")
     hard, marks, soft = [], [], []
     for i, ln in enumerate(lines, 1):
+        for finding in academic_language.review(ln, lines[i-2] if i>1 else ""):
+            hard.append((i,finding["term"],finding["suggestion"],ln.strip()[:70],finding["count"]))
         for w, alt in BANNED.items():
+            if w in academic_language.SUGGEST:
+                continue
             # 学术论文：领域术语的搭配先去掉再数（只影响警告项；流程泄漏照旧）
-            view = re.sub(DOMAIN_TERMS[w], "", ln) if academic and w in DOMAIN_TERMS else ln
+            view = re.sub(DOMAIN_TERMS[w], "", ln) if w in DOMAIN_TERMS else ln
             # ⛔ 同一行同一词出现多次时合并显示（×N），但计数按真实次数
             n = len(re.findall(re.escape(w), view, flags=re.IGNORECASE))
             if n:
                 hard.append((i, w, alt, ln.strip()[:70], n))
-        mark_view = re.sub(DOMAIN_MARKS, "", ln) if academic else ln
+        mark_view = re.sub(DOMAIN_MARKS, "", ln)
         for pat, kind in MARK_PATTERNS:
             found = re.findall(pat, mark_view if kind == "智能体内部术语" else ln)
             if found:

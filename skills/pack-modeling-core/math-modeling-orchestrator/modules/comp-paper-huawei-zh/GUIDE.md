@@ -51,21 +51,9 @@
 
 不设置固定公式数量、段落数量或页数。简单的现成求解器可以简写，但仍要说明模型结构、实际输入、求解状态和结果证据；复杂的多阶段算法必须按真实阶段展开，不能压成一句话。
 
-## AI 工具使用声明（按用户设置）
+### 按当届规定披露实际 AI 使用
 
-```bash
-AI_DISC=off
-grep -q 'MH_AI_DISCLOSURE=used' CLAUDE.md 2>/dev/null && AI_DISC=used
-grep -q 'MH_AI_DISCLOSURE=none' CLAUDE.md 2>/dev/null && AI_DISC=none
-echo "AI_DISC=$AI_DISC"
-```
-
-- `AI_DISC=off`（默认，未开启）→ 跳过本节，不产任何声明内容。
-- `AI_DISC=used` / `none` → 读并**严格执行** `_utils/ai_disclosure_rules.md`。本项目是 **LaTeX 版**：只从 `.mh/ai_disclosure.json` 读取用户确认的真实记录，调用 `_utils/build_ai_disclosure.py` 在参考文献前插入简短声明，并在工作区根目录生成独立支撑材料 `AI工具使用详情.pdf`：
-  ```bash
-  cat _utils/ai_disclosure_rules.md 2>/dev/null || cat skills/shared-scripts/ai_disclosure_rules.md
-  ```
-  ⛔ 不得随机或自行补写模型、日期、用途和交互记录；不得把详情放进论文附录，不得把 AI 工具列入参考文献。若记录无效或独立 PDF 检查失败，本步骤必须失败并要求用户重新确认。
+阅读[盲审与使用说明](../../references/review.md)。核对届次、题号、使用范围和参赛队主导要求。使用 `manage_evidence(action="ai_usage")` 登记实际模型、环节、采纳与人工检查。将草稿交给队员核对，再按正式 PDF 复查。不能由空记录推断未使用。
 
 ## 交付物
 

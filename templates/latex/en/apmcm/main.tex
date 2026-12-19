@@ -8,33 +8,28 @@
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
 
 % === Competition info ===
-\tihao{[A/B/C]}
-\baominghao{[Team Number]}
-\schoolname{[School Name]}
-\membera{[Member A]}
-\memberb{[Member B]}
-\memberc{[Member C]}
-
+\tihao{A}
+\baominghao{PRACTICE}
 \title{[Paper Title]}
 
 \begin{document}
 
-\makecontrolsheet
-\maketitle
+% A signed control sheet is a separate submission. Never merge it here.
+\pagestyle{mainmatterstyle}
 
 \begin{abstract}
 
-[Summary: problem overview + methods for each sub-problem + key numerical results + conclusions, 300-400 words, one paragraph per sub-problem]
+[Identify the question, approach, strongest quantitative finding, uncertainty and decision limits. Fit the actual first page.]
 
 \keywords{[Keyword1]; [Keyword2]; [Keyword3]}
 \end{abstract}
 
-\newpage
-% Do NOT add \tableofcontents back: competition papers ship without a TOC.
-%   The adjacent \newpage/\clearpage is the abstract-to-body break; keep it.
-\newpage
+\clearpage
+{\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
 
-% === Body ===
+% Replace the provisional outline with sections organized around evidence.
+% Include the requested audience document before references when applicable.
 \input{sections/1_introduction}
 \input{sections/2_assumptions}
 \input{sections/3_model_design}
@@ -49,7 +44,9 @@
 \end{thebibliography}
 
 % === Appendix ===
+\clearpage
 \begin{appendices}
+\section*{Appendix}\addcontentsline{toc}{section}{Appendix}
 \input{sections/A_code}
 \end{appendices}
 

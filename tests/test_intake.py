@@ -192,10 +192,11 @@ def test_manual_complete_intake_without_use_defaults_and_dynamic_defaults():
     assert res["answers"]["figure_palette"] == "cns:energy-env"
     assert res["answers"]["editable_pptx"] is True
 
-    # Dynamic defaults: mathorcup-bigdata -> bigdata=True; ai-schematic -> external_if_configured
-    res_bd = intake.describe_intake(
-        _confirmed_defaults_intake(preset="mathorcup-bigdata", diagram_engine="ai-schematic")
-    )
+    # Engine preference cannot grant permission to contact an external service.
+    request = _confirmed_defaults_intake(preset="mathorcup-bigdata", diagram_engine="ai-schematic")
+    waiting = intake.describe_intake(request)
+    assert not waiting["ready"] and "ai_diagram_opt_in" in waiting["missing"]
+    res_bd = intake.describe_intake({**request, "ai_diagram_opt_in":"external_if_configured"})
     assert res_bd["ready"] is True
     assert res_bd["answers"]["bigdata"] is True
     assert res_bd["answers"]["ai_diagram_opt_in"] == "external_if_configured"

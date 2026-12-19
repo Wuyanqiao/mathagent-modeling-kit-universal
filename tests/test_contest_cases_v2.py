@@ -63,7 +63,9 @@ def test_dragon(tmp_path):
         book.close()
     assert evidence.run(ws,"artifact",{"id":"result","kind":"result","path":"results/result1.xlsx",
                                       "depends_on":["solver"]})["ok"]
-    assert evidence.run(ws,"audit",{})["ok"]
+    # This checks a single registered artifact. The manuscript and delivery are intentionally unfinished.
+    assert evidence.run(ws,"audit",{"require":["result"]})["ok"]
+    assert not evidence.run(ws,"audit",{})["ok"]
 
 
 def test_inspection(tmp_path):

@@ -333,6 +333,9 @@ def _prior_art(files, refs, cited, findings):
         searches = files.json(PRIOR)
         if not isinstance(searches, list) or not searches:
             raise ValueError("需要非空检索记录数组。")
+        if any(isinstance(r,dict) and "channel" in r for r in searches):
+            from .precedents import _validate
+            _validate(files.ws,searches)
         for item in searches:
             if not isinstance(item, dict) or not re.fullmatch(r"q[1-9]\d*", str(item.get("question"))):
                 raise ValueError("先例检索须按问题标注 question。")

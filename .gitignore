@@ -20,3 +20,15 @@ build/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Research overlays, delegated workspaces and derived private material
+.mh/
+external_kb/
+local_kb/
+private_kb/
+**/support/private/
+engineering-archive/
+*.local-kb.*
+.env
+.env.*
+config.toml

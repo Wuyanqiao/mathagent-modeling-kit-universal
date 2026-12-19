@@ -6,6 +6,13 @@
 % problem: set from problem_id in CLAUDE.md by comp-paper-en Step 1; tcn: the team's control number.
 % titlepage = false: the title goes on the Summary Sheet; true would reprint the summary on page 2.
 \usepackage{newtxtext}
+% Count the Summary Sheet, preserve page headers and use the selected contest year.
+\usepackage{etoolbox}
+\newcommand{\ContestYear}{}
+\renewcommand{\headset}{\ContestYear\\MCM/ICM\\Summary Sheet}
+\patchcmd{\makesheet}{\pagestyle{empty}}{\pagestyle{fancy}}{}{\errmessage{Check summary header}}
+\patchcmd{\makesheet}{\vspace*{-5pc}}{\vspace*{-1pc}}{}{\errmessage{Check summary top}}
+\renewcommand{\maketitle}{\makesheet\clearpage}
 
 % === Extra packages ===
 \usepackage{algorithm2e}
@@ -21,7 +28,7 @@
 
 \begin{abstract}
 
-[Summary: problem overview + methods for each sub-problem + key numerical results + conclusions, 300-400 words, one paragraph per sub-problem]
+[Identify the question, approach, strongest quantitative finding, uncertainty and decision limits. Fit the actual first page.]
 
 \begin{keywords}
 [Keyword1]; [Keyword2]; [Keyword3]
@@ -37,7 +44,8 @@
 %   The adjacent \newpage/\clearpage is the contents-to-body break; keep it.
 \newpage
 
-% === Body ===
+% Replace the provisional outline with sections organized around evidence.
+% Include the requested audience document before references when applicable.
 \input{sections/1_introduction}
 \input{sections/2_assumptions}
 \input{sections/3_model_design}
@@ -57,6 +65,6 @@
 \begin{appendices}
 \input{sections/A_code}
 \end{appendices}
-% No AI Use Report is written here: the product does not generate one (the team adds its own if needed).
+% When required, cite each use and add the actual report on a fresh final page.
 
 \end{document}

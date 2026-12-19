@@ -14,6 +14,14 @@ from typing import Any
 from . import assets, paths
 
 
+DESIGNS = {
+    "seasonality": "周期距平与峰值窗口", "joint": "联合分布与局部结构",
+    "calibration": "预测误差与条件分布", "frontier": "非支配解与同条件离散",
+    "paired": "个体轨迹与配对差", "trajectory": "时间变化与相邻增量",
+    "interval": "区间与估计精度", "distribution": "原始点与经验分布",
+    "matrix": "相关结构与成对样本数",
+}
+
 STYLE_LABELS = {
     "clean_open": "简洁开放 · 左下轴线，无网格",
     "soft_grid": "柔和网格 · 横向虚线辅助读数",
@@ -44,6 +52,7 @@ LOOK_NOTES = {
 }
 DOMAIN_LABELS = {"auto": "按题材匹配", "ai": "AI 顶会图例", "cns": "CNS 跨学科参考"}
 SECTIONS = {
+    "designs": ("figures", "研究设计与合成样图"),
     "styles": ("figure_style", "数据图版式"),
     "custom": ("figure_style_custom", "自定义版式"),
     "palettes": ("figure_palette", "数据图固定色板"),
@@ -140,7 +149,11 @@ def palette_labels() -> dict[str, str]:
 
 def _catalogue(section: str, palette: str):
     """Yield metadata only, resolving filenames exclusively from trusted gallery entries."""
-    if section == "styles":
+    if section == "designs":
+        for key, name in DESIGNS.items():
+            yield {"id":key,"name":name,"thumb_path":str(SHEETS / "designs" / f"{key}.png"),
+                   "note":"仅为合成样图。先核实目标、尺度和变量，再选择是否用于当前数据。"}
+    elif section == "styles":
         for key in renderer().STYLE_FAMILIES:
             yield {"id": key, "name": STYLE_LABELS.get(key, key), "figure_style": "academic",
                    "figure_style_family": key}
@@ -177,6 +190,7 @@ def _catalogue(section: str, palette: str):
             slug = key.replace(" #", "-")
             yield {"id": key, **assets.recipe_example_info(key),
                    **{k: row[k] for k in ("name", "en", "fit", "group", "category", "category_name", "when", "needs")},
+                   "selection": row.get("selection", "unreviewed"), "caution": row.get("caution", ""),
                    "thumb_path": str(paths.RECIPE_GALLERY_DIR / "thumb" / f"{slug}.webp")}
     elif section == "templates":
         for key, row in by_id("templates").items():
@@ -288,6 +302,8 @@ def browse(section: str = "overview", *, query: str = "", fit: str = "", group: 
               "next_offset": offset + limit if offset + limit < count else None}
     if section in ("templates", "recipes"):
         result["categories"] = category_menu(section)
+    if section == "recipes":
+        result["ordering"] = "目录按固定编号浏览。选图请使用 plan_figure_pack 的 design_comparison 核对目的与数据要求。"
     if section == "ai":
         result.update({k: index("ai").get(k) for k in ("license", "license_note")})
     sheet = SHEETS / f"{section}.png"

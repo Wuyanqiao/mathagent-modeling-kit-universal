@@ -189,7 +189,16 @@ def audit(workspace,stage="delivery",*,only=None,spec=None):
     a = spec.get("intake",{})
     from . import design
     if design.required(a) or (ws / design.PATH).is_file():
-        run("model_design",lambda: design.assess(ws,spec,{"final":stage in ("writing","review","compile","delivery")})["findings"])
+        def design_checks():
+            verdict = design.assess(ws,spec,{"final":stage in ("writing","review","compile","delivery")})
+            rows = verdict["findings"]
+            if stage=="modeling":
+                # Diagnostic design calls may show drafts. A gate has to
+                # require the confirmed evidence before production runs.
+                rows = [dict(row,severity="error") if row.get("code") in
+                        ("study_not_frozen","ablation_prerequisites") else row for row in rows]
+            return rows
+        run("model_design",design_checks)
     if stage in ("code","writing","review","compile","delivery"):
         from . import science_audit
         paper = stage != "code" and "paper" in a.get("deliverables",["paper"])
@@ -197,8 +206,12 @@ def audit(workspace,stage="delivery",*,only=None,spec=None):
         run("experiment_scope",lambda: science_audit.audit(
             ws, require_proof=True, answers=a, manuscript_expected=paper)["findings"])
         if paper:
-            from . import paper_audit
+            from . import paper_audit, argument_map
+            run("arguments",lambda: argument_map.audit(ws,spec,stage=stage)["findings"])
             run("bindings",lambda: bindings.render(ws)["findings"])
+            if a.get("decision_page") and stage in ("review","compile","delivery"):
+                from . import decision_page
+                run("decision_page",lambda: decision_page.audit(ws,spec)["findings"])
             run("manuscript",lambda: paper_audit.audit(ws,compiled=stage in ("compile","delivery"))["findings"])
     if stage in ("compile","delivery"):
         if stage=="delivery" and ("support_zip" in a.get("deliverables",[]) or

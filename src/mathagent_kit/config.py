@@ -265,7 +265,7 @@ def service_restriction(service: str, workspace: Path | None = None) -> str | No
     return {
         "vision": "当前项目未启用外部看图。请按已确认的视觉质检方式执行本地检查。",
         "image": "当前项目未启用外部生图。请使用本地矢量绘图。",
-        "reviewer": "当前项目未启用外部审稿。请使用宿主自审。",
+        "reviewer": "当前项目未启用外部审稿。要求独立审稿时请使用全新独立会话或人工盲审。",
         "scholar": "当前项目未启用 AMiner。请按已确认的文献来源执行检索。",
     }[service]
 

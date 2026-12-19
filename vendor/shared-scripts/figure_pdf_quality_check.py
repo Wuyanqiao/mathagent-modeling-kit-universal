@@ -10,7 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from physical_layout import oblique_overlap
 from paper_source_scope import active_sources, strip_comments
+from tex_graphics import expand_graphics
 try:
     import tex_layout  # 单栏/双栏、栏宽：与 compile_utils.sh、plot_utils.py 共用一份判断
 except Exception:  # 旧包里没有 tex_layout.py：按单栏处理，与改前一致
@@ -210,6 +212,57 @@ def _source_analysis(path: Path) -> tuple[float, float, float | None, list[str],
     return result
 
 
+def _axis_conflicts(page, spans):
+    """Only infer a secondary scale with positive vector evidence. Never classify a bar by shape alone."""
+    drawings = page.get_drawings()
+    if len(drawings) > 200000:
+        return []
+    rects, edges = [], {}
+    for d in drawings:
+        r = d["rect"]
+        items = d.get("items", ())
+        if len(items) != 1:
+            continue
+        if (items[0][0] == "re" and d.get("fill") and r.height >= 38 and
+                r.width >= 3 and r.width < page.rect.width*.98):
+            rects.append(r)
+        if items[0][0] == "l" and r.width < .2 and r.height > 37:
+            key = tuple(round(t, 1) for t in (r.x0, r.y0, r.y1))
+            edges[key] = edges.get(key, 0) + 1
+    def spine(r):
+        return edges.get(tuple(round(t, 1) for t in (r.x1, r.y0, r.y1)), 0)
+    panels = [r for r in rects if r.width > 30 and spine(r)]
+    if not panels:
+        return []
+    findings = []
+    for r in rects:
+        is_bar = (r.width < min(25, r.height*.21) and any(
+            abs(r.y0-a.y0) < 3 and abs(r.y1-a.y1) < 3 and 0 <= r.x0-a.x1 < 55 for a in panels))
+        if not is_bar and spine(r) < 2:
+            continue
+        for right in panels:
+            if right.x0 <= r.x1 or right.x0-r.x1 > 95 or min(r.y1, right.y1)-max(r.y0, right.y0) < 25:
+                continue
+            for s in spans:
+                x, y, end, bot = s["bbox"]
+                if (abs(s["strip"][2][1]) > .999 and bot-y > 1.5*s["size"]
+                        and r.y0-1 < (bot+y)/2 < r.y1+1 and right.y0 < (bot+y)/2 < right.y1
+                        and x > r.x1 and end > right.x0+1 and x < right.x0+min(25, right.width*.25)):
+                    kind = "色条" if is_bar else "双轴"
+                    findings.append(f"第 {page.number+1} 页：{kind}标签「{s['text'][:35]}」侵入右侧面板")
+                    if len(findings) >= 3:
+                        return findings
+    return list(dict.fromkeys(findings))
+
+
+def _strip(span, direction, fitz):
+    x, y = span.get("origin", (0, 0))
+    size = float(span["size"])
+    # Recover advance in the string's own frame, not along the page x axis.
+    quad = fitz.recover_quad(direction, span)
+    return x, y, direction, abs(quad.ur - quad.ul), -.77 * size, .18 * size
+
+
 def _source_analysis_uncached(path: Path) -> tuple[float, float, float | None, list[str], float | None]:
     try:
         fitz = _pdf_dependency('fitz')
@@ -222,6 +275,7 @@ def _source_analysis_uncached(path: Path) -> tuple[float, float, float | None, l
         weighted: list[tuple[float, int]] = []
         script_sizes: list[float] = []
         page_lines: list[tuple[int, list[dict]]] = []
+        axis_issues = []
         try:
             for page_index, page in enumerate(doc):
                 widths.append(float(page.rect.width))
@@ -239,9 +293,11 @@ def _source_analysis_uncached(path: Path) -> tuple[float, float, float | None, l
                             spans.append({
                                 "text": payload, "size": size, "line": (block_index, line_index),
                                 "bbox": _span_box(span, line.get("dir", (1, 0))),
+                                "strip": _strip(span, line.get("dir", (1, 0)), fitz),
                                 "origin": tuple(span.get("origin", (0.0, 0.0))),
                             })
                 _mark_scripts(spans)
+                axis_issues.extend(_axis_conflicts(page, spans))
                 lines: dict[tuple[int, int], dict] = {}
                 for span_index, span in enumerate(spans):
                     if span["base"] is None:
@@ -250,6 +306,7 @@ def _source_analysis_uncached(path: Path) -> tuple[float, float, float | None, l
                         script_sizes.append(span["size"])
                     entry = lines.setdefault(span["line"], {"boxes": [], "text": "", "ids": set(), "bases": set(), "all_script": True})
                     entry["boxes"].append(span["bbox"])
+                    entry.setdefault("strips", []).append(span["strip"])
                     entry["text"] += span["text"]
                     entry["ids"].add(span_index)
                     if span["base"] is None:
@@ -278,7 +335,7 @@ def _source_analysis_uncached(path: Path) -> tuple[float, float, float | None, l
             return True
         return False
 
-    clashes: list[str] = []
+    clashes: list[str] = axis_issues[:5]
     for page_number, lines in page_lines:
         for index, line_a in enumerate(lines):
             a, ta = line_a["bbox"], line_a["text"]
@@ -288,9 +345,14 @@ def _source_analysis_uncached(path: Path) -> tuple[float, float, float | None, l
                 ih = min(a[3], b[3]) - max(a[1], b[1])
                 if iw <= 0.5 or ih <= 0.5:
                     continue
+                strips = line_a["strips"] + line_b["strips"]
+                oblique = any(.001 < abs(s[2][1]) < .999 for s in strips)
+                if oblique and not any(oblique_overlap(sa, sb, .5) for sa in line_a["strips"]
+                                       for sb in line_b["strips"]):
+                    continue
                 area = iw * ih
                 smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
-                if smaller > 0 and area / smaller >= 0.35 and not same_formula(line_a, line_b):
+                if smaller > 0 and (oblique or area / smaller >= 0.35) and not same_formula(line_a, line_b):
                     clashes.append(f"第 {page_number} 页：“{ta}” × “{tb}”")
                     if len(clashes) >= 5:
                         break
@@ -699,10 +761,13 @@ def _include_width_entries(paper_dir: Path | None, fig_dir: Path | None = None) 
             if candidate.is_file() and str(candidate.resolve()).casefold() not in seen:
                 sources.append((candidate, "latex_includes.tex 登记"))
                 break
+    definitions = "\n".join(strip_comments(f.read_text(encoding="utf-8", errors="ignore"))
+                         for f,_ in sources if f.is_file())
     for source, origin in sources:
         if not source.is_file():
             continue
         text = strip_comments(source.read_text(encoding="utf-8", errors="ignore"))
+        text = expand_graphics(text, definitions)
         registered = origin.startswith("latex_includes")
         for include in INCLUDE_RE.finditer(text):
             options, raw_path = include.group(1), include.group(2)

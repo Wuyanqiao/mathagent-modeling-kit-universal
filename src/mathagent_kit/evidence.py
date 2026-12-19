@@ -18,10 +18,10 @@ import stat
 import tempfile
 from typing import Any
 
-from . import experiments, manuscript
+from . import experiments, manuscript, evidence_scope
 
-ACTIONS = ("compare", "artifact", "claim", "trace", "review", "audit", "help", "bind", "render", "verify", "quality", "package", "solve", "design", "diagnose", "propose")
-_REGISTER = ("artifact", "compare", "claim", "verify", "bind", "propose")
+ACTIONS = ("editorial", "derive", "parameters", "partition", "arguments", "ai_usage", "prior", "scout", "export", "plot_bridge", "simulator", "compare", "artifact", "claim", "trace", "review", "audit", "help", "bind", "render", "verify", "quality", "package", "solve", "design", "diagnose", "propose", "blind_review", "replay", "sources")
+_REGISTER = ("derive", "partition", "artifact", "compare", "claim", "verify", "bind", "propose")
 _ARTIFACTS = ("raw", "data", "clean", "script", "parameters", "result", "figure", "table", "report")
 _STORE = ".mh/evidence.json"
 _SPEC = ".mh/writing_spec.json"
@@ -31,7 +31,16 @@ _ERRORS = (OSError, ImportError, ValueError, KeyError, TypeError, OverflowError,
 
 def _help() -> dict[str, Any]:
     from . import diagnostics, science_audit, innovation, design, discovery, proofs, baselines, physics, scholarship
+    from . import research_checks, observation_table, parameter_contract, editorial
     return {
+        "editorial": editorial.guide(),
+        "parameters": parameter_contract.guide(),
+        "derive": observation_table.guide(),
+        "partition": {
+            "inputs":"id, source (data/*.csv), key, columns, where (键列→允许值数组), basis, dictionary?",
+            "boundary":"先按唯一键提取 views/<id>.csv，再让独立计算仅读取该文件，inputs 自动继承来源。全局预处理或估计须登记整表。",
+            "claims":"anchor_scope=line 时按章节、行号、整行文字及绑定值追踪，默认追踪全稿。audit 返回 impact 与 out_of_scope。",
+        },
         "modeling_design": design.guide(),
         "discovery": discovery.guide(),
         "physics": physics.guide(),
@@ -57,6 +66,7 @@ def _help() -> dict[str, Any]:
         },
         "verification_inputs": {
             **diagnostics.examples(),
+            **research_checks.examples(),
             "optimization":{"kind":"optimization","c":[3],"x":[2],"sense":"min","bounds":[[0,None]],
                             "constraints":[{"a":[1],"op":">=","b":2}],"integer":[0],"objective":6},
             "continuous_system":{"kind":"continuous_system","time":[0,1,2],"state":[1,3,2],"net_change":[2,-1]},
@@ -70,11 +80,26 @@ def _help() -> dict[str, Any]:
         "examples": {
             "bind":{"id":"cost","source":"results/q1.json","pointer":"/cost","script":"code/problem1.py","decimals":2,"unit":"元"},
             "render":{},"quality":{},
+            "arguments":{"op":"inventory","guide":"核对 draft 后保存到 paper/arguments.json，用 op=audit 回查。"},
             "solve":{"path":"results/model.json","subproblem":"q1","seconds":60},
             "verify":{"id":"verification1","subproblem":"q1","path":"results/verification_q1.json"},
             "official_verify":{"id":"official1","subproblem":"q1","path":"results/official_q1.json",
                                "inputs":["data/platform_log.jsonl"]},
             "package":{"files":["code/README.md","code/requirements.txt"],"output":"support_materials.zip"},
+            "sources": {"description": "Validate DATA_SOURCES.json offline against the confirmed data permission.", "payload": {}},
+            "examine":{"kind":"parameter_equivalence","guide":"mma model examine 展示独立复算算例，verify 登记 kind、inputs 和待核对 claim。"},
+            "scout":{"question":"q1","query":"seasonal time series forecasting","domain_query":"electricity load peaks"},
+            "prior":{"records":"paper/prior_art.json 格式。补 channel、sha256 和 closest[].metadata，matrix 含 equation/parameters/benchmark，每项 original/condition/failure/change/prediction。"},
+            "export":{"scripts":["code/solve.py"],"modules":[],"inputs":["data/input.csv"],
+                      "parameters":{"code/solve.py":{"seed":17}},"expected":{"results/q1.json":{}},"trace":True},
+            "plot_bridge":{"figure":"fig_response","source":"results/response.csv","x":"t","y":["v"],
+                           "columns":{"t":{"name":"Time","unit":"s"},"v":{"name":"Speed","unit":"m/s"}}},
+            "replay":{"archive":"support_materials.zip","mode":"static"},
+            "ai_usage":{"op":"status","operations":["record","confirm","draft","approve","status"],
+                        "guide":"references/review.md"},
+            "blind_review":{"op":"isolate","id":"review1","problem":"data/problem.pdf","tables":["data/measurements.csv"],
+                            "code":["code/solve.py"],"scope_checked":False,
+                            "questions":["q1"],"reviewers":["judge1"],"author_session":"origin-session"},
             "artifact": {"id": "raw1", "kind": "raw", "path": "data/series.csv"},
             "compare": {"id": "cmp1", "subproblem": "q1", "baseline": "b", "candidates": ["x"],
                         "metric": "rmse", "lower_is_better": True, "validation": "validation.json",
@@ -281,6 +306,11 @@ def _verify_values(v: dict, metric: str, runs: list[str]) -> tuple[dict[str, flo
     return scores, info
 
 
+def _freeze_vectors(details, validation):
+    details["test_ids"] = _sample_ids(validation["test_ids"],"test_ids")
+    details["evaluation_digest"] = _digest({"mode":"heldout","chronological":False,**validation})
+
+
 def _compare(files: _Files, p: dict) -> dict:
     _only(p, {"id", "depends_on", "subproblem", "baseline", "candidates", "metric", "lower_is_better",
               "validation", "innovation", "metric_decimals", "diagnostic_baseline"})
@@ -327,7 +357,49 @@ def _compare(files: _Files, p: dict) -> dict:
             raise ValueError(f"Duplicate run_id: {rid}")
         ledger[rid] = row
 
+    from . import inquiry
+    version_files = _Files(files.ws)
+    answers = version_files.json(_SPEC)["intake"]
+    revision = inquiry.frozen_revision(version_files, answers, sub)
+    scoped = {}
+    for item in ledger.values():
+        if item.get("subproblem")!=sub or revision and item.get("revision")!=revision:
+            continue
+        local = item.get("run_alias",item["run_id"])
+        if local in scoped:
+            raise ValueError(f"Ambiguous local run_id: {local}")
+        scoped[local] = item
+    ledger = scoped
+    if revision:
+        plan = version_files.json(inquiry.PLAN)[sub]
+        if (plan.get("comparison")!=p["id"] or plan.get("metric")!=metric or plan.get("lower_is_better") is not lower
+                or plan["candidate"] not in candidates or plan["reference_run"] not in roles):
+            raise ValueError("与预登记的问题目标、参照、改进方向或比较方案不符。")
+        if plan.get("protocol") and (not innovation or plan["protocol"]!=innovation.get("protocol")
+                or plan["ablation"]!=innovation.get("ablation")):
+            raise ValueError("独立消融未使用登记的协议或组件关闭回执。")
+        for rid in candidates:
+            if rid!=plan["candidate"] and (not innovation or rid!=innovation["ablation"]):
+                roles[rid] = (*roles[rid],"baseline")
+        omitted = [r for r,item in ledger.items() if r not in roles and item["model_role"] in
+                   ("baseline","candidate","improved") and item["constraints_ok"] and metric in item["metrics"]
+                   and not experiments._changed_inputs(files.ws,item,{})]
+        if omitted:
+            raise ValueError(f"当前设计还有可行的同指标对照未纳入比较 {omitted}。")
     raw = files.json(p["validation"])
+    if revision:
+        contract = raw.get("contracts")
+        if not isinstance(contract,dict) or set(contract)!=set(roles):
+            raise ValueError("validation.contracts 应提供每个方案实际使用的评价口径、单位、样本与条件。")
+        common = contract[baseline]
+        for k in ("target","unit","definition","budget","information","window","initial","constraints"):
+            _string(common.get(k),k)
+        if (any(row!=common for row in contract.values()) or common["unit"]!=plan["metric_unit"]
+                or common["target"]!=plan["target"] or common["definition"]!=plan["metric_definition"]):
+            raise ValueError("指标、单位、初值、时窗或信息与资源条件不具可比性。")
+        if raw.get("mode")=="aggregate" and plan["objective"]=="error":
+            raise ValueError("没有对应真值，不能把输出数量当成精度改进。误差比较须直接提供 heldout 真值与逐例预测。")
+        raw = {k:v for k,v in raw.items() if k!="contracts"}
     scores, validation = _verify_values(raw, metric.lower(), list(roles))
     if validation["mode"] == "heldout" and lower != (metric.lower() in {"rmse", "mae", "mse"}):
         raise ValueError(f"Wrong direction for {metric}")
@@ -377,6 +449,11 @@ def _compare(files: _Files, p: dict) -> dict:
     winner = (min if lower else max)(feasible, key=scores.get)
     result = {"subproblem": sub, "metric": metric, "lower_is_better": lower, "baseline": baseline,
               "winner": winner, "runs": evaluated, "validation": validation}
+    if revision:
+        result.update(revision=revision, contract=common,
+                      tied_best=[r for r in feasible if math.isclose(scores[r],scores[winner],abs_tol=1e-12,rel_tol=1e-12)])
+        if validation["mode"]=="heldout":
+            _freeze_vectors(result,raw)
     from . import innovation as diagnostic_tools
     result["baseline_diagnosis"] = diagnostic_tools.diagnose(raw,baseline,metric.lower(),lower)
     # A deliberately infeasible baseline can expose violations but never measured gains.
@@ -390,6 +467,11 @@ def _compare(files: _Files, p: dict) -> dict:
         if "protocol" not in innovation and (diff <= 0 or evaluated[rid]["improvement"] <= 0):
             raise ValueError("Innovation claim requires feasible improvement over baseline and ablation")
         result["innovation"] = diagnostic_tools.inspect(files,result,innovation,raw,ledger)
+    if revision and plan.get("arena"):
+        from . import competition
+        if bool(plan.get("protocol"))!=bool(innovation):
+            raise ValueError("不得在登记后改变贡献声明的类型。")
+        result["competition"]=competition.assess(files,plan,raw,result,ledger)
     return result
 
 
@@ -412,7 +494,7 @@ def _artifact(files: _Files, p: dict, kind: str, parents: dict) -> dict:
 
 def _claim(files: _Files, p: dict, parents: dict) -> dict:
     if "binding" in p:
-        _only(p, {"id", "depends_on", "binding", "locations"})
+        _only(p, {"id", "depends_on", "binding", "locations", "anchor_scope"})
         parent = parents[p["binding"]]
         if parent["kind"] != "binding":
             raise ValueError("Expected a numeric binding")
@@ -426,10 +508,13 @@ def _claim(files: _Files, p: dict, parents: dict) -> dict:
             token = details["text"]
             if loc["path"].endswith(".tex"):
                 token = r"\maVar{" + p["binding"] + "}"
+                raw = r"\maNumber{" + p["binding"] + "}"
+                if token not in loc["quote"] and raw in loc["quote"]:
+                    token = raw
             positions.append(manuscript.locate(files, loc, token))
         return {"value":details["value"], "displayed":details["text"], "locations":positions,
                 "binding":p["binding"]}
-    _only(p, {"id", "depends_on", "comparison", "run_id", "quantity", "decimals", "locations"})
+    _only(p, {"id", "depends_on", "comparison", "run_id", "quantity", "decimals", "locations", "anchor_scope"})
     parent = parents[p["comparison"]]
     if parent["kind"] != "comparison":
         raise ValueError("Claim requires a comparison")
@@ -498,7 +583,7 @@ def _episode_rows(files, name):
     else:
         data = _loads(text)
         if isinstance(data, dict):
-            if str(data.get("source")).strip().casefold() in ("local", "surrogate", "proxy", "mock"):
+            if str(data.get("source")).strip().casefold() in ("local", "surrogate", "proxy", "mock", "local_surrogate"):
                 raise ValueError(f"本地或代理日志不能用作官方测试 {name}")
             if "reported_rate" in data and data.get("kind") == "simulation":
                 raise ValueError(f"不能用派生的验证结果充当原始日志 {name}")
@@ -520,6 +605,8 @@ def _official_logs(files, check_file, sample, inputs):
     seen, log_files, unknown = {}, [], []
     digests = {files.read(check_file)}
     for name in inputs:
+        if "local_surrogate" in files.path(name).as_posix().casefold().split("/"):
+            raise ValueError("代理记录不可计入正式测试。")
         digest = files.read(name)
         if digest in digests or files.path(name).samefile(files.path(check_file)):
             raise ValueError(f"原始日志不得重复或使用验证文件本身 {name}")
@@ -537,7 +624,7 @@ def _official_logs(files, check_file, sample, inputs):
         for row in rows:
             if not isinstance(row, dict) or type(row.get("success")) is not bool:
                 raise ValueError(f"日志 status 必须是明确的布尔值 {name}")
-            if str(row.get("source")).strip().casefold() in ("local", "surrogate", "proxy", "mock"):
+            if str(row.get("source")).strip().casefold() in ("local", "surrogate", "proxy", "mock", "local_surrogate"):
                 raise ValueError(f"本地或代理记录不能计入官方案例 {name}")
             key = _string(row.get("case_id"), "case_id")
             _string(row.get("receipt_id") or row.get("run_id"), "receipt_id or run_id")
@@ -553,10 +640,55 @@ def _official_logs(files, check_file, sample, inputs):
                 provenance="仅核对日志与样本的一致性。须人工核实日志来源、未解析文件、比赛平台回执与提交资格。")
 
 
-def _build(ws: Path, action: str, payload: dict, records: dict) -> dict:
+def _bind_observations(files, row, declaration, sample, details):
+    """Check raw arrays directly. A derived column needs a separate review."""
+    data = row.get("data",[])
+    if "transformation" in declaration:
+        script = files.path(declaration["script"]).relative_to(files.ws).as_posix()
+        if script not in files.hashes or script in {f.replace("\\","/") for f in data}:
+            raise ValueError("声明转换时必须通过 inputs 绑定独立的转换程序。")
+        details["transformation"] = declaration["transformation"]
+    if "observations" in declaration:
+        from .observation_table import observed
+        details["observations"]=observed(files,declaration,data,sample=sample)
+        return
+    if "transformation" not in declaration and len(data)==1 and data[0].lower().endswith(".json"):
+        raw = files.json(data[0])
+        if isinstance(raw,list) and all(type(value) in (int,float) for value in raw):
+            if raw!=sample["observed"]:
+                raise ValueError("observed 与登记的原始数值数组不一致。核对逐项顺序、缺失值和计量单位。")
+            return
+    details["limitation"] += " 已绑定源文件，未自动核对复杂转化到 observed 的逐项对应关系。"
+    details["limits"] = [*details.get("limits",[]),"transformation_requires_review"]
+
+
+def _attach_upstream(files, sub, parents, records):
+    """Attach only direct parent studies. The graph already tracks their ancestors."""
+    from . import inquiry
+    design = files.json(inquiry.PLAN)
+    for parent in design[sub].get("upstream",{}):
+        keys = inquiry._declared_ids(design[parent])
+        if not keys:
+            raise ValueError(f"upstream_limited: {parent} 没有可引用的上游证据。")
+        for key in sorted(keys):
+            record = records.get(key,{})
+            required = "comparison" if key==design[parent].get("comparison") else "verification"
+            if record.get("kind")!=required or record["details"].get("subproblem")!=parent:
+                raise ValueError(f"upstream_limited: 先登记 {parent} 的有效证据 {key}，再核验 {sub}。")
+            parents[key] = record
+
+
+def _build(ws: Path, action: str, payload: dict, records: dict, *, materialize=False) -> dict:
     files = _Files(ws)
     parents = {key: records[key] for key in _parents(action, payload)}
-    if action == "propose":
+    if action == "partition":
+        kind = "data"
+        details = evidence_scope.partition(files, payload, write=materialize, previous=records.get(payload["id"]))
+    elif action == "derive":
+        from . import observation_table
+        kind="data"
+        details=observation_table.materialize(files,payload,write=materialize,previous=records.get(payload["id"]))
+    elif action == "propose":
         from . import discovery
         _only(payload, {"id", "path", "subproblem", "depends_on"})
         kind = "proposal"
@@ -588,7 +720,12 @@ def _build(ws: Path, action: str, payload: dict, records: dict) -> dict:
             details = discovery.evaluate(plan["details"], development, sample)
         else:
             details = check(sample)
-        if details["kind"] == "simulation" and details["source"] == "official":
+        from . import simulation
+        sim = files.json(_SPEC)["intake"] if details["kind"] == "simulation" else {}
+        if sim.get("simulation_mode") in simulation.MODES:
+            subject = experiments._norm_sub(_string(payload["subproblem"], "subproblem"))
+            details.update(simulation.verify(files, sim, subject, sample, payload))
+        elif details["kind"] == "simulation" and details["source"] == "official":
             details.update(_official_logs(files, payload["path"], sample, inputs))
         else:
             for name in inputs:
@@ -615,14 +752,52 @@ def _build(ws: Path, action: str, payload: dict, records: dict) -> dict:
                     raise ValueError("回测与本问预先选择的强参照不一致。请核对 selection_id 和 depends_on。")
                 details["frozen_reference"] = locked[0]["payload"]["id"]
         details["subproblem"] = experiments._norm_sub(_string(payload["subproblem"],"subproblem"))
+        from . import inquiry
+        scope = _Files(ws)
+        answers = scope.json(_SPEC)["intake"]
+        sub = details["subproblem"]
+        revision = inquiry.frozen_revision(scope,answers,sub)
+        if revision:
+            row = scope.json(inquiry.PLAN)[sub]
+            details["revision"] = revision
+            declaration = row["checks"].get(payload["id"])
+            if details["kind"]=="heldout" and not declaration:
+                raise ValueError("独立留出须在 checks 中事先登记，不能事后另换编号试验。")
+            if declaration:
+                if declaration.get("independent"):
+                    details["independent_check"] = inquiry.independent_check(files,declaration)
+                if details["kind"]!=declaration["kind"]:
+                    raise ValueError("核验方法与预登记的检验不同。")
+                for key in ("target","unit"):
+                    # Older numeric checkers have fixed schemas. Bind declared
+                    # metadata separately and explicitly qualify its provenance.
+                    if key not in details:
+                        details[key] = declaration[key]
+                        details["target_source"] = "design"
+                    if declaration[key]!=details[key]:
+                        raise ValueError("核验的指标或单位与预先声明的结论不一致。")
+                if {f.replace("\\","/") for f in row.get("data",[])}-set(files.hashes):
+                    raise ValueError("verify.inputs 必须包括本问设计的实际输入。")
+                if details["kind"]=="sample_summary":
+                    _bind_observations(files,row,declaration,sample,details)
+                if details["kind"]=="heldout":
+                    ids = _sample_ids(sample["validation"]["test_ids"],"test_ids")
+                    if "test_ids" in declaration and ids!=_sample_ids(declaration["test_ids"],"test_ids"):
+                        raise ValueError("留出样本编号与预登记顺序不符。")
+                    _freeze_vectors(details,sample["validation"])
     elif action == "artifact":
         kind = _string(payload.get("kind"), "kind")
         details = _artifact(files, payload, kind, parents)
     elif action == "claim":
         kind = "claim"
         details = _claim(files, payload, parents)
+        evidence_scope.check_lines(files, payload, details)
     else:
         raise ValueError(f"Unexpected evidence operation {action}")
+    if kind in ("verification","comparison") and details.get("revision"):
+        _attach_upstream(_Files(ws),details["subproblem"],parents,records)
+    if action != "partition":
+        evidence_scope.attach_views(files, records, parents,own=details["path"] if action=="derive" else None)
     record = {
         "kind": kind, "action": action, "payload": payload, "details": details,
         "files": files.hashes, "parents": {key: r["digest"] for key, r in parents.items()},
@@ -647,9 +822,19 @@ def _store(ws: Path) -> dict:
     return records
 
 
-def _save(ws: Path, records: dict) -> None:
+def _save(ws: Path, records: dict, previous=None) -> None:
     target = _path(ws, _STORE)
-    content = json.dumps({"schema_version": 1, "records": records}, indent=2, ensure_ascii=False, allow_nan=False)
+    # Keep replacement history and the active graph in a single atomic write.
+    store = {"schema_version":1,"records":records}
+    if target.exists():
+        history = _loads(target.read_text(encoding="utf-8-sig")).get("replaced",[])
+        if not isinstance(history,list):
+            raise ValueError("证据替换历史格式错误。")
+        if previous:
+            history.append(previous)
+        if history:
+            store["replaced"] = history
+    content = json.dumps(store, indent=2, ensure_ascii=False, allow_nan=False)
     tmp = tempfile.NamedTemporaryFile(dir=target.parent, mode="w", encoding="utf-8", delete=False)
     try:
         with tmp:
@@ -682,8 +867,25 @@ def _unchanged_comparison(actual: dict, previous: dict) -> bool:
     return dict(legacy, digest=_digest(legacy)) == previous
 
 
-def _audit(ws: Path, records: dict, targets: list[str], require: list[str]) -> dict:
+def _holdout_target(details):
+    if details.get("revision") and details.get("validation",{}).get("mode")=="heldout":
+        if details.get("kind")=="heldout":
+            return details["target"]
+        return details.get("contract",{}).get("target")
+
+
+def _unchanged_holdout(actual, previous):
+    """Allow pre-lock receipts only if the original evidence recomputes byte for byte."""
+    if not _holdout_target(actual["details"]) or "test_ids" in previous["details"]:
+        return False
+    legacy = {k:v for k,v in actual.items() if k!="digest"}
+    legacy["details"] = {k:v for k,v in actual["details"].items() if k not in ("test_ids","evaluation_digest")}
+    return dict(legacy,digest=_digest(legacy))==previous
+
+
+def _audit(ws: Path, records: dict, targets: list[str], require: list[str], *, current_only=False) -> dict:
     """Rebuild the selected subgraph, in dependency order, without saving anything."""
+    out_of_scope = []
     checked, active, stale, findings = [], set(), set(), []
     visited = set()
 
@@ -708,16 +910,35 @@ def _audit(ws: Path, records: dict, targets: list[str], require: list[str]) -> d
             return
         try:
             actual = _build(ws, rec["action"], rec["payload"], records)
-            if actual == rec or _unchanged_comparison(actual,rec):
+            if actual == rec or _unchanged_comparison(actual,rec) or _unchanged_holdout(actual,rec):
+                return
+            if evidence_scope.same_scope(rec, actual):
+                out_of_scope.append(key)
                 return
             changed = [f for f, digest in rec["files"].items() if actual["files"].get(f) != digest]
+            details = sorted(name for name in actual["details"].keys()|rec["details"].keys()
+                             if actual["details"].get(name)!=rec["details"].get(name)
+                             or (name in actual["details"]) != (name in rec["details"]))
             findings.append({"id": key, "code": "changed_files" if changed else "changed_record",
-                             "files": changed})
+                             "files": changed, "changed_details":details})
         except _ERRORS as exc:
             findings.append({"id": key, "code": "invalid_evidence", "error": str(exc)})
         stale.add(key)
 
+    superseded = []
+    if current_only:
+        from .inquiry import _history
+        current = _history(_Files(ws))
+        for key in targets:
+            details = records[key]["details"]
+            event = current.get(details.get("subproblem"),{})
+            if event and details.get("revision") and event["revision"]!=details["revision"]:
+                superseded.append(key)
     for key in targets:
+        if key in superseded:
+            # Old results remain traceable. A live descendant referring to an
+            # old result still visits and rejects it through visit(parent).
+            continue
         visit(key)
     kinds = {records[key]["kind"] for key in checked if key not in stale}
     for kind in require:
@@ -726,7 +947,41 @@ def _audit(ws: Path, records: dict, targets: list[str], require: list[str]) -> d
     if not checked:
         findings.append({"code": "empty_evidence"})
     return {"ok": not findings, "findings": findings, "checked": checked, "count": len(checked),
-            "stale": [k for k in checked if k in stale], "valid_kinds": sorted(kinds)}
+            "stale": [k for k in checked if k in stale], "valid_kinds": sorted(kinds),
+            "impact": evidence_scope.effects(records, [k for k in checked if k in stale]),
+            "out_of_scope": out_of_scope,
+            "superseded": [k for k in superseded if k not in checked]}
+
+
+def _protect_holdout(ws, records, new, previous):
+    """A changed prediction or test set is a new experiment, never a correction in place."""
+    info = new["details"]
+    prior = (previous or {}).get("details",{})
+    if _holdout_target(prior):
+        raise ValueError("已登记的留出记录不可覆盖。保留原结果，修订设计用新编号和独立样本。")
+    target = _holdout_target(info)
+    if not target:
+        return
+    for old in records.values():
+        other = old["details"]
+        if other.get("subproblem")!=info["subproblem"] or _holdout_target(other)!=target:
+            continue
+        if "test_ids" not in other:
+            # Older receipts commit to the ordered ID digest. Recover the list
+            # only from an unchanged source, never from an overwritten file.
+            files = _Files(ws)
+            raw = files.json(old["payload"]["validation" if old["kind"]=="comparison" else "path"])
+            if any(old["files"].get(k)!=v for k,v in files.hashes.items()):
+                raise ValueError("无法核对历史留出样本。请恢复原始验证文件。")
+            other = other.copy()
+            _freeze_vectors(other,raw["validation"] if "validation" in raw else
+                            {k:v for k,v in raw.items() if k!="contracts"})
+            if other["validation"]["test_ids_sha256"]!=_digest(other["test_ids"]):
+                raise ValueError("历史留出样本摘要不匹配。")
+        if set(other["test_ids"]).intersection(info["test_ids"]):
+            if other["revision"]==info["revision"] and other["evaluation_digest"]==info["evaluation_digest"]:
+                continue # Another preregistered metric over exactly the same frozen predictions.
+            raise ValueError("本问同目标已使用这些留出样本。不得复用样本调整预测，请另取独立样本。")
 
 
 def _register(ws: Path, action: str, p: dict) -> dict:
@@ -752,10 +1007,28 @@ def _register(ws: Path, action: str, p: dict) -> dict:
             if scope != "all" and experiments._norm_sub(_string(p["subproblem"],"subproblem")) not in {
                     "q"+part for part in scope.split(",")}:
                 raise ValueError("题号不在确认的求解范围。")
-        new = _build(ws, action, p, records)
         previous = records.get(key)
-        if previous == new:
-            return {"ok": True, "id": key, "changed": False, "record": new}
+        if previous and {"partition","derive"}.intersection((previous["action"],action)) and previous["action"]!=action:
+            raise ValueError("分组与计算表使用独立编号，不得覆盖其他类型。")
+        if action=="derive":
+            from . import observation_table
+            scope=_Files(ws)
+            observation_table.run(scope,p["program"])
+            inferred={}
+            evidence_scope.attach_views(scope,records,inferred)
+            if inferred and not _audit(ws,records,list(inferred),[])["ok"]:
+                raise ValueError("上游分组已失效，须先复核。")
+        new = _build(ws, action, p, records, materialize=not previous or replace)
+        inferred = sorted(set(new["parents"])-set(deps))
+        if inferred:
+            audit = _audit(ws,records,inferred,[])
+            if key in audit["checked"]:
+                raise ValueError(f"Dependency cycle for {key}")
+            if not audit["ok"]:
+                return dict(audit,error="上游证据已失效，须先复核直接上游。")
+        if previous == new or (previous and (evidence_scope.same_scope(previous,new) or _unchanged_holdout(new,previous))):
+            return {"ok": True, "id": key, "changed": False, "record": previous}
+        _protect_holdout(ws,records,new,previous)
         if new["kind"] == "verification" and new["details"]["kind"] == "model_discovery":
             if any(r.get("details", {}).get("kind") == "model_discovery" and
                    any(records[d]["kind"] == "proposal" and d in r["parents"] for d in deps)
@@ -775,7 +1048,7 @@ def _register(ws: Path, action: str, p: dict) -> dict:
         if previous and previous["kind"] != new["kind"]:
             raise ValueError("Use a new ID for a different evidence kind")
         records[key] = new
-        _save(ws, records)
+        _save(ws, records, previous)
     return {"ok": True, "id": key, "changed": True, "record": new}
 
 
@@ -792,6 +1065,31 @@ def run(workspace: Path, action: str, payload: dict | None = None) -> dict[str, 
         if (not isinstance(spec, dict) or not isinstance(spec.get("intake"), dict)
                 or spec["intake"].get("confirmed") is not True):
             raise ValueError("Evidence operations require a confirmed workspace intake")
+        if action=="editorial":
+            from . import editorial
+            return editorial.run(ws,spec,p)
+        if action=="parameters":
+            from .parameter_contract import run as parameters
+            return parameters(ws,p)
+        if action=="arguments":
+            from . import argument_map
+            return argument_map.run(ws,spec,p)
+        if action=="ai_usage":
+            from . import ai_usage
+            return ai_usage.run(ws,spec,p)
+        if action in ("prior","scout"):
+            from . import precedents
+            return precedents.scout(ws,p) if action=="scout" else precedents.manage(ws,spec["intake"],p)
+        if action == "export":
+            from .delivery_code import export
+            return export(ws,p)
+        if action == "plot_bridge":
+            from .plot_bridge import run
+            return run(ws,spec["intake"],p)
+        if action == "simulator":
+            from . import simulation
+            _only(p, {"operation","case_id","subproblem","request","path","success","confirmed","contract","expected_head"})
+            return simulation.run(ws,spec["intake"],p)
         if action == "design":
             from . import design
             return design.assess(ws,spec,p)
@@ -809,6 +1107,8 @@ def run(workspace: Path, action: str, payload: dict | None = None) -> dict[str, 
             if solver not in ("auto","python","scipy_highs"):
                 raise ValueError(f"已指定 {solver}，本地 solve 仅支持 SciPy HiGHS。可用 verify 复核外部解。")
             files = _Files(ws)
+            from .inquiry import frozen_revision
+            frozen_revision(files,intake,sub)
             result = optimize(files.json(p["path"]), seconds=p.get("seconds", 60))
             return {**result, "subproblem":sub, "inputs":files.hashes}
         if action in _REGISTER:
@@ -821,16 +1121,40 @@ def run(workspace: Path, action: str, payload: dict | None = None) -> dict[str, 
             from .local_lock import acquire
             with acquire(_path(ws, ".mh/evidence.lock")):
                 return bindings.render(ws,write=True)
+        if action=="sources":
+            from .source_audit import audit
+            _only(p,set())
+            settings = _loads(_path(ws,".mh/writing_spec.json").read_text(encoding="utf-8-sig"))
+            return dict(ok=True, **audit(ws,settings["intake"]))
         if action=="package":
             from .submission import build
             return build(ws,p)
+        if action=="blind_review":
+            from .blind_review import run as review
+            return review(ws,p)
+        if action=="replay":
+            from .submission import replay
+            _only(p, {"archive", "mode"})
+            if p.get("mode", "static") != "static":
+                raise ValueError("Evidence replay only permits static inspection.")
+            return replay(ws,dict(p, mode="static"))
         if action=="audit" and not p and spec["intake"].get("deliverables"):
             from .execution_checks import audit_evidence
             return audit_evidence(ws,spec)
         records = _store(ws)
         if action == "trace":
-            _only(p, {"id"})
+            _only(p, {"id","row"})
             result = _audit(ws, records, [_string(p.get("id"), "id")], [])
+            if "row" in p and result["ok"]:
+                from . import observation_table
+                table=records[p["id"]]
+                if table["action"]!="derive":
+                    raise ValueError("按键回查适用于 derive 登记的计算表。")
+                source=_Files(ws)
+                t=observation_table.run(source,table["payload"]["program"])
+                if any(table["files"].get(k)!=v for k,v in source.hashes.items()):
+                    raise ValueError("回查期间数据已变化。")
+                result["row"]=observation_table.anchors(t,p["row"])
             result["chain"] = {key: records[key] for key in result["checked"]}
         else:
             if action == "audit":
@@ -840,7 +1164,7 @@ def run(workspace: Path, action: str, payload: dict | None = None) -> dict[str, 
             if type(p.get("review", False)) is not bool:
                 raise ValueError("review must be a boolean")
             required = _names(p.get("require", []), "require")
-            result = _audit(ws, records, list(records), required)
+            result = _audit(ws, records, list(records), required, current_only=True)
             if action == "review" or p.get("review"):
                 review = manuscript.review(_Files(ws), spec, p, records)
                 result["review"] = review

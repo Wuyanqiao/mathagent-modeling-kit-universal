@@ -46,21 +46,34 @@ def _describe(rows, *, truncated=False):
     counts = [Counter() for _ in range(width)]
     dates = [[] for _ in counts]
     sampled = ragged = 0
+    seen = set()
+    numeric = [[] for _ in counts]
     for row in islice(rows, MAX_ROWS+1):
         if sampled == MAX_ROWS:
             truncated = True
             break
         ragged += len(first) != len(row)
         sampled += 1
+        seen.add(tuple(str(x) for x in row[:MAX_COLS]))
         for i in range(width):
             value = row[i] if i < len(row) else None
             kind = _value_type(value)
             counts[i][kind] += 1
+            if kind == "numeric":
+                numeric[i].append(float(value))
             if kind == "datetime":
                 dates[i].append(dt.datetime.fromisoformat(str(value).strip().replace("/", "-")))
     summary = []
     for i, counter in enumerate(counts):
         item = {"index": i+1, "types": dict(counter)}
+        # Report diagnostics, never column contents or individual records.
+        item["has_unit_hint"] = bool(re.search(r"[\[(（].+?[\])）]|[%‰°]", str(first[i])))
+        if len(numeric[i]) >= 4:
+            from statistics import quantiles
+            q1, _, q3 = quantiles(numeric[i], n=4, method="inclusive")
+            margin = 1.5 * (q3-q1)
+            item["constant"] = len(set(numeric[i])) == 1
+            item["outside_iqr_fences"] = sum(not q1-margin <= x <= q3+margin for x in numeric[i])
         if len(dates[i]) > 1:
             try:
                 gaps = [(b-a).total_seconds() for a,b in zip(dates[i],dates[i][1:])]
@@ -70,7 +83,7 @@ def _describe(rows, *, truncated=False):
             except TypeError:
                 item["mixed_timezones"] = True
         summary.append(item)
-    return {"sampled_rows":sampled, "header_width":len(first), "ragged_rows":ragged,
+    return {"sampled_rows":sampled, "duplicate_prefix_rows":sampled-len(seen), "header_width":len(first), "ragged_rows":ragged,
             "blank_headers":sum(_value_type(k)=="blank" for k in first[:width]),
             "truncated":bool(truncated or len(first)>MAX_COLS), "columns":summary}
 
@@ -78,6 +91,10 @@ def _describe(rows, *, truncated=False):
 def _delimited(path):
     with path.open("rb") as stream:
         buf = stream.read(MAX_BYTES+1)
+    return delimited_bytes(buf, path.suffix)
+
+
+def delimited_bytes(buf, suffix):
     truncated = len(buf) > MAX_BYTES
     if truncated:
         buf = buf[:MAX_BYTES].rpartition(b"\n")[0]
@@ -97,7 +114,7 @@ def _delimited(path):
     try:
         delimiter = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|").delimiter
     except csv.Error:
-        delimiter = "\t" if path.suffix.lower()==".tsv" else ","
+        delimiter = "\t" if suffix.lower()==".tsv" else ","
     rows = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
     return dict(encoding=codec, delimiter=delimiter, **_describe(rows, truncated=truncated))
 
@@ -137,6 +154,10 @@ def inspect(files):
             continue
         reports.append(dict(file=path.name,status="sampled",**result))
         for sample in result.get("sheets",[result]):
+            if sample.get("duplicate_prefix_rows"):
+                flags.add("抽样记录存在相同字段组合。核实主键、重复测量和分组划分，勿直接去重。")
+            if any(c.get("constant") or c.get("outside_iqr_fences") for c in sample.get("columns", [])):
+                flags.add("发现常量列或四分位距筛查的可疑值。复查量纲、取样偏差与极值影响，保留原记录。")
             if sample.get("ragged_rows") or sample.get("blank_headers"):
                 flags.add("检查表头、合并单元格或不等长记录，确认每个变量的单位。")
             for col in sample.get("columns",[]):

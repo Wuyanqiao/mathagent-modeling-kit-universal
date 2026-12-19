@@ -4,7 +4,12 @@
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`problem_scope`、`model_preference`、`baseline_strategy`、`risk_and_sanity`、`validation_plan`、`sensitivity_mode`、`decision_checkpoints` 等），不重复发问。
 > - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 >
-> **建模业务强化协议（Phase M1–M3）**：① 建模选型遵循「L1 全景目录（`mma model catalog` / `mode="catalog"`）→ 6 维结构化分面路由（`mma model recommend "<题意>" --task-family ... --decision-type ... --objective-count ... --uncertainty-mode ... --data-structure ... --sample-size ... --workspace .`）→ 精确拉取卡片与算法 API 契约（`mma model get <id>` / `mode="algorithm_spec"`）」，对比 2–3 套候选方法（透明 Baseline + 主改进模型 + 稳健备选），并用 `mma decide propose/choose`（MCP `record_modeling_decision`）将权衡结果写入 `DECISION_LOG.md`（Human Gate 审批记录）；② 每一核心建模子问题必须明确规划 `Baseline → 残差/瓶颈诊断 → Improved` 迭代梯队（仅纯理论/推导问可显式标注 `[EXEMPT_BASELINE]`）；③ 为核心方程与守恒律产出 `MATH_SANITY_SPEC.json`（声明变量单位 `units`、核心方程 `equations` 与守恒/单纯形/边界不变量 `invariants`），并在进入编码前必跑 `mma model probe --workspace .`（6 维风险探测→`MODEL_RISK_PROBE.json`）与 `mma model sanity --workspace .`（SymPy 量纲齐次性校验）；④ `subagent_mode` 开启或 `risk_and_sanity == "strict_with_critic"` 时可在建模末派发只读 Model Critic 子代理独立挑刺假设、量纲与漏约束。
+## 按题面和研究对象确定验证方式
+
+1. 先用 `mma model catalog`、`mma model recommend` 与 `mma model get` 检索。对照用户目标和可用数据判断能否识别目标、何种证据可能推翻结论。通过 `record_modeling_decision` 记录取舍和仍需确认的替代方案。
+2. 从 `mma evidence help` 的 `modeling_design.adaptive` 获取示例。按题号写 `MODEL_DESIGN.json`，收录强制及可选要求的题面原句。明确每问方法、输入、核验指标与证据、反例和适用范围。参考 [研究设计](../../references/research.md) 和 [验证指南](../../references/verification.md)。选用自适应协议时，先检查再以 `register=true` 冻结。设计更改时保留未达标结果，并给出修订原因。
+3. 只有声称存在可比较改进时，才指定强参照、改进方向与实际意义阈值。严格对照或消融已经确认时必须兑现。纯描述、定理、机理与开放式问题可通过直接验证回答。只报告程序运行成功、两个实现数值一致或求解器返回最优，均不足以证明研究结论成立。
+4. 核心方程与守恒关系用 `MATH_SANITY_SPEC.json` 登记 units、equations、invariants。编码前运行 `mma model probe --workspace .` 和 `mma model sanity --workspace .`。按用户授权安排独立复核，记录所用输入、方法和可反驳范围。
 
 基于赛题分析进行数学建模与求解：**$ARGUMENTS**
 
@@ -66,13 +71,7 @@ BIGDATA=0; grep -q 'MH_BIGDATA=1' CLAUDE.md 2>/dev/null && BIGDATA=1; echo "BIGD
 MCM=0; cat CLAUDE.md 2>/dev/null | tr -d '\r' | grep -qxF -- '- template: comp_mcm' && MCM=1; echo "MCM=$MCM"
 ```
 
-**`MCM=1` 时实验与验证按"适度计算"设计。** 美赛没有标准答案，评委看假设是否合理、建模思路、验证与灵敏度分析、结果是否可信、表达是否清楚，不比数值精度；论文只有 25 页，也放不下大规模实验的全部结果。规划时：
-
-- **时间预算**：每问全部计算（求解 + 检验 + 灵敏度）按普通笔记本约 20 分钟以内设计，单次运行不超过约 10 分钟。Step 5 的检验设计里写明每项实验的规模和预计耗时（如"2000 次仿真 × 每次约 0.1 秒"）。
-- **默认上限**（够用就不必顶满）：蒙特卡洛/情景抽样约 1000 次；Sobol/Saltelli 基样本 N ≤ 512，因子超过约 10 个时先用单因素扫描或 Morris 粗筛，只对前几个做 Sobol；合成数据恢复、重复实验每种情形 ≤ 10 次，情形组合 ≤ 约 12 种；随机种子/多起点 ≤ 3 个；参数网格 ≤ 约 400 点。超出时写一句理由（例如小规模试算显示结论会随规模改变）。
-- **该做的照做**：每问都要有模型检验和灵敏度分析（评委看重），只是挑最能说明问题的少量实验；能用解析解、守恒关系、边界情形核对的，优先用它代替大规模数值重复。
-- **不规划**：为同一结论准备第二种算法交叉验证（题目要求比较方法时除外）、只为把最优值再提高零点几的反复寻优、穷举式情景矩阵。
-- 这些上限只约束实验规模，不放宽正确性：题设约束、真实数据、结果可复现照旧。
+**根据任务要求和风险分配计算量。** 先核对当届交付约束，逐项登记时限、设备、样本精度与停止条件。用小规模试验识别决定结论的因素，再按收敛误差及决策稳定性选择重复次数。对能逆转结论的结构常数、时点、成本、取整、失效约束和备选基准做针对性反证。检查固定条件与联合风险，分别报告结论成立和失效的范围。理论问题用证明和反例。题面未要求的数值实验不替代定理证明。
 
 ## 常量
 

@@ -38,6 +38,9 @@ mma capabilities --check
 
 ## 逐图决定要比较几种表达
 
+用 `mma figure studio menu` 查看选择，用 sample 把偏好应用于合成样本。确认后在真实表上 consult，比较研究价值与适用条件。内置设计可 render，原创建图用 proof。查看彩色与灰度实图后 accept，用户挑选后登记 figure review。编译后用 page 逐幅核对落版。完整载荷和检查要求见[科研制图实操](skills/pack-modeling-core/math-modeling-orchestrator/references/figure-studio.md)。
+
+
 先看[版式样例](assets/gallery_guides/styles.png)与[色卡](assets/gallery_guides/palettes.png)，允许用名称、编号和行列选择。浏览图库不会绘制赛题数据。给已确认图名传入 [README 逐图示例](README.md#从用户确认到选中定稿)中的 `figures`。允许每张图指定 `purpose`、`data_source`、`paper_location`、`data_profile` 与 `series_count`。未点名的图始终只出一种。指定的总数包含最终选中的一种。多种格式共用一个编号。旧版 `figure_variants`、`variant_targets` 只在没有逐图计划时使用。
 
 举例将以下参数存入 `visual.json`，执行 `mma figure inspect --payload visual.json`。返回配色对比度、灰度和色觉风险提示，以及数据与图型的适配建议。
@@ -86,6 +89,8 @@ mma workflow audit
 
 ## 逐问确定验证方式
 
+新建项目默认按目标选择证据，参见 [可执行的步骤、输入字段和限制](skills/pack-modeling-core/math-modeling-orchestrator/references/evidence-workflow.md)。基准策略与验证方式都选用明确的旧选项、逐问未显式指定研究范式时沿用原协议。已有工作区按原确认单继续。
+
 启动时提供用户给出的题面和数据目录。确认前只做有限的只读抽样，不能把 preflight 当成完整数据审计。检查题面识别出的提交文件、工作表及模拟条件。遇到扫描件、专有格式、规则版本不明等情况，把须核实的具体问题列给用户。给建议前先解释影响，明确采用后才能填入 accepted_groups 或 accepted_fields。
 
 例如两问任务，可把以下片段合入已有答案。保留未解决的问题，展示最终确认单前不要设置 confirmed。
@@ -104,7 +109,7 @@ mma workflow audit
 
 ## 验证方案是否有独立贡献
 
-问卷中 model_depth=advanced 表示预先逐问登记假设、对照和有实际意义的改进门槛。model_preference=innovation 还需核验消融和不利工况。混合题可在 subproblem_plans 下给单问指定 contribution 为 comparison 或 ablation。证明题可按已确认的理由免除基准。普通项目没有强制增加设计表。
+问卷中 model_depth=advanced 表示预先逐问登记假设、对照和有实际意义的改进门槛。model_preference=innovation 还需核验消融和不利工况。混合题可在 subproblem_plans 下给单问指定 contribution 为 comparison 或 ablation。证明题可按已确认的理由免除基准。自适应流程要求预登记。只描述现象或纯证明时，说明基准不适用的原因并给出相符的反证或复核条件。
 
 1. 先用 `mma model recommend` 取研究思路。看清假设、强参照和反例条件。必要时指定模型域，避免把问题中的一个词当成建模目标。
 若选择精确证书，建模阶段锁定待证命题。选择模型发现或强参照回测时，先确认留出策略，开发数据完成选式后再提供最终观测。独立验证证据须与同一问的实际对照关联。正式模式下由用户核对原始回执，归档模式仅能检查现有日志。
@@ -116,7 +121,7 @@ mma workflow audit
 
 用 `mma evidence help` 查看可执行参数示例。对应 MCP 为 `manage_evidence`。登记时通过 `--payload` 提交各步骤的 JSON。
 
-1. 用 artifact 登记原始文件、清洗过程、参数和结果，用 depends_on 关联上游。实验台账应记录每问的基准和候选、真实代码、数据文件和指标。
+1. 用 artifact 登记原始文件、清洗过程、参数和结果，用 depends_on 关联上游。有比较任务的实验台账应记录每问的基准和候选、真实代码、数据文件和指标。
 2. 用 compare 在同一组样本上复算比较。预测任务检查训练与测试划分，非预测任务可提供逐项数值及聚合方式。主张改进时补充实际消融结果。比较本身无法证明学术首创。
 3. 用 artifact 登记正式图、来源、脚本、用途与引用位置。用 claim 登记摘要、正文或结论中的指标原句与计算关系。用 trace 查询依赖，数据变化后用 audit 检查过期记录。
 4. 按 `.mh/writing_plan.json` 组织论文。参考范文仅读取结构，PDF 无书签等情形需人工核对。用 review 核对本地论文与文献记录，另行确认原文真实性、数学论证与赛制要求。

@@ -1,5 +1,7 @@
 # Competition Paper Writing (English) — docx mode
 
+> 先看[赛事条款、论文论证与送审](../../references/publication.md)。按当届题面、官方条款、逐问研究设计和最终成稿核对。下文示范结构、强调方式、字数、图表数、工程文件名均为写作参考。不得据此添加无关内容、把内部记录列作论据或覆盖明确限制。
+
 > **Startup Confirmation Gate & Cross-Agent Compatibility Note (MathAgent Modeling Kit)**:
 > - **Resumed initialized project**: First check `.mh/writing_spec.json`. If it exists with `intake.confirmed == true`, strictly follow the saved plan (`preset`, `deliverables`, `template_mode`, `literature_mode`, `claim_trace`, `impact_audit`, `fast_mode`, `bigdata`, etc.) without re-asking from scratch.
 > - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (check the local runtime and dependencies with `mma doctor`); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
@@ -61,17 +63,7 @@ References
 Appendix A: Code
 ```
 
-Do not generate a Table of Contents (MCM/ICM is the exception below). The sequence above lists semantic slots, not mandatory chapter
-names; follow `_utils/modeling_paper_contract.md` and keep each core model connected to results and validation.
-
-**MCM/ICM (`- template: comp_mcm` in CLAUDE.md):** the official statement allows "no more than 25 total
-pages" (Summary Sheet, Table of Contents, solution, the memo/letter asked for, references and appendices
-all count; an AI Use Report would not count; no minimum). Treat 25 pages as the reference
-to write toward, not a gate: keep every figure, answer and required document, write tight (no padding,
-no repeated summaries), put the key algorithm code rather than whole source files in "Appendix A: Code",
-and never shrink figures or fonts.
-
-Contents page (MCM/ICM only): right after the Summary Sheet keywords line and before the first section,
+Use contents only when applicable, including APMCM English 2026. Reserve room for required documents and check the rendered total and body separately. To put contents after the Summary Sheet,
 write these three lines exactly, each on its own line:
 
 ```
@@ -80,23 +72,14 @@ write these three lines exactly, each on its own line:
 <!-- pagebreak -->
 ```
 
-The Word export (`competition_mcm.json`) turns them into a real contents page on page 2; never type a
+The Word export (competition_mcm.json or competition_apmcm.json as applicable) makes this a real TOC field. Never type a
 "Contents" heading or a hand-made list.
 
-Summary Sheet header (MCM/ICM only): the very first line of `paper/main.md`, above the title, is
-`<!-- summary-sheet problem=X -->` with X = the `- problem_id:` letter in CLAUDE.md. The export turns it into
-the official header of page 1 (Problem Chosen | year MCM/ICM Summary Sheet | Team Control Number) and shows
-the summary heading as "Summary". If the team gave its control number, add `control=1234567`; that number also
-fills the page header. The same export sets 12-pt type and prints `Team # <control number>, Page N of M` at the
-top of every page, as COMAP requires.
+For MCM and APMCM English use <!-- summary-sheet problem=X year=YYYY control=PRACTICE --> on the first line, with the chosen letter and year filled in. Only set an authorized real number for official delivery. Use competition_apmcm.json for a problem-plus-team running header.
 
 Check the selected competition’s AI disclosure rules and report any actual tool use, including image generation, in the required format. Identify any missing details for team review and never invent usage records.
 
-The delivery report must tell the user to (1) click Yes when Word asks to update fields (WPS: right-click
-the contents and update it) so the page numbers fill in, (2) replace 0000000 on page 1 and in the header with
-the team control number unless `control=` was given, and (3) export one PDF named after the control number
-(under 25 MB). The page count on the real Word layout appears in the export check (25 pages is the
-reference, report only).
+Refresh fields in Word/WPS and inspect the final PDF for headers, contents and pagination. Verify file naming and size against the selected edition before declaring compliance.
 
 ## ⛔⛔⛔ Output Contract (highest priority)
 
@@ -207,8 +190,8 @@ Order: Body chapters first → References → Summary Sheet last.
 Skeleton (one `paper/main.md`):
 
 ````markdown
-<!-- summary-sheet problem=X -->
-<!-- ⛔ The line above is for MCM/ICM only (X = problem_id from CLAUDE.md); delete it for other contests. -->
+<!-- summary-sheet problem=X year=YYYY control=PRACTICE -->
+<!-- Use a matching first-line summary marker for English MCM/ICM and APMCM. -->
 
 # [Paper Title]
 
@@ -221,8 +204,7 @@ Skeleton (one `paper/main.md`):
 <!-- pagebreak -->
 <!-- toc -->
 <!-- pagebreak -->
-<!-- ⛔ The three lines above are for MCM/ICM only (CLAUDE.md has `- template: comp_mcm`): the Word export
-     turns them into the contents page after the Summary Sheet. Delete them for APMCM and other contests. -->
+<!-- Keep these three lines when a contents page applies. -->
 
 ## 1. Introduction
 
@@ -264,7 +246,7 @@ We make the following assumptions:
 | $x_i$ | Decision variable for item $i$ | --- |
 | ... | ... | ... |
 
-⛔ 15-20 symbols max — only those actually used in body.
+Define only symbols actually used in the paper.
 
 ## 4. Sub-Problem 1
 
@@ -498,7 +480,7 @@ python _tmp/comp-paper-en-docx-1.py
 Every scalar you need is in `RESULTS.md` or the range/sample above. If one scalar isn't fully shown, fetch just that value with `python -c "import json;d=json.load(open('figures/all_results.json'));print(d['key'])"` — still never read the whole file. Copy exact numbers from data. No memory-based estimation.
 
 **⛔ Figure-text discipline:**
-- Each figure/table needs ≥ 5 lines of analysis (numerical interpretation + comparison + reasoning) before the next visual
+- Explain each figure in relation to the claim, comparison and its practical consequences. Remove redundant displays.
 - Never two consecutive visuals without analysis paragraph between
 
 **⛔ Long tables (>15 rows):**
@@ -523,7 +505,7 @@ echo "running word count: $words"
 #### Writing depth reference
 
 **Content-driven paper (no body page or word allocation)**:
-- Summary Sheet (1p, 300-400 words; aim for 330-380 before rendering): self-contained with specific numerical results, **broken into
+- Summary Sheet (1p): a self-contained account of decisive results, **broken into
   per-problem paragraphs** (blank line between; never cram all problems into one block):
   - **Opening paragraph, 1-3 sentences**: background (1 sentence) → **what this paper did — what
     process was analyzed, which factors were jointly considered, what model was built** (this is the
@@ -552,7 +534,7 @@ Apply `_utils/modeling_paper_contract.md` before placing figures; figure count a
 - Result with only "Table X shows" → add 2-3 paragraphs (what numbers mean, comparison with expectations, why this result makes sense)
 - Algorithm shown only as pseudocode → replace body padding with method-choice rationale, key implementation decisions, and evidence that the solution is credible; move line-by-line steps, complexity, and full parameters to the appendix
 
-**Summary Sheet** is the most important page — invest the most effort here. Must be self-contained, one page, ≥ 300 words, with quantitative results.
+Check that the Summary Sheet stands alone and stays on the specified page.
 
 **Each sub-problem chapter**: formulation → actual solution → supported results → interpretation.
 Choose a table or figure only where informative; neither a fixed figure count nor an artificial
@@ -571,7 +553,7 @@ echo "Cited tokens vs reference entries: $(wc -l < _tmp/_cited.txt) vs $ref_coun
 ```
 
 ⛔ Numbering must be strictly increasing by first appearance ([1] before [2] before [3]). No gaps.
-⛔ MCM/ICM ≥ 10 references; APMCM ≥ 10.
+Use the original, verified sources needed to support data, methods and comparison. Never add filler citations.
 
 ### Step 4.5 Verify references
 
@@ -665,7 +647,7 @@ The Summary Sheet is the most important page. Read RESULTS.md and all body chapt
 ```markdown
 ## Summary Sheet
 
-[300-400 word summary (aim for 330-380 before rendering) covering:
+[Self-contained summary covering:
 - Opening: background + what process was analyzed, which factors were considered, and what model was built (1 short paragraph)
 - Sub-problem 1: problem + named method/conditions + verified numerical result (1 paragraph)
 - Sub-problem 2: problem + named method/conditions + verified numerical result (1 paragraph)
@@ -675,7 +657,7 @@ The Summary Sheet is the most important page. Read RESULTS.md and all body chapt
 **Keywords**: keyword1; keyword2; keyword3; keyword4; keyword5
 ```
 
-**Paragraph responsibilities (mandatory):**
+**Suggested paragraph roles:**
 
 - **Opening, 1-3 sentences:** one background sentence; the indispensable second sentence states what
   process was analyzed, which factors were considered jointly, and what model was built; application
@@ -738,21 +720,9 @@ python "$POLICY" check paper/ || exit 1
 
 Retain method/result emphasis. WARN-only count, fullness or prose advice may proceed without a separate paid retry. Writing owns sources only; final Word export owns `--require-fullness-target` advice and physical pagination checks. The shared contract overrides legacy hard quotas above.
 
-### Step 5.7: AI tool usage statement (only when the user enabled it)
+### Document actual AI assistance
 
-```bash
-AI_DISC=off
-grep -q 'MH_AI_DISCLOSURE=used' CLAUDE.md 2>/dev/null && AI_DISC=used
-grep -q 'MH_AI_DISCLOSURE=none' CLAUDE.md 2>/dev/null && AI_DISC=none
-echo "AI_DISC=$AI_DISC"
-```
-
-- `AI_DISC=off` (default) → **skip entirely**; produce no disclosure content.
-- `AI_DISC=used` / `none` → read and **strictly follow** `_utils/ai_disclosure_rules.md`. This is a **docx** project: read only the user-confirmed `.mh/ai_disclosure.json`, call `_utils/build_ai_disclosure.py` to insert the short statement before references, and generate the standalone supporting file `AI工具使用详情.pdf` in the workspace root:
-  ```bash
-  cat _utils/ai_disclosure_rules.md 2>/dev/null || cat skills/shared-scripts/ai_disclosure_rules.md
-  ```
-  The official CUMCM statement and standalone detail PDF remain in Chinese even when the paper body is English. Never randomize or infer tools, dates, purposes, or interaction records. Do not put details in the Word appendix or list AI tools as academic references. Invalid records or a failed PDF check must fail this step.
+Use the matching edition and problem, including the competition's permission and independence requirements. Read [review and disclosure](../../references/review.md). Record the actual model, purpose, intervention and team verification using `manage_evidence(action="ai_usage")`. Examine the draft and final PDF with the team. Leave unknown facts open. A missing record cannot support a non-use statement.
 
 ### Step 6: Final verification
 
@@ -964,9 +934,9 @@ If any ⛔ appears, fix and re-run verification.
 Before submitting, verify against contest rules:
 
 - [ ] **Summary Sheet present** with quantitative results for every sub-problem
-- [ ] **Team Control Number** placeholder visible (where required; MCM/ICM: page 1 header block and the page header come from the `<!-- summary-sheet problem=X -->` line)
+- [ ] **Team Control Number** placeholder visible (where required; MCM/ICM: page 1 header block and the page header come from the `<!-- summary-sheet problem=X year=YYYY control=PRACTICE -->` line)
 - [ ] **No author names / affiliations** anywhere in body (anonymous submission)
-- [ ] **Page count** reported against the limit (MCM/ICM reference: 25 pages, contents page included; APMCM may extend; check current year's rules)
+- [ ] Count relevant pages in the rendered document. Enforce the confirmed edition and problem limits.
 - [ ] **MCM/ICM contents page**: the `<!-- pagebreak -->` / `<!-- toc -->` / `<!-- pagebreak -->` lines sit right after the Summary Sheet keywords (12-pt type and the `Team # …, Page N of M` header come from the export); the delivery report tells the user to update fields in Word and to put the control number in the header
 - [ ] **No AI mentions**: no "Report on Use of AI" section (this product does not write one), no "AI-rendered" note in captions, no image-model reference entry
 - [ ] **APMCM submission**: commitment letter is submitted separately, NOT bundled into the PDF/docx

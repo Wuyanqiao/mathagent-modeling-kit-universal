@@ -301,14 +301,14 @@ attn[0, 5:8] += 0.2
 attn[3, 6:8] += 0.15
 attn = attn / attn.sum(axis=1, keepdims=True)
 
-fig = plt.figure(figsize=(8, 7))
-gs = gridspec.GridSpec(2, 2, width_ratios=[1, 6], height_ratios=[1, 6],
+fig = plt.figure(figsize=(6.5, 5.5), layout='constrained')
+gs = fig.add_gridspec(2, 4, width_ratios=[1, 6, .9, .28], height_ratios=[1, 6],
                        wspace=0.02, hspace=0.02)
 
 # Top dendrogram
 ax_dtop = fig.add_subplot(gs[0, 1])
 Z_col = linkage(pdist(attn.T), method='ward')
-dendrogram(Z_col, ax=ax_dtop, no_labels=True, color_threshold=0,
+col_order = dendrogram(Z_col, ax=ax_dtop, no_labels=True, color_threshold=0,
            above_threshold_color=PALETTE[0])
 ax_dtop.set_xticks([])
 ax_dtop.set_yticks([])
@@ -318,20 +318,24 @@ for spine in ax_dtop.spines.values():
 # Left dendrogram
 ax_dleft = fig.add_subplot(gs[1, 0])
 Z_row = linkage(pdist(attn), method='ward')
-dendrogram(Z_row, ax=ax_dleft, orientation='left', no_labels=True,
+row_order = dendrogram(Z_row, ax=ax_dleft, orientation='left', no_labels=True,
            color_threshold=0, above_threshold_color=PALETTE[0])
 ax_dleft.set_xticks([])
 ax_dleft.set_yticks([])
 for spine in ax_dleft.spines.values():
     spine.set_visible(False)
 
-# Main heatmap
+# Keep both axes, dendrogram leaves and entropy aligned after sorting.
+ax_dleft.invert_yaxis()
+rows = row_order['leaves']
+cols = col_order['leaves']
+attn = attn[np.ix_(rows, cols)]
 ax_heat = fig.add_subplot(gs[1, 1])
 im = ax_heat.imshow(attn, cmap='YlOrRd', aspect='auto')
 ax_heat.set_xticks(range(n))
-ax_heat.set_xticklabels(tokens, rotation=45, ha='right', fontsize=8)
+ax_heat.set_xticklabels([tokens[i] for i in cols], rotation=45, ha='right', fontsize=9.5)
 ax_heat.set_yticks(range(n))
-ax_heat.set_yticklabels(tokens, fontsize=8)
+ax_heat.set_yticklabels([tokens[i] for i in rows], fontsize=9.5)
 ax_heat.set_xlabel('Key', fontsize=10)
 ax_heat.set_ylabel('Query', fontsize=10)
 
@@ -340,15 +344,16 @@ for i in range(n):
     for j in range(n):
         if attn[i, j] > 0.12:
             ax_heat.text(j, i, f'{attn[i, j]:.2f}', ha='center', va='center',
-                         fontsize=6.5, color='white' if attn[i, j] > 0.25 else 'black')
+                         fontsize=9.5, color='white' if im.norm(attn[i, j]) > .68 else 'black')
 
 # Attention entropy annotation (right side)
 entropy = -np.sum(attn * np.log(attn + 1e-10), axis=1)
-for i, (tok, h) in enumerate(zip(tokens, entropy)):
-    ax_heat.text(n + 0.3, i, f'H={h:.2f}', fontsize=6.5, va='center', color=COLORS['ref_line'])
-
-fig.colorbar(im, ax=ax_heat, shrink=0.6, label='Attention Weight', pad=0.12)
-fig.tight_layout()
+ax_h = fig.add_subplot(gs[1,2], sharey=ax_heat)
+ax_h.set_axis_off()
+ax_h.set_title('Entropy', fontsize=10)
+for i, h in enumerate(entropy):
+    ax_h.text(.5, i, f'{h:.2f}', ha='center', fontsize=9.5, va='center', color=COLORS['text'])
+fig.colorbar(im, cax=fig.add_subplot(gs[1, 3]), label='Attention Weight')
 save_fig(fig, 'figures/fig_attention.pdf')
 ```
 

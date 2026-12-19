@@ -356,3 +356,73 @@ def compare_claims(records):
                                message="逐样本比较存在退化或持平。明确对照对象，并讨论最差样本和适用边界。",
                                unit=paired.get("unit"), losses=paired["losses"],ties=paired["ties"],
                                worst_case=paired.get("worst_case"),worst_gain=paired.get("worst_gain"),**where)
+
+
+# Organize the manuscript around the evidence needed by its intended reader.
+_EXHIBITS = {
+    "prediction": "时间截点、留出样本、逐折误差和区间校准。列最强可行参照及失效段。",
+    "classification": "样本分层、类别基率、错分交叉表、阈值选择与独立校准。",
+    "optimization": "变量、单位与约束。列可行性回代、活跃约束、替代方案、并列及资源冲击。",
+    "mechanism": "状态和量纲、推导、初边值、参数范围及来源、守恒或独立推导。",
+    "dynamics": "时序更新、稳定性定义、恢复路径、冲击时机与结构参数反例。",
+    "evaluation": "指标方向、权重依据、代理与目标联系、归一化前后数值和排名翻转。",
+    "policy": "识别目标、样本来源与匹配表、共同支撑、混杂、反事实和可执行条件。",
+    "scenario": "区分观测和情景。列参数区间、依赖结构、抽样实现和结论翻转边界。",
+    "theory": "命题、量词、定义域、证明依赖与边界反例。数值例证单列。",
+    "description": "总体与样本、缺失、指标定义、来源、关键汇总表及外推边界。",
+    "change": "两期测量规则、零变化对照、时空配准、可见范围及误报漏报。",
+}
+_INFERENCE_ALERTS = (
+    ("scenario_as_probability", r"(?:情景|场景|模拟|仿真|scenarios?|simulation|draws?).{0,110}(?:实际|现实|真实|real.world|actual).{0,25}(?:概率|probability|chance)",
+     "区分设定范围内的试验比例与实际概率。请提供抽样机制、代表性和校准证据。"),
+    ("relative_absolute_loss", r"(?:亏损|赔钱|lose money|loses money|net loss|unprofitable)",
+     "核对决策文书中的盈亏。相对参照下降仍可能净收益为正，需列绝对净值和比较基准。"),
+    ("internal_evidence_reference", r"(?:accompanying|attached|provided|supplied|see|参见|见另附|随附).{0,36}(?:README|manifest|清单|\.json\b|\.csv\b)|(?:\.\./|\.mh/)(?:evidence|records|results)/",
+     "确认评委实际可见的文件。仅交论文时应给出来源编号、关键输入、匹配表和复算步骤。"),
+    ("uncalibrated_decision", r"(?:recommend|建议|should|应当|应将).{0,45}(?:budget|threshold|补贴|单价|预算|阈值).{0,34}\d+\.\d+",
+     "核对建议的适用对象、替代方案、成本与校准。列出会改变建议的输入，情景数值须说明适用范围。"),
+    ("precision_as_validation", r"(?:复算一致|数值一致|精度达|machine precision).{0,32}(?:证明|验证了|proves?).{0,28}(?:有效|可靠|适用|valid|accuracy)",
+     "计算一致性不能证明模型适用。请提供能推翻核心主张的独立检验。"),
+)
+
+
+def plan(spec, lines=(), emit=None):
+    """Give per-question evidence priorities without allocating arbitrary page quotas."""
+    rules = spec.get("official_rules") or {}
+    intake = spec.get("intake") or {}
+    questions = {}
+    for q, cfg in (intake.get("subproblem_plans") or {}).items():
+        kind = cfg.get("paradigm")
+        questions[q] = {"paradigm": kind, "evidence": _EXHIBITS.get(kind, "按题面目标定位证据、直接检验和限制。"),
+                        "validation": cfg.get("validation"), "baseline": cfg.get("baseline")}
+    priorities = ["首页摘要交代任务、方法、结果量级和适用边界。", "先给出最能改变判断的推导、原始依据和失败条件。",
+                  "按问题共用的机制合并说明，保留必要的输入、参数、对照与失败案例。"]
+    if rules.get("support") == "pdf_only":
+        priorities.append("单份论文应能脱离工作区复核。优先补必要输入表、算法与种子、结果分解。")
+    if rules.get("documents"):
+        priorities.append("面向指定读者写作。列建议成立的条件、代价及证据不足时可采取的核查。")
+    out = dict(questions=questions, priorities=priorities, documents=rules.get("documents", []),
+               max_body=rules.get("body_page_limit"), max_total=rules.get("total_page_limit"))
+    if not lines or not emit:
+        return out
+    text = "\n".join(s for _, _, s in lines)
+    previous = ""
+    for path, n, s in lines:
+        for code, pat, tip in _INFERENCE_ALERTS:
+            m = re.search(pat, previous+" "+s, re.I)
+            if m and m.end()>len(previous) and not _NEG.search(m[0]) and not _NEG.search((previous+" "+s)[:m.start()]):
+                emit(code,"warning",tip,path,n,excerpt=m[0][:150])
+        previous = s[-130:]
+    first = lines[0][0]
+    if len(text) >= 400:
+        tabulated = re.search(r"\\(?:begin\{(?:tabular|table|longtable)|input\{[^}]*table)|(?m:^\s*\|.+\|)",text,re.I)
+        if not tabulated and any(p["paradigm"] in {"prediction","evaluation","classification","optimization","policy","scenario"}
+                                 for p in questions.values()):
+            emit("evidence_table_review","warning","未识别关键输入、参数或结果表。核对读者能否从成稿重建核心判断。",first)
+        if len(re.findall(r"(?:无法|局限|限制|cannot|unable|limitations?)",text,re.I)) >= 3 and not re.search(
+                r"替代|对照|消融|反例|推导|alternative|ablat|counterexample|deriv|baseline",text,re.I):
+            emit("limitations_without_test","warning","多处说明局限，仍需交代哪些已用替代数据、反例或敏感性检验处理。",first)
+        if re.search(r"随机种子|random seed|\bseed\s*[=:]?\s*\d+",text,re.I) and not re.search(
+                r"(?i)NumPy|SciPy|PCG\d+|Mersenne|MT19937|rng\(|随机数生成器|随机算法",text):
+            emit("random_generator_unspecified","warning","列明随机数生成算法、软件版本、种子、抽样和重复规则。",first)
+    return out

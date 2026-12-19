@@ -609,7 +609,7 @@ def _scope_evidence(ws, rows, trace, answers):
                 yield _finding("decision_proof_missing", causal, "严格因果实验缺少决策时间与输入可用时点记录。",
                                f"登记 temporal_holdout、paired_forecast 或 {TRACE_FILE} 中的决策记录，无法核对时说明合成条件。")
             if official and "official" not in seen:
-                mode = "official" if answers.get("simulation_mode") == "official" else "archived"
+                mode = answers.get("simulation_mode") if answers.get("simulation_mode") in ("official", "official_live") else "archived"
                 review = _simulation_audit(ws, dict(answers, simulation_mode=mode), verified)
                 rate_claim = "%" in official.text and _matches(r"测试(?:成功|通过)率", official.text)
                 matched = any(v["kind"]=="simulation" and v["source"]=="official" and
@@ -646,6 +646,42 @@ def _scope_evidence(ws, rows, trace, answers):
                 return
 
 
+def _research_scope(ws, rows, answers):
+    """Conservative review of explicit extrapolation from registered scopes."""
+    from . import inquiry, evidence
+    files = evidence._Files(ws)
+    if not files.path(inquiry.PLAN).is_file():
+        return
+    design = files.json(inquiry.PLAN)
+    if not isinstance(design,dict):
+        return
+    for q,row in design.items():
+        if not inquiry.adaptive(answers,q) or not isinstance(row,dict):
+            continue
+        relevant = [r for r in rows if _subject(r.text)==q or (len(design)==1 and not _subject(r.text))]
+        cues = []
+        if row.get("scope") in ("sample","local","scenario"):
+            cues.append(("scope_extrapolation",
+                         r"普遍适用|可直接推广到所有|适用于全部地区|guaranteed for all|generalizes to all",
+                         "研究范围未覆盖所宣称的总体。"))
+        if row.get("inference")!="causal":
+            cues.append(("unsupported_causal",
+                         r"证明.{0,12}因果|证实.{0,16}导致|causality (?:is )?proven|establish(?:es|ed)? causality|proves? a causal effect",
+                         "描述或预测不能直接给出因果识别。"))
+        if row.get("scope")=="scenario":
+            cues.append(("scenario_probability",
+                         r"实际成功概率为|真实发生概率为|real.world probability (?:is|of)|observed success probability",
+                         "人为抽样频率不能直接报告为真实概率。"))
+        if any(isinstance(v,dict) and v.get("relation")=="replacement" for v in (row.get("upstream") or {}).values()):
+            cues.append(("model_discontinuity",
+                         r"直接复用原模型|沿用原分类器|unchanged (?:model|classifier)|same trained (?:model|classifier)",
+                         "设计记录为替代模型，不能宣称原模型已获外部验证。"))
+        for code,pattern,message in cues:
+            claim = _claim(relevant,pattern,r"不代表|不能|未能|没有|尚未|并非|no evidence|does not|cannot|not established")
+            if claim:
+                yield _finding(code,claim,message,"限定结论并核对该问证据、适用范围和反例。",subproblem=q)
+
+
 def audit(ws: Path, *, require_proof=False, answers=None, manuscript_expected=True) -> dict[str, Any]:
     """Read only the selected manuscript, user programs and experiment records."""
     from .execution_checks import _files
@@ -672,6 +708,7 @@ def audit(ws: Path, *, require_proof=False, answers=None, manuscript_expected=Tr
             from . import design
             findings.extend(_scope_evidence(files.ws, rows, trace, answers or {}))
             findings.extend(design.claim_checks(files.ws, rows, answers or {}))
+            findings.extend(_research_scope(files.ws, rows, answers or {}))
         if rows:
             programs = _files(files.ws, "code", (".py",))
             reported = set()

@@ -13,9 +13,9 @@ def entry_dir():
 ROUTES = {
     "full": ("完整竞赛或继续已有项目", "", "*", ""),
     "analysis": ("审题、统计选题、方法推荐", "comp-prob-analysis comp-stats-topic comp-modeling",
-                 "task_and_deliverables modeling_and_validation", "data_source deliverables"),
+                 "task_and_deliverables modeling_and_validation", "data_source deliverables literature_mode"),
     "solve": ("数据处理、编程求解、独立验证", "comp-code comp-modeling comp-stats-analysis",
-              "data_and_ingest modeling_and_validation execution_and_compute", "problem_scope deliverables"),
+              "data_and_ingest modeling_and_validation execution_and_compute", "problem_scope deliverables code_delivery"),
     "plot": ("独立绘图、配色、Nature 数据图", "paper-figure nature-figure",
              "figures_and_visualization", "data_source editable_pptx vision_qc_mode deliverables"),
     "diagram": ("流程图、架构图、插画、三维机制图", "paper-figure-html paper-figure-drawio mermaid-diagram",
@@ -36,6 +36,13 @@ def records(questions):
                   or ["references/full-workflow.md"])
         if task in ("full", "solve", "analysis", "review"):
             guides.extend(("references/verification.md", "references/research.md"))
+        if task in ("full", "solve", "analysis", "compile"):
+            guides.append("references/project-options.md")
+        if task in ("full", "review", "writing"):
+            guides.append("references/review.md")
+        if task in ("plot", "full"):
+            guides.extend(("references/figure-studio.md", "references/original-figures.md",
+                           "references/figure-selection.md"))
         if task == "diagram":
             guides.append("references/tikz.md")
         keys = [q["key"] for q in questions if groups == "*" or q["group"] in groups.split()

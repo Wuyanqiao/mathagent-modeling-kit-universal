@@ -139,6 +139,12 @@ def _source(ws, main, emit, checked, citation_hints=None):
 
 def _review_source(lines, emit):
     from .scholarship import numbers, prose
+    from . import paths
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_academic_language",paths.VENDOR_SCRIPTS_DIR / "academic_language.py")
+    register = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(register)
+    previous = {}
     seen = set()
     refs = set()
     cites = {}
@@ -156,6 +162,9 @@ def _review_source(lines, emit):
         if path.endswith(".md"):
             for number in numbers(prose(s, True)):
                 cites.setdefault(number, (path, n))
+        for issue in register.review(s, previous.get(path,"")):
+            emit("academic_register", "warning", issue["suggestion"], path,n,term=issue["term"], count=issue["count"])
+        previous[path] = s
         if trial := _TRIALS.search(s.replace(r"\%", "%")):
             # If X ~ Binomial(n,p), P(X=0)=(1-p)^n. This is an upper
             # confidence limit conditional on independent, same-risk trials.
@@ -332,15 +341,19 @@ def audit(ws: Path, *, compiled: bool = True) -> dict:
     findings = []
     def emit(code, severity, message, path, line=None, **details):
         # Keep repeated diagnostics bounded in the compact MCP response.
-        if sum(r["code"] == code for r in findings) < 4:
+        if sum(r["code"] == code and r["severity"] == severity for r in findings) < 4:
             findings.append(dict(code=code, severity=severity, message=message, path=path, line=line, **details))
 
     checked = []
     citation_review = {}
+    publication = {}
+    outline = {}
     try:
         spec_path = local(ws, ".mh/writing_spec.json", internal=True)
         spec = json.loads(spec_path.read_text(encoding="utf-8-sig")) if spec_path.is_file() else {}
-        rules = spec.get("official_rules") or {}
+        rules = dict(spec.get("official_rules") or {})
+        if spec.get("preset") in ("cumcm", "cumcm-docx", "mcm", "mcm-docx"):
+            rules.setdefault("summary_max_pages", 1)
         md, tex = (local(ws,"paper/main."+ext) for ext in ("md","tex"))
         main = md if md.is_file() and (not tex.is_file() or spec.get("output_mode")=="docx") else tex
         citation_hints = set()
@@ -349,6 +362,10 @@ def audit(ws: Path, *, compiled: bool = True) -> dict:
         if lines:
             from .academic_review import examine
             examine(ws, main.relative_to(ws).as_posix(), lines, emit)
+            from .academic_review import plan
+            outline = plan(spec, lines, emit)
+            from . import writing_reference
+            outline["writing"] = writing_reference.review(ws,spec.get("intake") or {},lines,emit)
         from . import evidence, manuscript, scholarship
         files = evidence._Files(ws)
         provided = files.path(scholarship.PATH).is_file() or files.path(scholarship.PRIOR).is_file()
@@ -373,6 +390,7 @@ def audit(ws: Path, *, compiled: bool = True) -> dict:
         text = "\n".join(s for _,_,s in lines)
         if compiled:
             docx, pdf = (local(ws,"paper/main."+ext) for ext in ("docx","pdf"))
+            from .publication import review_outputs
             equations = []
             output = docx if main == md else pdf
             if output.is_file():
@@ -388,13 +406,18 @@ def audit(ws: Path, *, compiled: bool = True) -> dict:
             if pdf.is_file() and "paper/main.docx" in checked and pdf.stat().st_mtime_ns < docx.stat().st_mtime_ns:
                 emit("pagination_unknown", "warning", "PDF 早于当前 DOCX，请重新渲染后核对分页和表格。", "paper/main.pdf")
             elif pdf.is_file():
-                checked.append("paper/main.pdf")
+                if "paper/main.pdf" not in checked:
+                    checked.append("paper/main.pdf")
                 try:
                     text += "\n"+_pdf(pdf,keywords,equations,emit,rules.get("summary_max_pages")==1)
                 except ImportError:
                     emit("pdf_review_unavailable","warning","缺少 PyMuPDF，需人工核对分页和表格。","paper/main.pdf")
             elif "paper/main.docx" in checked:
                 emit("pagination_unknown","warning","只有 DOCX，无法确认实际分页和表格是否完整。请另行核对渲染版本。","paper/main.docx")
+            # A PDF made solely to measure an unconfigured Word draft is not
+            # itself a deliverable. Keep its full font census in the report.
+            publication = review_outputs(ws, spec, emit, checked,
+                                         pagination_only=not spec and main==md and docx.is_file())
         if text.strip() and rules.get("ai_disclosure") in ("recommended","required","required_exempt_from_page_limit"):
             if not _DISCLOSURE.search(text):
                 emit("disclosure_review","warning","需核对本届赛制的 AI 披露要求和实际使用记录。单凭论文正文无法判断是否合规。",
@@ -402,4 +425,4 @@ def audit(ws: Path, *, compiled: bool = True) -> dict:
     except (ValueError, OSError, RuntimeError, TypeError, AttributeError, KeyError, BadZipFile, ET.ParseError) as exc:
         emit("paper_read_error","error",f"论文核对失败，请检查输入文件。{exc}", "paper")
     return {"ok":not any(f["severity"]=="error" for f in findings), "findings":findings,"checked":checked,
-            "scholarship":citation_review}
+            "scholarship":citation_review,"publication":publication,"outline":outline}

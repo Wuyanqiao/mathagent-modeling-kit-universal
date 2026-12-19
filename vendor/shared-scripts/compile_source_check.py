@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paper_source_scope import active_sources, strip_comments
+from tex_graphics import expand_graphics
 
 
 def check_sources(paper: Path, *, compiled: bool = True) -> tuple[list[str], list[str]]:
@@ -20,6 +21,7 @@ def check_sources(paper: Path, *, compiled: bool = True) -> tuple[list[str], lis
     labels = Counter(re.findall(r"\\label\s*\{([^{}]+)\}", joined))
     errors.extend(f"重复 label：{key} ({count} 次)" for key, count in labels.items() if count > 1)
     for source, text in texts:
+        text = expand_graphics(text, joined)
         graphic_dirs = [paper, source.parent, paper.parent, paper.parent / "figures"]
         for group in re.findall(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}", joined):
             graphic_dirs.extend(paper / x for x in re.findall(r"\{([^{}]*)\}", group))

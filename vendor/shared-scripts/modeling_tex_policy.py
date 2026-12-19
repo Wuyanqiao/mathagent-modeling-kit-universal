@@ -14,6 +14,7 @@ MathorCup（工作区 CLAUDE.md 的 ``- template: comp_mathorcup`` / ``comp_math
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -179,8 +180,27 @@ def paper_active_directory_commands(paper_dir: Path) -> set[str]:
     return found
 
 
+def _toc_rule(paper_dir: Path):
+    try:
+        spec = json.loads((paper_dir.parent / ".mh" / "writing_spec.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(spec, dict):
+        rules = spec.get("official_rules") or {}
+        if rules.get("forbid_toc"):
+            return False
+        if rules.get("require_toc"):
+            return True
+        if spec.get("preset") in ("apmcm", "apmcm-docx"):
+            return True
+    return None
+
+
 def requires_toc(paper_dir: Path) -> bool:
-    """工作区 CLAUDE.md 有官方要求目录页的模板行（逐行精确比对，不做模糊匹配）。"""
+    """Use the scoped rule before legacy workspace text."""
+    scoped = _toc_rule(paper_dir)
+    if scoped is not None:
+        return scoped
     try:
         lines = (paper_dir.parent / "CLAUDE.md").read_text(encoding="utf-8", errors="ignore").splitlines()
     except OSError:
@@ -190,6 +210,8 @@ def requires_toc(paper_dir: Path) -> bool:
 
 def is_mcm_paper(paper_dir: Path) -> bool:
     """Exact template line, as the MCM figure branch uses (never a loose ``grep MCM``)."""
+    if _toc_rule(paper_dir) is False:
+        return False
     claude = paper_dir.parent / "CLAUDE.md"
     try:
         lines = claude.read_text(encoding="utf-8", errors="ignore").splitlines()
@@ -331,7 +353,7 @@ def check_mcm_markdown(source: str, markers: list[tuple[int, str]], problem: str
     first_heading = next((i for i, line in _markdown_lines_outside_code(source) if line.lstrip().startswith("#")), None)
     if sheet_line is None:
         failed = True
-        print(f"FAIL: MCM/ICM Word paper has no Summary Sheet header line; put `<!-- summary-sheet problem={problem or 'X'} -->` "
+        print(f"FAIL: English competition Word paper has no Summary Sheet header line; put `<!-- summary-sheet problem={problem or 'X'} -->` "
               "as the first line (the Word export turns it into the official Problem Chosen / Team Control Number header)")
     else:
         letter = attrs.get("problem", "").upper()
@@ -346,7 +368,7 @@ def check_mcm_markdown(source: str, markers: list[tuple[int, str]], problem: str
             print("WARN: the Summary Sheet header line should be the first line, above the title")
     if marker is None:
         failed = True
-        print("FAIL: MCM/ICM Word paper has no contents marker; the official statement requires a contents page "
+        print("FAIL: English competition Word paper has no contents marker; the official statement requires a contents page "
               "after the one-page Summary Sheet. Put the three lines " + ", ".join(f"`{x}`" for x in MCM_MD_TOC_LINES)
               + " right after the Summary Sheet keywords, before the first section (the Word export turns them "
               "into the contents page; it counts toward the 25 pages).")
@@ -898,8 +920,12 @@ def main() -> int:
 
     if markdown:
         markers = markdown_directory_markers(source)
-        if mcm:
-            problem = mcm_problem_id(paper_dir)
+        try:
+            spec = json.loads((paper_dir.parent / ".mh" / "writing_spec.json").read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            spec = {}
+        if mcm or (spec.get("preset")=="apmcm-docx" and requires_toc(paper_dir)):
+            problem = ((spec.get("official_rules") or {}).get("context") or {}).get("problem") or mcm_problem_id(paper_dir)
             if args.mode == "normalize":
                 # Keep the file's own line endings (read_text above folded CRLF into LF).
                 with main_md.open(encoding="utf-8", errors="ignore", newline="") as handle:
@@ -929,7 +955,10 @@ def main() -> int:
         if mcm:
             normalized, inserted = ensure_mcm_toc(normalized)
         elif keep_toc:
-            normalized, inserted = ensure_toc(normalized)
+            if _toc_rule(paper_dir) and "apmcmthesis" in normalized and not has_active_toc(normalized):
+                normalized, inserted = re.subn(r"(\\end\{abstract\})", lambda m: m[0]+"\n"+r"\clearpage"+MCM_TOC_BLOCK+r"\clearpage", normalized, count=1)
+            else:
+                normalized, inserted = ensure_toc(normalized)
         if count or inserted:
             main_tex.write_text(normalized, encoding="utf-8", newline="")
             for suffix in (("lof", "lot") if keep_toc or mcm else ("toc", "lof", "lot")):
@@ -948,8 +977,7 @@ def main() -> int:
 
     if keep_toc and not has_active_toc(source):
         # 官方硬性格式（不符合取消评奖资格），不论是否 --strict-layout 都阻断
-        print("FAIL: MathorCup 官方格式要求第二页为目录页（第一页题目、摘要、关键词，目录之后开始正文、"
-              "从正文开始编页码）：在 \\end{abstract} 之后单独加一行 " + OFFICIAL_TOC_LINE.split("%")[0])
+        print("FAIL: 按当届要求在摘要页后补目录，核对页码和页眉。")
         return 1
     directory_commands = active_commands(source, LIST_COMMAND_RE if keep_toc or mcm else COMMAND_RE)
     missing_mcm_toc = mcm and not has_active_toc(source)

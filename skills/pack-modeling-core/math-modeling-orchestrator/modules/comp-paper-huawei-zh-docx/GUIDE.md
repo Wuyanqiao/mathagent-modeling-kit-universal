@@ -58,21 +58,9 @@
 - 长表格（超过 15 行）正文保留摘要和汇总，完整表放在附录；符号表不得截断。
 - 导出前检查 `paper/main.md` 中没有相邻图片引用、残留 LaTeX 环境、错误路径或同一图片重复嵌入。
 
-## AI 工具使用声明（按用户设置）
+### 按当届规定披露实际 AI 使用
 
-```bash
-AI_DISC=off
-grep -q 'MH_AI_DISCLOSURE=used' CLAUDE.md 2>/dev/null && AI_DISC=used
-grep -q 'MH_AI_DISCLOSURE=none' CLAUDE.md 2>/dev/null && AI_DISC=none
-echo "AI_DISC=$AI_DISC"
-```
-
-- `AI_DISC=off`（默认）→ 跳过本节，不产任何声明内容。
-- `AI_DISC=used` / `none` → 读并**严格执行** `_utils/ai_disclosure_rules.md`，本项目是 **docx 版**：只从 `.mh/ai_disclosure.json` 读取用户确认的真实记录，调用 `_utils/build_ai_disclosure.py` 在 `paper/main.md` 的参考文献前插入简短声明，并在工作区根目录生成独立支撑材料 `AI工具使用详情.pdf`：
-  ```bash
-  cat _utils/ai_disclosure_rules.md 2>/dev/null || cat skills/shared-scripts/ai_disclosure_rules.md
-  ```
-  要点：正文只保留简短声明；详情不进入 Word 附录，也不进入参考文献。不得随机或自行补写模型、日期、用途和交互记录。若记录无效或独立 PDF 检查失败，本步骤必须失败并要求用户重新确认。
+阅读[盲审与使用说明](../../references/review.md)。核对届次、题号、使用范围和参赛队主导要求。使用 `manage_evidence(action="ai_usage")` 登记实际模型、环节、采纳与人工检查。将草稿交给队员核对，再按正式 PDF 复查。不能由空记录推断未使用。
 
 ## 交付前检查
 

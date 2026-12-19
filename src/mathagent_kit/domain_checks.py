@@ -2,9 +2,9 @@
 from __future__ import annotations
 import math
 
-from . import diagnostics
+from . import diagnostics, laboratory, research_checks
 
-KINDS = ("optimization", "continuous_system", "temporal_holdout", "simulation", "evaluation") + diagnostics.KINDS
+KINDS = ("optimization", "continuous_system", "temporal_holdout", "simulation", "evaluation") + diagnostics.KINDS + tuple(research_checks.CHECKS) + tuple(laboratory.OPERATORS)
 
 
 def _num(v):
@@ -50,6 +50,10 @@ def _availability(p, result, observed):
 
 def check(p):
     """An independent check of the supplied inputs, not a certificate of their provenance."""
+    if isinstance(p, dict) and p.get("kind") in laboratory.OPERATORS:
+        return laboratory.run(p, verify=True)
+    if isinstance(p, dict) and p.get("kind") in research_checks.CHECKS:
+        return research_checks.check(p)
     if isinstance(p, dict) and p.get("kind") in diagnostics.KINDS:
         result = diagnostics.check(p)
         if p["kind"] == "paired_forecast":

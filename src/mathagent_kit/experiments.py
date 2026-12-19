@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Any
 
 from . import progress
+from .local_lock import append_line, atomic_write
 
-_VALID_ROLES = ("baseline", "candidate", "improved", "final", "ablation", "sensitivity")
+_VALID_ROLES = ("baseline", "candidate", "improved", "final", "ablation", "sensitivity", "observation", "scenario", "diagnostic")
 _ALTERNATIVE_ROLES = ("candidate", "improved", "final")
 _ARENA_ROLES = ("baseline", *_ALTERNATIVE_ROLES)
 _SUB_RE = re.compile(r"^(?:q|p|rq|s)?(\d+)$", re.I)
@@ -27,6 +28,8 @@ def _is_finite_number(v: Any) -> bool:
 
 
 def _arena_path(ws: Path, sub: str) -> Path:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}",sub):
+        raise ValueError("Invalid subproblem ID")
     sub_num = re.sub(r"^q", "", sub)
     return ws.resolve() / "figures" / f"problem_{sub_num}_arena.json"
 
@@ -134,16 +137,17 @@ def _read_entries(ws: Path) -> list[dict[str, Any]]:
     if not lp.is_file():
         return []
     out: list[dict[str, Any]] = []
-    for ln in lp.read_text(encoding="utf-8", errors="replace").splitlines():
-        ln = ln.strip()
-        if not ln:
+    from .evidence import _loads
+    for i, ln in enumerate(lp.read_text(encoding="utf-8-sig").splitlines(), 1):
+        if not ln.strip():
             continue
         try:
-            obj = json.loads(ln)
-            if isinstance(obj, dict):
-                out.append(obj)
-        except json.JSONDecodeError:
-            continue
+            obj = _loads(ln)
+        except ValueError as exc:
+            raise ValueError(f"实验记录第 {i} 行损坏，不能跳过或继续追加。") from exc
+        if not isinstance(obj, dict):
+            raise ValueError(f"实验记录第 {i} 行应是 JSON 对象。")
+        out.append(obj)
     return out
 
 
@@ -169,7 +173,7 @@ def _write_summary(ws: Path, entries: list[dict[str, Any]]) -> None:
     }
     out = ws.resolve() / "figures" / "EXPERIMENT_SUMMARY.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    atomic_write(out, json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
 
 
 def _serialized(fn):
@@ -183,11 +187,28 @@ def _serialized(fn):
             lock=_path(ws,".mh/experiments.lock")
             lock.parent.mkdir(exist_ok=True,parents=True)
             _path(ws,"EXPERIMENT_LEDGER.jsonl")
+            _path(ws, "figures/EXPERIMENT_SUMMARY.json")
             with acquire(lock):
                 return fn(ws,*args,**kwargs)
-        except (OSError,ValueError) as e:
+        except (OSError,ValueError,TypeError,KeyError,OverflowError) as e:
             return {"ok":False,"error":str(e)}
     return locked
+
+
+def _study(ws,sub):
+    from . import evidence, inquiry
+    files=evidence._Files(ws)
+    if not files.path(evidence._SPEC).is_file():
+        return None,None
+    answers=files.json(evidence._SPEC)["intake"]
+    revision=inquiry.frozen_revision(files,answers,sub)
+    if revision:
+        return revision,files.json(inquiry.PLAN)[sub]
+    if answers.get("subproblem_plans",{}).get(sub,{}).get("contribution")=="ablation":
+        plan=files.json(inquiry.PLAN)[sub]
+        if not any(t["subproblem"]==sub for t in _read_entries(ws)) or plan.get("protocol"):
+            return None,plan
+    return None,None
 
 
 def _log_experiment(
@@ -206,6 +227,7 @@ def _log_experiment(
     notes: str = "",
     artifacts: list[str] | None = None,
     run_id: str = "",
+    _promoted_from: str | None = None,
 ) -> dict[str, Any]:
     """Append an immutable experiment run entry to `EXPERIMENT_LEDGER.jsonl`."""
     ws = ws.resolve()
@@ -215,13 +237,31 @@ def _log_experiment(
         return {"ok": False, "error": f"Invalid model_role '{model_role}'. Valid: {_VALID_ROLES}"}
     if not isinstance(metrics, dict) or not metrics:
         return {"ok": False, "error": "`metrics` must be a non-empty JSON object of quantitative metrics"}
+    if type(constraints_ok)!=bool or not _is_finite_number(max_violation) or max_violation<0:
+        raise ValueError("约束状态须为布尔值，最大违反量必须为有限非负数。")
+    from . import evidence, innovation
+    files = evidence._Files(ws)
+    if files.path(evidence._LEDGER).is_file():
+        for index,line in enumerate(files.path(evidence._LEDGER).read_text(encoding="utf-8-sig").splitlines(),1):
+            if line.strip() and not isinstance(evidence._loads(line),dict):
+                raise ValueError(f"台账第 {index} 行格式异常，保留原文并核查。")
+    revision,plan = _study(ws,sub)
+    if revision and (not code_file or not data_file or not files.path(code_file).is_file() or not files.path(data_file).is_file()):
+        raise ValueError("新实验须指定当前工作区内的实际代码和数据输入。")
 
     entries = _read_entries(ws)
     existing_ids = {str(e.get("run_id") or "").strip() for e in entries if e.get("run_id")}
     explicit_rid = (run_id or "").strip()
+    alias = None
     if explicit_rid:
+        if any(e.get("subproblem")==sub and explicit_rid in (e.get("run_id"),e.get("run_alias")) for e in entries):
+            return {"ok": False, "error": f"Duplicate run_id '{explicit_rid}' for {sub}"}
         if explicit_rid in existing_ids:
-            return {"ok": False, "error": f"Duplicate run_id '{explicit_rid}' already exists in EXPERIMENT_LEDGER.jsonl"}
+            # Keep global identifiers unique for paper bindings. Local design
+            # and validation files use their original question-scoped names.
+            alias,explicit_rid = explicit_rid, f"{sub}__{explicit_rid}"
+            if explicit_rid in existing_ids:
+                raise ValueError(f"Duplicate qualified ID {explicit_rid}. Choose a new run ID.")
         rid = explicit_rid
     else:
         seq = sum(1 for e in entries if e.get("subproblem") == sub) + 1
@@ -229,6 +269,30 @@ def _log_experiment(
             seq += 1
         rid = f"{sub}_{role}_{seq:03d}"
 
+    if plan and role not in ("sensitivity","final","diagnostic","observation","scenario") and (
+            plan.get("protocol") or not revision):
+        protocol=innovation.preflight(files,plan)
+        local=alias or rid
+        if local in protocol["receipts"]:
+            required={protocol["receipts"][local]}
+            if role=="baseline" and "calibration" in protocol:
+                required.add(protocol["calibration"])
+            if required-set(artifacts or []) or not all(files.path(name).is_file() for name in required):
+                raise ValueError(f"{local} 缺少实际的实验回执或校准。须在 artifacts 登记 {sorted(required)}。")
+    selection={}
+    if revision and plan.get("arena"):
+        from . import competition
+        if role=="final":
+            if not _promoted_from:
+                raise ValueError("请先核验比较，再用 promote 保留原模型或选取通过对照的候选。")
+            selection=competition.selection(files,plan,entries,sub,revision,_promoted_from)
+            original=next(r for r in entries if r["run_id"]==_promoted_from)
+            if (model_role!="final" or metrics!=original["metrics"] or method_id!=original["method_id"]
+                    or data_file!=original["data_file"] or code_file!=original["code_file"] or not constraints_ok
+                    or set(artifacts or ())!=set(original["artifacts"])):
+                raise ValueError("定稿必须保持原始运行及产物。")
+        elif role in ("baseline","candidate","improved","ablation"):
+            competition.log_check(files,plan,alias or rid,role,artifacts or [],runtime_sec)
     code_p = (ws / code_file) if code_file and not Path(code_file).is_absolute() else (Path(code_file) if code_file else None)
     data_p = (ws / data_file) if data_file and not Path(data_file).is_absolute() else (Path(data_file) if data_file else None)
 
@@ -251,14 +315,19 @@ def _log_experiment(
         "notes": notes.strip(),
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    if selection:
+        record.update(selection)
+    if alias:
+        record["run_alias"]=alias
+    if revision:
+        record["revision"]=revision
     try:
         line = json.dumps(record, ensure_ascii=False, allow_nan=False)
     except (TypeError, ValueError) as exc:
         return {"ok": False, "error": f"Invalid experiment record: {exc}"}
     lp = _ledger_path(ws)
     lp.parent.mkdir(parents=True, exist_ok=True)
-    with lp.open("a", encoding="utf-8") as fh:
-        fh.write(line + "\n")
+    append_line(lp, line)
 
     entries.append(record)
     _write_summary(ws, entries)
@@ -314,6 +383,14 @@ def _compare_subproblem(
     ws = ws.resolve()
     sub = _norm_sub(subproblem)
     runs = list_experiments(ws, subproblem=sub)["items"]
+    revision,plan = _study(ws,sub)
+    if revision:
+        runs=[r for r in runs if r.get("revision")==revision]
+        if not plan.get("comparison"):
+            raise ValueError("本问未登记同口径增益比较，按研究设计执行 evidence verify 和 design final。")
+        if (primary_metric and primary_metric!=plan["metric"]) or lower_is_better is not plan["lower_is_better"]:
+            raise ValueError("所选主指标或改进方向与预登记不符。")
+        primary_metric=plan["metric"]
     if not runs:
         return {"ok": False, "error": f"No experiment runs logged for subproblem '{sub}'"}
 
@@ -323,6 +400,12 @@ def _compare_subproblem(
     stale = {r["run_id"]: paths for r in runs if (paths := _changed_inputs(ws, r, cache))}
     runs = [r for r in runs if r["run_id"] not in stale]
     base = _feasible_baseline(runs)
+    if base and lower_is_better is not None:
+        selected_metric = primary_metric or next((k for k,v in base["metrics"].items() if _is_finite_number(v)),None)
+        baselines = [r for r in runs if r["model_role"]=="baseline" and r.get("constraints_ok") is True
+                     and _is_finite_number(r["metrics"].get(selected_metric))]
+        if baselines:
+            base = (min if lower_is_better else max)(baselines,key=lambda r:r["metrics"][selected_metric])
     if base is None and isinstance(diagnostic_baseline, str) and diagnostic_baseline.strip():
         # A deliberate failing control can show a violation, never a percentage gain.
         base = next((r for r in reversed(runs) if r.get("model_role") == "baseline"
@@ -367,6 +450,8 @@ def _compare_subproblem(
         "",
     )
     best_run_id = None
+    equivalent = []
+    margin = None
     if not metric_key or not _is_finite_number(base_metrics.get(metric_key)):
         return {"ok": False, "error": f"Missing numeric baseline metric '{metric_key}' for '{sub}'"}
     if lower_is_better is not None:
@@ -380,6 +465,12 @@ def _compare_subproblem(
             choose = min if lower_is_better else max
             winner = choose(feasible_alternatives if diagnostic else [base, *feasible_alternatives], key=lambda c: c["metrics"][metric_key])
             best_run_id = winner["run_id"]
+            ordered=sorted([base,*feasible_alternatives] if not diagnostic else feasible_alternatives,
+                           key=lambda c:c["metrics"][metric_key],reverse=not lower_is_better)
+            equivalent=[r["run_id"] for r in ordered if math.isclose(
+                r["metrics"][metric_key],winner["metrics"][metric_key],rel_tol=1e-12,abs_tol=1e-12)]
+            if len(ordered)>1:
+                margin=abs(ordered[0]["metrics"][metric_key]-ordered[1]["metrics"][metric_key])
 
     arena = {
         "ok": True,
@@ -390,12 +481,25 @@ def _compare_subproblem(
         "primary_metric": metric_key,
         "lower_is_better": lower_is_better,
         "recommended_winner": best_run_id,
+        "equivalent_runs": equivalent,
+        "runner_up_margin": margin,
+        "scope": "仅为台账描述。按同一留出样本复算并核对信息、成本、预算、并列与可行性后再作结论。",
         "stale_runs": stale,
         "comparisons": comparisons,
     }
+    if revision and plan.get("arena"):
+        from . import competition,evidence
+        arena.update(metric_leader=best_run_id,recommended_winner=None)
+        try:
+            verdict,digest=competition.decision(evidence._Files(ws),plan,sub,revision)
+            selected=next((r["run_id"] for r in runs if r.get("run_alias",r["run_id"])==verdict["selected"]),None)
+            arena.update(recommended_winner=selected,selection_digest=digest,
+                         selection_basis=verdict["instruction"])
+        except evidence._ERRORS as exc:
+            arena["selection_pending"]=str(exc)
     arena_p = _arena_path(ws, sub)
     arena_p.parent.mkdir(parents=True, exist_ok=True)
-    arena_p.write_text(json.dumps(arena, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    atomic_write(arena_p, json.dumps(arena, ensure_ascii=False, indent=2) + "\n")
     arena["arena_json"] = str(arena_p)
     return arena
 
@@ -425,13 +529,20 @@ def promote_experiment(
     if len(matches) > 1:
         return {"ok": False, "error": f"Duplicate run_id '{rid}' found in EXPERIMENT_LEDGER.jsonl; cannot promote ambiguously"}
     target = matches[0]
-    if target.get("model_role") not in ("candidate", "improved"):
-        return {"ok": False, "error": "Only candidate and improved runs can be promoted"}
+    if target.get("model_role") not in ("baseline","candidate", "improved"):
+        return {"ok":False,"error":"仅可选择已测的正式模型。"}
     if target.get("constraints_ok", True) is not True:
         return {"ok": False, "error": f"Cannot promote '{rid}': constraints_ok is False (max_violation={target.get('max_violation')})"}
 
     sub = _norm_sub(str(target.get("subproblem") or "q1"))
+    revision,plan = _study(ws,sub)
+    if target["model_role"]=="baseline" and not (revision and plan.get("arena")):
+        return {"ok":False,"error":"仅已登记对照及淘汰判据的比较允许保留基线。"}
+    if revision and (target.get("revision")!=revision or not plan.get("comparison")):
+        raise ValueError("仅支持与当前已冻结增益设计一致的候选晋级。")
     runs = [e for e in entries if e.get("subproblem") == sub]
+    if revision:
+        runs=[r for r in runs if r.get("revision")==revision]
     if len({r.get("run_id") for r in runs}) != len(runs):
         return {"ok": False, "error": f"Duplicate run_id in subproblem '{sub}'"}
     base = _feasible_baseline(runs)
@@ -448,10 +559,14 @@ def promote_experiment(
     ]
     if not shared_metrics:
         return {"ok": False, "error": "Baseline and selected run share no numeric metric"}
-    eff_primary = primary_metric or prev_arena.get("primary_metric") or shared_metrics[0]
+    eff_primary = primary_metric or (plan["metric"] if revision else prev_arena.get("primary_metric")) or shared_metrics[0]
     if eff_primary not in shared_metrics:
         return {"ok": False, "error": f"Both runs need a numeric '{eff_primary}' metric"}
     eff_lower = lower_is_better
+    if revision:
+        eff_lower=plan["lower_is_better"] if eff_lower is None else eff_lower
+        if eff_primary!=plan["metric"] or eff_lower is not plan["lower_is_better"]:
+            raise ValueError("晋级标准不符合已确认的指标或方向。")
     if eff_lower is None and prev_arena.get("primary_metric") == eff_primary:
         if isinstance(prev_arena.get("lower_is_better"), bool):
             eff_lower = prev_arena["lower_is_better"]
@@ -482,6 +597,7 @@ def promote_experiment(
         notes=notes or f"Promoted from {rid}",
         artifacts=list(target.get("artifacts") or []),
         run_id=previous_id,
+        _promoted_from=rid,
     )
     if not promoted.get("ok"):
         return {

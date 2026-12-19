@@ -1,12 +1,14 @@
 # Competition Paper Writing (Chinese)
 
+> 先看[赛事条款、论文论证与送审](../../references/publication.md)。按当届题面、官方条款、逐问研究设计和最终成稿核对。下文示范结构、强调方式、字数、图表数、工程文件名均为写作参考。不得据此添加无关内容、把内部记录列作论据或覆盖明确限制。
+
 > **启动确认门禁与跨宿主约定（MathAgent Modeling Kit）**：
 > - **已初始化续跑项目**：先检查 `.mh/writing_spec.json` 是否已存在且 `intake.confirmed == true`；若是，则严格沿用已保存计划（`preset`、`deliverables`、`template_mode`、`literature_mode`、`claim_trace`、`impact_audit`、`fast_mode`、`bigdata` 等），不重复发问。
 > - **统一运行口径**：一律使用 `mma python <script.py>` 运行 Python 脚本（先用 `mma doctor` 确认本机解释器和依赖）；`data/` 与 `user_data/` 等价（优先 `data/`）；忽略下文旧版桌面端措辞（`TaskOutput`、`后台自动还原`），统一调用 `mma` CLI 或 `mathagent-modeling` MCP。
 >
 > **修改牵连同步与定稿图表铁律**：① 若对已成稿的论文公式、数值、假设或图表做出任何修改，必须立即运行 `mma impact check --workspace .`（MCP `check_change_impact`），逐项联动同步摘要、符号表、正文各问表格、图表引用与结论，确保通过 `writing`/`compile` 硬门禁；② 正文仅允许嵌入 `figures/` 下的已定稿图表，**严禁**引用 `figures/_variants/` 中的未选中候选项；若存在尚未定稿的 `variant_targets`，必须先在对话展示本地变体文件请用户选定并通过 `mma figure pick-variant <fig> <idx> --workspace .`（MCP `select_figure_variant`）晋升至 `figures/` 后再编入正文。
 >
-> **论文断言双向溯源与模型论证协议（Phase M2 / M4）**：① 模型选择理由与备选淘汰依据直接引用 `DECISION_LOG.md`，同口径基线对比表直接引用 `figures/problem_*_arena.json` 与 `EXPERIMENT_LEDGER.jsonl`；② 完稿时同步产出 `CLAIM_TRACE.md`（Markdown 表格逐条登记 `claim_id | section | claimed_value | run_id | result_key | note`），把摘要和正文每一处核心定量结论锚定到具体实验 `run_id` 与结果 JSON 键位，并确保 `PARAMETER_SOURCES.json` 中所有 `L2` 参数有真实出处、`L4` 参数均已通过敏感性扫描；③ 交稿前运行 `mma verify claims --workspace .`（常规模式 `writing`/`compile` 门禁硬阻断，`fast_mode` 下 WARN）及 `mma eval run --workspace .`（ModelingJudge 100 分自评）。
+> 将决策日志、实验台账、参数来源与 CLAIM_TRACE.md 留在工作区内做追溯。正文用能让评委复算的定义、条件、数据来源和比较结果支持选择，引用真实公开原文。交付前执行 mma verify claims，并核查未决假设和关键数字是否仍有效。
 
 Write a competition paper based on modeling results: **$ARGUMENTS**
 
@@ -176,7 +178,7 @@ Template: `templates/stats/main.tex`（按 2026 年第十二届统计建模大�
 - ⛔ **篇幅按正文字符数控制，不按页数**：大赛通知规定论文正文字符数（计空格）不得超过 16000（以 CLAUDE.md 的 `MH_STATS_BODY_CHAR_LIMIT` 为准），超标可被取消参赛资格。正文 = 第一章到最后一章，不含摘要、目录、清单、参考文献、附录；表格文字、图题、公式都计入，图片本身不计。
   - **额度花在内容上，不花在叙述上**：没有页数要求，评委看的是分析内容。叙述文字（不含表格、公式、图题）全篇约 9000 以内、不超过正文字符数的 65%；正文总字符数用到约 13500–15500，多出来的额度给表格和公式。叙述预算参考：问题描述约 1600（文献按主题概括，不逐篇复述）；指标选择与数据描述约 1600；每个研究问题约 1500；结论建议约 1200。
   - **数字进表进图，文字只写结论**：表和图里已有的数字，正文不逐个复述（✗“系数为 0.027（标准误 0.019，p=0.166），95% 置信区间为 [−0.011, 0.065]……”挨个念一遍）；每段最多点 2–3 个关键数字，并写“见表 N”“见图 N”。诊断检验（共线性、异方差、Hausman、单位根等）、稳健性、异质性、模型对比一律排成三线表，不写成长段文字。不写“本节要做的是……”“后文将……”之类的导航句，不把前文再讲一遍。图不计字，读图只写结论。
-  - **每个研究问题的内容要齐**：模型设定（编号公式不少于 3 个：主模型、关键变量或指数的构造、估计量或检验统计量）→ 主结果表 + 结果图 → 诊断检验表 → 稳健性汇总表（明细放附录）→ 异质性/机制/扩展（图或表）→ 本问小结 2–4 句。
+  - 按研究问题陈述必要的变量、识别或推导依据，展示决定性证据、检验及其边界。只在有实际识别和解释价值时加入异质性或机制分析。
   - **数量下限**（第 6 步 `stats_coherence_check.py --stage paper` 按研究问题数 K 核对，不够判失败）：正文表格 ≥ 2 + 2K（K=3 即 8 张；新建页面填了最少表格数时按用户的数），正文带编号的公式 ≥ 3 + 3K（即 12 个）；规划的数据图全部放进正文。附录表 ≥ K 张（完整稳健性明细、分组或逐年明细、模拟数据生成参数与公式、推导；附录不计字，可以比正文详尽），少了只提示。叙述文字超过正文字符数的 65%、某段复述 8 个及以上小数，检查器会提示：把数字挪进表。
   - 第 6 步同一个检查会估算正文字符数，超过上限判失败；超了先把明细表和推导挪到附录，再删复述与过渡句，不删图、不删主表。
 
@@ -1320,7 +1322,7 @@ $\sum_j x_{ij}=1$，$\sum_i d_ix_{ij}\le Q_j$，$x_{ij},y_j\in\{0,1\}$，
 ### Step 5: References
 
 Follow the `<references_workflow>` in `_utils/writing_rules.md`.
-Stats papers: ≥20 references（真实性优先，真检索不足就如实少写，不许编）. The stats template uses `natbib` with `[numbers,square,super,sort&compress]` + `\bibliographystyle{gbt7714-numerical}` + `\bibliography{references}` — use `\cite{key}` in body text (superscript numbers, GB/T 7714 顺序编码); do not use `\upcite` there. **cumcm / wuyi** load `natbib[numbers]` (no super) + `\bibliographystyle{gbt7714-numerical}` + `\bibliography{references}` — body text MUST use `\upcite{key}` (not `\cite`, which gives inline `[1]`). The huazhong template uses `\begin{thebibliography}{99}...\end{thebibliography}` — manually add `\bibitem` entries (do not use `\bibliography{}`); body uses `\cite`. ⛔ `\upcite` exists ONLY in cumcm / huazhong / wuyi / dongsansheng; every other template uses `\cite`.
+Stats papers: 仅引用经过核实并直接支持论证的文献（真实性优先，真检索不足就如实少写，不许编）. The stats template uses `natbib` with `[numbers,square,super,sort&compress]` + `\bibliographystyle{gbt7714-numerical}` + `\bibliography{references}` — use `\cite{key}` in body text (superscript numbers, GB/T 7714 顺序编码); do not use `\upcite` there. **cumcm / wuyi** load `natbib[numbers]` (no super) + `\bibliographystyle{gbt7714-numerical}` + `\bibliography{references}` — body text MUST use `\upcite{key}` (not `\cite`, which gives inline `[1]`). The huazhong template uses `\begin{thebibliography}{99}...\end{thebibliography}` — manually add `\bibitem` entries (do not use `\bibliography{}`); body uses `\cite`. ⛔ `\upcite` exists ONLY in cumcm / huazhong / wuyi / dongsansheng; every other template uses `\cite`.
 
 遵守 `.mh/writing_spec.json` 中的 `intake.literature_mode`。`offline_provided` 仅以用户提供的本地论文与 BibTeX 核对题名、作者、年份，跳过下文所有联网命令和网页兜底。仅在允许在线检索时运行下列项目内命令。缺少依据时记录缺口，不引用未核实的文献，不编造条目。
 
@@ -1397,21 +1399,9 @@ For math modeling competitions: each sub-problem must have its specific result i
 
 Read `_utils/competition_paper_rules.md` for abstract rules (分段、长度、单页、标题), and the abstract layout part of `_utils/writing_rules.md` (首行缩进、关键词加粗).
 
-### Step 5.7: AI 工具使用声明（仅当用户开启时）
+### 按当届规定披露实际 AI 使用
 
-```bash
-AI_DISC=off
-grep -q 'MH_AI_DISCLOSURE=used' CLAUDE.md 2>/dev/null && AI_DISC=used
-grep -q 'MH_AI_DISCLOSURE=none' CLAUDE.md 2>/dev/null && AI_DISC=none
-echo "AI_DISC=$AI_DISC"
-```
-
-- `AI_DISC=off`（默认，未开启）→ **完全跳过本步**，不产任何声明内容（与现状字节级一致）。
-- `AI_DISC=used` / `none` → 读并**严格执行** `_utils/ai_disclosure_rules.md`。本项目是 **LaTeX 版**：只从 `.mh/ai_disclosure.json` 读取用户确认的真实记录，调用 `_utils/build_ai_disclosure.py` 在参考文献前插入简短声明，并在工作区根目录生成独立支撑材料 `AI工具使用详情.pdf`：
-  ```bash
-  cat _utils/ai_disclosure_rules.md 2>/dev/null || cat skills/shared-scripts/ai_disclosure_rules.md
-  ```
-  ⛔ 不得随机或自行补写模型、日期、用途和交互记录；不得把详情放进论文附录，不得把 AI 工具列入参考文献。若记录无效或独立 PDF 检查失败，本步骤必须失败并要求用户重新确认。
+阅读[盲审与使用说明](../../references/review.md)。核对届次、题号、使用范围和参赛队主导要求。使用 `manage_evidence(action="ai_usage")` 登记实际模型、环节、采纳与人工检查。将草稿交给队员核对，再按正式 PDF 复查。不能由空记录推断未使用。
 
 ### Step 6: 章节源码收口并移交最终编译
 

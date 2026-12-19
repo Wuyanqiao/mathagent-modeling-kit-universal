@@ -1,5 +1,7 @@
 # Competition Paper Compile & Compliance (English)
 
+> 先看[赛事条款、论文论证与送审](../../references/publication.md)。按当届题面、官方条款、逐问研究设计和最终成稿核对。下文示范结构、强调方式、字数、图表数、工程文件名均为写作参考。不得据此添加无关内容、把内部记录列作论据或覆盖明确限制。
+
 > **Before starting**
 
 Compile and validate: **$ARGUMENTS**
@@ -172,22 +174,18 @@ The script checks: PDF existence/size, undefined references, overfull hbox, TOC,
 ### Step 6: Competition compliance
 
 Check items:
-1. **Page count**: report actual PDF pages against `MAX_PAGES`, which is only a final-submission reference. Local compile never fails, expands, or compresses solely because the draft is above or below it. MCM/ICM gets an exact count from the block below — still a reference, not a gate.
+1. Count actual total and body pages against scoped rules. Legacy MAX_PAGES alone cannot prove or disprove compliance.
 2. **Summary Sheet exists** (MCM/ICM critical)
 3. **Team Control Number** placeholder present
 4. **Anonymous** (no school names)
 5. **APMCM**: commitment letter not in PDF
 6. **Code appendix exists** (MCM/ICM: key algorithm code rather than whole source files)
 7. **No undefined references/citations**
-8. **MCM/ICM contents page**: page 2 is a one-page Table of Contents (official requirement; it counts toward the 25 pages).
+8. Inspect actual contents and page numbers where required by the applicable MCM/ICM problem or APMCM English rules.
 
 #### MCM/ICM: page count and contents page (only when CLAUDE.md has `- template: comp_mcm`)
 
-The official statement reads "Your PDF solution of no more than 25 total pages should include: One-page
-Summary Sheet. Table of Contents. Your complete solution. … References list. AI Use Report (If used does
-not count toward the 25-page limit.)" and states there is no minimum length. The page count is a
-**reference for the team, not a gate**: report it exactly, never delete content or shrink anything to
-reach it. Count from the compiled PDF:
+Confirm the problem and applicable official notices first. Count from the rendered PDF. Include every required component unless explicitly exempted. Report any overflow as unresolved before submitting.
 
 ```bash
 MCM=0; cat CLAUDE.md 2>/dev/null | tr -d '\r' | grep -qxF -- '- template: comp_mcm' && MCM=1
@@ -241,7 +239,7 @@ Add material only when modeling, evidence, result interpretation, or validation 
 
 **Background**: the compiler once misread `MAX_PAGES` as a hard ceiling and, to fit under it, shrank figure widths to `0.46~0.48\textwidth` and injected a global `\small` on the body — producing tiny, unreadable figures. This is a serious error. This block is a hard constraint.
 
-**`MAX_PAGES` is only a final-submission reference.** Overflowing or remaining below the reference is fine locally; do not proactively cut or pad pages. Never invent a ceiling and then shrink figures to meet it. This includes MCM/ICM: its 25 pages is reported exactly (Step 6) and left to the team.
+**No page fitting by typography changes.** Respect confirmed limits by removing repetition and restructuring, keeping essential evidence accessible. Treat generic MAX_PAGES as a hint only.
 
 #### Adaptive figure size; no page-fitting shrink
 
@@ -316,24 +314,14 @@ echo "Content failures: $GATE_FAIL; unavailable checks: $GATE_UNAVAILABLE"
   `latex_includes.tex` is not authority to resize a finished figure. Final insertion
   dimensions, text contrast, clipping and printed font size govern acceptance.
 - Keep real capability coverage, source-data consistency, figure overlap/contrast,
-  missing glyphs, substantial overflow, abstract pagination, no-TOC (MCM/ICM: contents page required;
-  its 25-page count is reported, not enforced), and final PDF snapshot checks. Do not trade them for a
+  missing glyphs, substantial overflow, abstract pagination, applicable contents rules and final PDF snapshot checks. Do not trade them for a
   generic “looks fine” statement.
 - Respect the engine's repair budget. If the same evidence is unchanged after one focused
   repair, report it; do not independently start an unbounded retry loop.
 
 ### Step 8: Output report
 
-Before writing the compile report, verify the CUMCM AI disclosure supporting file. This runs only when the feature is enabled and makes no model call:
-
-```bash
-if grep -q 'MH_AI_DISCLOSURE=\(used\|none\)' CLAUDE.md 2>/dev/null; then
-  AI_TOOL=_utils/build_ai_disclosure.py
-  [ -f "$AI_TOOL" ] || AI_TOOL=skills/shared-scripts/build_ai_disclosure.py
-  python "$AI_TOOL" --manifest .mh/ai_disclosure.json --paper-source paper/main.tex \
-    --output "AI工具使用详情.pdf" --check-only || exit 1
-fi
-```
+Use the matching edition and problem, including the competition's permission and independence requirements. Read [review and disclosure](../../references/review.md). Record the actual model, purpose, intervention and team verification using `manage_evidence(action="ai_usage")`. Examine the draft and final PDF with the team. Leave unknown facts open. A missing record cannot support a non-use statement.
 
 Generate the report only after the final successful compile and all checks, and
 bind it to the exact final PDF bytes:

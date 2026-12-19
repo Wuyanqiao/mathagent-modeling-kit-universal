@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 import traceback
@@ -22,7 +23,7 @@ sys.path.insert(0, str(ROOT/"src"))
 from mathagent_kit import assets, gallery, workspace
 
 
-def render_all(tmp, names, thumbnails=None, publication=False):
+def render_all(tmp, names, thumbnails=None, publication=False, archive=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -58,6 +59,11 @@ def render_all(tmp, names, thumbnails=None, publication=False):
                     picture.verify()
             elif not target.stat().st_size:
                 raise AssertionError("empty export")
+            if archive is not None:
+                destination = archive / target.name
+                if destination.exists():
+                    raise AssertionError(f"publication file would be overwritten: {target.name}")
+                shutil.copyfile(target, destination)
             images.append(str(target))
             return
         plot_utils._prepare_math_labels(fig)
@@ -111,6 +117,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--publication", action="store_true", help="Run real exports, reopen and check files")
+    parser.add_argument("--archive", type=Path, help="Keep all publication outputs in a new proof directory")
     mode.add_argument("--thumbnails", type=Path, help="Write new WebP cards into a new output folder")
     parser.add_argument("names", nargs="*")
     args = parser.parse_args()
@@ -118,13 +125,18 @@ def main():
     if not names or any(k not in catalog for k in names):
         raise SystemExit("Use bundled identifiers such as 'academic #8'.")
     thumbnails = args.thumbnails.resolve() if args.thumbnails else None
+    archive = args.archive.resolve() if args.archive else None
+    if archive:
+        if not args.publication:
+            parser.error("--archive requires --publication")
+        archive.mkdir(parents=True, exist_ok=False)
     if thumbnails:
         thumbnails.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix="mma-render-") as workspace_dir:
         tmp = Path(workspace_dir).resolve()
         os.environ["MPLCONFIGDIR"] = str(tmp / "mpl")
         with contextlib.chdir(tmp):
-            result = render_all(tmp, names, thumbnails, args.publication)
+            result = render_all(tmp, names, thumbnails, args.publication, archive)
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["ok"] else 1
 

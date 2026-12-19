@@ -134,7 +134,7 @@
 % 每行缩进两个汉字
 \setlength\parindent{2em}
 % 设置字体
-\newcommand{\team}{Team \#\ \tzmcm@tokens@baominghao}
+\newcommand{\team}{Team \tzmcm@tokens@tihao\tzmcm@tokens@baominghao}
 \usepackage{fancyhdr}
 \pagestyle{fancy}
 
@@ -315,7 +315,7 @@ canceled qualification awards.）
 \renewcommand\thesubsubsection{\thesubsection\thinspace.\thinspace\arabic{subsubsection}}
 
 \titleformat{\section}
-{\centering\normalfont\Large\bfseries}{\Roman{section}.}{.5em}{}
+{\centering\normalfont\Large\bfseries}{\thesection.}{.5em}{}
 \titleformat{\subsection}
 {\normalfont\large\bfseries}{\thesubsection}{.5em}{}
 \titleformat{\subsubsection}
@@ -341,7 +341,7 @@ canceled qualification awards.）
 %% 定义摘要环境
 \def\abstract{%
     \if@twocolumn
-    \zihao{-4} \begin{center}  \the\year\ APMCM summary sheet \end{center}%
+    \zihao{-4} \begin{center}  APMCM Summary Sheet \end{center}%
     \else
 	\newpage
 \begin{center}
@@ -354,7 +354,8 @@ Problem Chosen:& \tzmcm@tokens@tihao\\
 \end{tabularx}
 \end{center}
 \noindent\rule{\textwidth}{2pt}
-    \zihao{-4} \begin{center}  \the\year\ APMCM summary sheet \end{center}%
+    \zihao{-4} \begin{center}  APMCM Summary Sheet \end{center}%
+    \begin{center}\large\bfseries\@title\end{center}
     \fi}
 \def\endabstract{\vspace{0.6em}\par\if@twocolumn\endquotation\else\fi
     \normalsize\rm}
@@ -363,7 +364,7 @@ Problem Chosen:& \tzmcm@tokens@tihao\\
 	\renewcommand{\tzmcm@tokens@keywords}{#1}
 	\par
 	\vskip1ex
-	{\noindent\zihao{4}\bfseries\tzmcm@cap@keywordsname：}~{\tzmcm@tokens@keywords}
+	{\noindent\zihao{4}\bfseries\tzmcm@cap@keywordsname:}~{\tzmcm@tokens@keywords}
 	}
 
 \renewenvironment{quotation}

@@ -2184,7 +2184,8 @@ function controlNumber(values) {
 // 页眉文字：{PAGE} → 当前页码域、{PAGES} → 总页数域（Word 排版时自动算）；{CONTROL} → 队号（controlNumber）
 function headerFieldChildren(text) {
   const control = controlNumber(_summarySheet);
-  return String(text).replace(/\{CONTROL\}/g, control).split(/(\{PAGE\}|\{PAGES\})/).filter((part) => part !== '').map((part) => (
+  const problem = (_summarySheet && _summarySheet.problem) || '?';
+  return String(text).replace(/\{PROBLEM\}/g, problem).replace(/\{CONTROL\}/g, control).split(/(\{PAGE\}|\{PAGES\})/).filter((part) => part !== '').map((part) => (
     part === '{PAGE}' ? PageNumber.CURRENT : (part === '{PAGES}' ? PageNumber.TOTAL_PAGES : part)));
 }
 

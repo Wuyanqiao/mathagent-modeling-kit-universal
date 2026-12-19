@@ -1,0 +1,739 @@
+[
+  {
+    "id": "mech_ode_fit",
+    "subdomain": "ode_systems",
+    "name": "常微分方程动力学建模与参数反演 (ODE)",
+    "en": "ODE Dynamical System & Parameter Calibration",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "动力学",
+      "微分方程",
+      "演化规律",
+      "参数拟合",
+      "物理化学过程",
+      "ode",
+      "dynamics"
+    ],
+    "baseline_pair": "fc_linear_ridge",
+    "upgrade_paths": [
+      "mech_pde_fdm",
+      "opt_mpc",
+      "game_sobol"
+    ],
+    "data_requirements": {
+      "min_n": 8,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "param_recovery",
+    "diagnostic_refs": [
+      "identifiability.structural",
+      "identifiability.bounded_fit",
+      "evolution.refinement"
+    ],
+    "knowledge": {
+      "essence": "用动态方程把隐状态映射为可观测响应",
+      "applicability": "定律和初值有依据，观测时间及单位可核",
+      "exclusions": "只看到参数合体却要求分别确定每个常数",
+      "formula": "ẏ=f(t,y,θ)，min Σ_{i>0} ‖[H y(t_i)−z_i]/σ‖²",
+      "derivation": "从局部收支或力学定律得导数，积分到真实观测时刻，按观测算子构造误差",
+      "estimation": "先查结构等价，再定量纲、参数物理界、起点和观测误差尺度",
+      "solver": {
+        "tier": "T1",
+        "entry": "ode_calibrate.fit_ode_parameters",
+        "scope": "已知初始状态、给定可微演化律，输入观测分量与误差标尺，局部有界反演"
+      },
+      "selection_validation": "多起点剖面、不同积分器与留出工况复算，同一时刻比较",
+      "strong_baseline": "解析极限、线性化动力学和少参数可辨识合体",
+      "diagnostics": "核秩、边界、相关残差、初值偏差和步长误差",
+      "failure_conditions": "灵敏度方向相关、误差低至数值底或更换初值后结论改变",
+      "improvement": "重写可辨识合体，选能区分竞争定律的新激励或观测",
+      "visualization": "等损失剖面、等价参数轨迹和留出工况分叉",
+      "writing": "区分积分精度、参数可辨识性和物理模型有效性",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_ode_fit",
+        "checks": [
+          "tests/test_ode_identification.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "mech_seir",
+    "subdomain": "epidemic",
+    "name": "SIR / SEIR 传染病与信息传播动力学",
+    "en": "SIR / SEIR Compartmental Dynamics",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "传染病",
+      "舆情传播",
+      "病毒扩散",
+      "免疫干预",
+      "seir",
+      "sir",
+      "epidemic"
+    ],
+    "baseline_pair": "fc_bass_logistic",
+    "upgrade_paths": [
+      "mech_abm",
+      "opt_mpc"
+    ],
+    "data_requirements": {
+      "min_n": 10,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "sankey",
+    "diagnostic_refs": [
+      "evolution.refinement"
+    ],
+    "knowledge": {
+      "essence": "用有向舱室描述信息在不同状态之间的流转",
+      "applicability": "能定义互斥状态及可观察转移的抽象信息扩散",
+      "exclusions": "多重身份重叠或观测只是未去重的浏览量",
+      "formula": "dn/dt=Bf+s，内部转移满足 1ᵀB=0",
+      "derivation": "一个转移在来源记负、去向记正，求和后内部流相消",
+      "estimation": "先给状态和统计口径，再区分外源与内部流量",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅提供抽象分舱轨迹的守恒与步长核查，不从总量推断各转移率"
+      },
+      "selection_validation": "在无外源、无转移和孤立节点情形核守恒及非负",
+      "strong_baseline": "只跟踪可观察状态的有限链与总量趋势",
+      "diagnostics": "查重复计数、漏状态、不可见转移合体",
+      "failure_conditions": "只有单个时间截面却解释多阶段转移",
+      "improvement": "合并不可分状态或采集独立分舱计数",
+      "visualization": "用守恒流量对齐状态总数与外部进出",
+      "writing": "把结论限于可验证的信息流类比，勿从守恒推断行为规律",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_seir",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_lotka_volterra",
+    "subdomain": "ecology",
+    "name": "Lotka-Volterra 生态竞争/捕食动力学",
+    "en": "Lotka-Volterra Ecological Dynamics",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "生态系统",
+      "物种竞争",
+      "捕食者猎物",
+      "农田生态",
+      "物种平衡",
+      "ecology",
+      "lotka-volterra"
+    ],
+    "baseline_pair": "mech_ode_fit",
+    "upgrade_paths": [
+      "mech_ca",
+      "mech_abm"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "line",
+    "diagnostic_refs": [
+      "evolution.turning_points",
+      "identifiability.structural"
+    ],
+    "knowledge": {
+      "essence": "把不同资源使用者的净增率写成密度的函数",
+      "applicability": "有可核的成对交互结构和独立群体轨迹",
+      "exclusions": "只有总量却要判别每一对交互方向",
+      "formula": "ẋ_i=x_i(r_i+Σ_j a_ij x_j)",
+      "derivation": "对单位规模净变化率做一阶展开，自项限制规模，交叉项给出促进或抑制的假说",
+      "estimation": "分别核各项量纲、符号和可识别参数组合",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只在给定右端后检查转折与极值，交互方程与参数须另推"
+      },
+      "selection_validation": "关闭交叉项看独立极限，换初值与观测周期核稳定性",
+      "strong_baseline": "互不作用的饱和增长或线性反馈",
+      "diagnostics": "查零增长线、平衡点谱、相位偏差和非负",
+      "failure_conditions": "独立外因已能产生同一振荡或积分误差引入伪周期",
+      "improvement": "加入有依据的容量约束或共享外部驱动，比较可辨性",
+      "visualization": "在相平面叠加零增长线和不同起点轨迹",
+      "writing": "区分局部线性稳定与全局吸引，周期关系只作机制候选",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_lotka_volterra",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_pde_fdm",
+    "subdomain": "pde_systems",
+    "name": "传热/扩散偏微分方程有限差分 (PDE-FDM)",
+    "en": "Heat / Diffusion PDE (Finite Difference)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "温度场",
+      "热传导",
+      "污染物扩散",
+      "时空场",
+      "热防护服",
+      "pde",
+      "heat",
+      "diffusion"
+    ],
+    "baseline_pair": "mech_ode_fit",
+    "upgrade_paths": [
+      "opt_mpc",
+      "game_sobol"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "spacetime",
+    "diagnostic_refs": [
+      "transport.heat_mode",
+      "evolution.refinement",
+      "comparison.field_event",
+      "comparison.field_loss"
+    ],
+    "knowledge": {
+      "essence": "局部储量改变等于边界净通量和体源",
+      "applicability": "空间梯度不可忽略，有几何尺度、初值与边界描述",
+      "exclusions": "存在主导的相对平流或任意自由界面而仍用纯扩散",
+      "formula": "d∫_V cu dV/dt=∮_∂V k∇u·n dA+∫_V q dV，随体储量形式另核",
+      "derivation": "从控制体收支闭合本构通量，列初边值，统一共享面通量后按时间权重离散",
+      "estimation": "给容量和导率单位、边界方向及区分材料导数与守恒量，先定可辨识组合",
+      "solver": {
+        "tier": "T1",
+        "entry": "transport.diffusion",
+        "scope": "一二维扩散反应，有限体积或有限差分，移动网格限均匀伸缩。无相对对流"
+      },
+      "selection_validation": "制造解、绝热极限、分开细化网格与步长，检查非线性迭代及输出位数",
+      "strong_baseline": "集总平衡与可解常系数模态",
+      "diagnostics": "核 CFL、守恒、非负、步长阶、移动域体积和阈值跨越",
+      "failure_conditions": "离散收敛但物理边界不闭合，或输出精度超出误差界",
+      "improvement": "根据量纲比及观测反例引入非线性导率、耦合场或移动界面",
+      "visualization": "在实际物理域标边界轨迹、局部剖面、阈值线与域外空白",
+      "writing": "分别论证物理闭合、数值可信和实测一致，写清端点与单位",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_pde_fdm",
+        "checks": [
+          "tests/test_transport_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "mech_adr_pde",
+    "subdomain": "pde_systems",
+    "name": "对流-扩散-反应方程 (污染物/碳氮传输)",
+    "en": "Advection-Diffusion-Reaction PDE",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "水体污染",
+      "大气扩散",
+      "土壤溶质迁移",
+      "温室气体通量",
+      "advection",
+      "dispersion"
+    ],
+    "baseline_pair": "mech_ode_fit",
+    "upgrade_paths": [
+      "game_sobol",
+      "opt_mpc"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "spacetime",
+    "diagnostic_refs": [
+      "transport.advection_gain",
+      "comparison.field_loss",
+      "evolution.refinement"
+    ],
+    "knowledge": {
+      "essence": "随流输送、扩散和反应共同改变局部浓度",
+      "applicability": "有速度场、流入边界、扩散尺度与源项",
+      "exclusions": "边界和相对速度缺失，无法区分流出与内耗",
+      "formula": "∂_t c+∇·(vc)=∇·(D∇c)+R(c)+q",
+      "derivation": "先对控制体核通量，再对移动网格使用相对速度，只有无散条件才简化对流项",
+      "estimation": "在物理单位下估 Péclet 数与反应时间比，按流向定上游值",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅核给定线性格式的放大因子及场误差，须自行闭合速度和相对通量"
+      },
+      "selection_validation": "纯平流平移解、纯扩散和反应极限分别测试，核空间阶与质量收支",
+      "strong_baseline": "一阶守恒迎风和无反应极限",
+      "diagnostics": "查方向性、数值扩散、虚假极值、边界反射和负值",
+      "failure_conditions": "把一阶面通量写成高阶或数值扩散主导了真实弥散",
+      "improvement": "用有界重构或按尺度分裂输运反应并量化分裂误差",
+      "visualization": "对照锋面位置、展宽和总量误差，区分未算区域",
+      "writing": "给面通量定义和稳定条件，不能用一条总量曲线代替空间验证",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_adr_pde",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_ca",
+    "subdomain": "spatial_sim",
+    "name": "元胞自动机 (Cellular Automata)",
+    "en": "Cellular Automata Spatial Simulation",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "火灾蔓延",
+      "交通流",
+      "土地利用扩张",
+      "森林演化",
+      "空间局部规则",
+      "cellular automata"
+    ],
+    "baseline_pair": "fc_markov",
+    "upgrade_paths": [
+      "mech_abm",
+      "gs_moran"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "state_raster",
+    "diagnostic_refs": [
+      "comparison.field_loss"
+    ],
+    "knowledge": {
+      "essence": "以相邻格点的离散状态转移产生整体形态",
+      "applicability": "离散邻接与局部更新有可核机制",
+      "exclusions": "连续通量和守恒主导却无尺度对应",
+      "formula": "s_i(t+1) = F(s_i(t), N(i), env_i)",
+      "derivation": "由微观状态定义、邻域和同步规则形成全域转移，先说明边界如何影响邻接",
+      "estimation": "定格距和一步物理时长，独立标定转移概率",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅核网格场偏差与域内掩码，局部更新律和邻域须自行实现"
+      },
+      "selection_validation": "比较同步异步、不同格距和不同边界，留出整体形态指标",
+      "strong_baseline": "不含邻域效应的独立状态转移",
+      "diagnostics": "查格向偏置、更新顺序、连通分量和重复计数",
+      "failure_conditions": "改变格点朝向就改变主要结论",
+      "improvement": "用守恒交换或非均匀邻域并做尺度检验",
+      "visualization": "同尺度展现边界推进、异常孤岛和不确定区域",
+      "writing": "把局部假设与涌现规律分开，列随机重复和尺度差异",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_ca",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_sd",
+    "subdomain": "system_dynamics",
+    "name": "系统动力学 (存量-流量反馈回路)",
+    "en": "System Dynamics (Stock-Flow Feedback)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "政策长期演化",
+      "水资源-经济-生态耦合",
+      "碳中和路径",
+      "反馈回路",
+      "system dynamics"
+    ],
+    "baseline_pair": "mech_ode_fit",
+    "upgrade_paths": [
+      "opt_mpc",
+      "game_sobol"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "waterfall",
+    "diagnostic_refs": [
+      "observation_graph.integrate",
+      "observation_graph.difference"
+    ],
+    "knowledge": {
+      "essence": "用存量积分和反馈延迟描述资源随时间的累积",
+      "applicability": "能逐项标明库存、流入、流出、时间单位",
+      "exclusions": "只有箭头关系却没有流量单位与初始存量",
+      "formula": "S(t)=S(0)+∫₀ᵗ [I(u)−O(u)]du",
+      "derivation": "按库存边界列收支，把反馈写成限制流量的可检验关系",
+      "estimation": "独立记录初始状态，按发布节拍定延迟与饱和限制",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "可核流量积分与不规则采样。反馈和库存方程需现场建立"
+      },
+      "selection_validation": "零流量、恒流解析解和单回路开闭比较",
+      "strong_baseline": "无反馈的逐段收支对账",
+      "diagnostics": "核总量、时间尾段、流量负值、延迟和积累误差",
+      "failure_conditions": "反馈环依赖未来信息或对缺测空档直接积分",
+      "improvement": "把即时调整改成有依据的滞后状态并检验振荡",
+      "visualization": "逐段拆解收支贡献，另标反馈生效滞后与缺测",
+      "writing": "每条反馈说明可反驳的观测，图示连线不能替代方程",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_sd",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_abm",
+    "subdomain": "agent_sim",
+    "name": "多智能体仿真 (Agent-Based Modeling)",
+    "en": "Agent-Based Simulation (ABM)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "个体异质性",
+      "人群疏散",
+      "市场博弈涌现",
+      "农户决策行为",
+      "abm",
+      "multi-agent"
+    ],
+    "baseline_pair": "mech_seir",
+    "upgrade_paths": [
+      "game_evolutionary",
+      "game_sobol"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "ridgeline",
+    "diagnostic_refs": [
+      "sensitivity_kit.monte_carlo_robustness",
+      "resampling.empirical"
+    ],
+    "knowledge": {
+      "essence": "异质个体按有限信息互动，群体统计由微观规则生成",
+      "applicability": "有个体差异和交互结构，能观察微观或群体分布",
+      "exclusions": "只能观测单一总量却需反推大量行为规则",
+      "formula": "s_i(t+1)=F_i(s_i(t),N_i(t),a_i(t),ξ_i(t))",
+      "derivation": "明确个体可见的局部信息、动作与冲突裁决，按时间顺序更新环境再汇总",
+      "estimation": "分别估个体分布和相遇机制，保留异质性与随机流种子",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "可传播参数不确定性，主体规则、事件队列与随机流需独立实现"
+      },
+      "selection_validation": "固定外部冲击，比较同质化、打乱连接和不同更新顺序",
+      "strong_baseline": "均值场或同质主体的相同资源约束模型",
+      "diagnostics": "看微观行为、群体分位、随机误差和路径依赖",
+      "failure_conditions": "只拟合汇总均值或错误地把个体当独立重复",
+      "improvement": "设计能区分多套行为规则的微观观测",
+      "visualization": "展示群体分布演化、尾部和不同种子区间",
+      "writing": "分别交代主体数与独立运行次数，区分场景推演与预测",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_abm",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_queue_des",
+    "subdomain": "discrete_event",
+    "name": "排队论 (M/M/c) 与离散事件仿真",
+    "en": "Queueing Theory & Discrete-Event Simulation",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "充电站排队",
+      "机场安检",
+      "医院门诊",
+      "港口泊位",
+      "等待时间",
+      "queue",
+      "service"
+    ],
+    "baseline_pair": "mech_queue_des",
+    "upgrade_paths": [
+      "opt_milp",
+      "opt_stochastic"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "raincloud",
+    "diagnostic_refs": [
+      "comparison.contrast",
+      "observation_graph.integrate"
+    ],
+    "knowledge": {
+      "essence": "以到达、服务和出队事件刻画拥堵",
+      "applicability": "资源容量固定，能核到达和服务记录",
+      "exclusions": "有显著时变负荷却直接使用稳态均值",
+      "formula": "ρ=λ/(cμ)，稳态有效流率满足 L_q=λ_eff W_q",
+      "derivation": "逐顾客累计排队时间等于在队人数曲线面积，处理截断后得到长期平均关系",
+      "estimation": "区分每台服务率和系统总服务率，检验到达间隔与服务时长分布",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅支持统一口径比较，服务纪律、事件表及稳态公式需另建"
+      },
+      "selection_validation": "在单服务台指数特例核解析等待量，另算暖机与右删失效应",
+      "strong_baseline": "固定服务能力的稳态特例及当前服务规则",
+      "diagnostics": "核利用率、阻塞、尾等待、有效通过量和队长漂移",
+      "failure_conditions": "无限等待室负载不小于一却报有限稳态等待",
+      "improvement": "分时段建非平稳到达，按资源约束比较调度规则",
+      "visualization": "展示各时段等待尾部、服务拒绝及独立重复波动",
+      "writing": "写明谁计入等待分母、统计起止与稳态成立条件",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_queue_des",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_mc_sim",
+    "subdomain": "stochastic_sim",
+    "name": "蒙特卡洛随机系统仿真",
+    "en": "Monte Carlo Stochastic Simulation",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "随机故障",
+      "风险传播",
+      "概率估算",
+      "随机抽样",
+      "monte carlo",
+      "simulation"
+    ],
+    "baseline_pair": "mech_mc_sim",
+    "upgrade_paths": [
+      "opt_stochastic",
+      "game_sobol"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "convergence",
+    "diagnostic_refs": [
+      "discrete_risk.additive_tail"
+    ],
+    "knowledge": {
+      "essence": "用独立随机样本的经验分布近似指定输入律下的输出分布",
+      "applicability": "能核输入分布、随机机制和目标统计量",
+      "exclusions": "罕见事件概率远低于采样分辨率，或相关输入被独立化",
+      "formula": "E[g(X)] approx (1/N) sum_{k=1}^N g(X^(k)),  SE = s / sqrt(N)",
+      "derivation": "把积分写成期望，用大数定律构造均值估计，独立有限方差时标准误随根号样本量下降",
+      "estimation": "以实测尺度确定参数分布并写明独立性，冻结种子和试验数",
+      "solver": {
+        "tier": "T1",
+        "entry": "sensitivity_kit.monte_carlo_robustness",
+        "scope": "给定标量响应和独立正态或均匀输入的抽样传播，约束须显式返回布尔值"
+      },
+      "selection_validation": "分批重算均值与尾部，和可积特例或离散枚举比较",
+      "strong_baseline": "确定性均值输入、低维积分与分位情景",
+      "diagnostics": "核有效抽样数、失败分母、极端值和约束判据",
+      "failure_conditions": "无可行性谓词却解释为全部成功，或把输出范围称为均值置信区间",
+      "improvement": "改变采样策略处理稀有事件并核重要性权重",
+      "visualization": "逐批显示均值误差、尾分位与失败率的不稳定程度",
+      "writing": "区分数值抽样误差、输入不确定性和机理偏差",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_mc_sim",
+        "checks": [
+          "tests/test_units_uncertainty.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "mech_physics_kinematics",
+    "subdomain": "physics",
+    "name": "刚体力学 / 运动学与能量守恒模型",
+    "en": "Mechanics, Kinematics & Energy Conservation",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "抛体",
+      "轨迹",
+      "无人机航迹",
+      "机械臂",
+      "弹簧/振动",
+      "受力平衡",
+      "kinematics",
+      "physics"
+    ],
+    "baseline_pair": "mech_ode_fit",
+    "upgrade_paths": [
+      "opt_mpc",
+      "opt_nlp_sqp"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "line",
+    "diagnostic_refs": [
+      "evolution.refinement",
+      "evolution.turning_points"
+    ],
+    "knowledge": {
+      "essence": "把几何约束、动量变化与能量收支相互核对",
+      "applicability": "参考系、几何、质量与外作用明确",
+      "exclusions": "碰撞冲量或摩擦切换存在却强行光滑化",
+      "formula": "m a=ΣF，dH_O/dt=ΣM_O，Δ(K+U)=W_nonconservative，O 为惯性系固定点",
+      "derivation": "先画受力与约束，选广义坐标，将力和力矩投影到自由度，切换处另列跳跃条件",
+      "estimation": "统一单位和正向，独立标定惯量、接触参数和测量误差",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只检查给定数值量的细化，受力、接触和事件需按题推导"
+      },
+      "selection_validation": "无耗散与零外力极限，事件前后核冲量并对比细化轨迹",
+      "strong_baseline": "无阻与小角度解析极限",
+      "diagnostics": "查几何闭合、能量漂移、接触次序和极值漏采",
+      "failure_conditions": "步长改变接触顺序或做功符号相反",
+      "improvement": "用事件定位、非光滑约束或保结构积分",
+      "visualization": "以事件为锚点对齐轨迹、受力切换和能量余差",
+      "writing": "说明参考系与守恒前提，碰撞前后的量不能混用",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_physics_kinematics",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "mech_biogeochem",
+    "subdomain": "biogeochemistry",
+    "name": "碳氮循环 / 温室气体通量机理模型",
+    "en": "Biogeochemical Carbon-Nitrogen Flux Model",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "农田排放",
+      "CH4",
+      "N2O",
+      "CO2",
+      "碳汇",
+      "硝化反硝化",
+      "carbon",
+      "greenhouse gas"
+    ],
+    "baseline_pair": "fc_linear_ridge",
+    "upgrade_paths": [
+      "mech_ode_fit",
+      "opt_eps_constraint"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "surface",
+    "diagnostic_refs": [
+      "identifiability.structural",
+      "observation_graph.integrate"
+    ],
+    "knowledge": {
+      "essence": "将环境驱动与库存限制对通量的影响分离",
+      "applicability": "可观测收支边界和外部环境，重复工况足以比较机制",
+      "exclusions": "外因共同变化且库存不可见却要求独立分解",
+      "formula": "dM/dt=I−O，O=k f(T) g(w) M",
+      "derivation": "从单位面积库存写收支，先用常系数基准，再按残差提出温度或水分响应",
+      "estimation": "给参照温度和含水基准，分析乘积形式的尺度不唯一",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅查参数合体，环境收支及响应律需另外标定"
+      },
+      "selection_validation": "按区域与季节分块留出，固定库存比较单因素和耦合模型",
+      "strong_baseline": "分季节常系数收支与单因素响应",
+      "diagnostics": "核质量闭合、通量非负、季节混杂和异质性",
+      "failure_conditions": "外推到无观测组合或只能识别乘积却分别报参数",
+      "improvement": "补充跨工况观测，比较加性与乘性响应",
+      "visualization": "标响应面、实测支持域和无法区分机制的区域",
+      "writing": "区分经验响应、守恒定义和待检机制，保留空间尺度",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/mechanism.json#mech_biogeochem",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  }
+]

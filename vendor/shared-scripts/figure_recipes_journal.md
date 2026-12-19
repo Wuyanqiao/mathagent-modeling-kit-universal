@@ -3218,27 +3218,45 @@ save_fig(fig, 'figures/fig_journal_105.pdf')
 ## 106. 对称风格热图（Paired-Triangle Tile Heatmap）
 
 - **配方编号**：`journal #106` | **图组**：`heatmap` | **表达目标**：`比大小`
-- **适用场景**：两两组合实验的两个互补指标
-- **数据要求**：因子 × 因子的两个指标
+- **适用场景**：核对矩阵结构或两个条件下同一指标的反转
+- **数据要求**：有标签的数值矩阵。比较模式需要第二个对齐且同尺度的矩阵
 
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy import stats
+from matplotlib.colors import Normalize
+from matplotlib.patches import Polygon
+from matplotlib.cm import ScalarMappable
 from _utils.plot_utils import setup_style, save_fig
 setup_style()
-from _utils.journal_tools import correlations, names, panels
-# 演示数据，正式分析时替换为经核对的观测值。
+# 合成演示。单条件令 second = None。替换实测数据时同步核对色标范围、行列顺序和单位。
 rng = np.random.default_rng(2132)
-from matplotlib.patches import Polygon
-fig,ax=panels(height=6)
-a,b=correlations(rng,7),correlations(rng,7)
-for i,j in np.ndindex(a.shape):
-    for v,corner in [(a[i,j],(j,i+1)),(b[i,j],(j+1,i))]:
-        ax.add_patch(Polygon([(j,i),corner,(j+1,i+1)],facecolor=plt.cm.RdBu_r((1+v)/2),ec="white",lw=.65))
-ax.set(xlim=(0,7),ylim=(7,0),aspect="equal")
-for setter in (ax.set_xticks,ax.set_yticks):
-    setter(np.arange(7)+.5,names(7))
+obs = rng.normal(size=(2, 90, 7))
+obs[:, :, 1] += 1.8 * obs[:, :, 0]
+obs[0, :, 4] -= 1.3 * obs[0, :, 3]
+obs[1, :, 4] += 1.3 * obs[1, :, 3]
+first, second = (np.corrcoef(x, rowvar=False) for x in obs)
+fig, ax = plt.subplots(figsize=(5.1, 4.0), layout='constrained')
+scale = ScalarMappable(norm=Normalize(-1, 1), cmap='RdBu_r')
+if second is not None and second.shape != first.shape:
+    raise ValueError('两组矩阵未对齐')
+rows, cols = first.shape
+for i, j in np.ndindex(first.shape):
+    corners = [(j,i),(j+1,i),(j+1,i+1),(j,i+1)]
+    parts = [(first,corners)] if second is None else [
+        (first,[corners[k] for k in (0,1,3)]), (second,[corners[k] for k in (1,2,3)])]
+    for values, vertices in parts:
+        value = values[i,j]
+        if np.isfinite(value) and abs(value) > 1:
+            raise ValueError('观测超出色标，核对尺度')
+        ax.add_patch(Polygon(vertices, facecolor=scale.to_rgba(value), ec='white', lw=.75))
+        if not np.isfinite(value):
+            ax.text(*np.mean(vertices,axis=0), '×', ha='center', va='center')
+ax.set(xlim=(0,cols), ylim=(rows,0), aspect='equal')
+ax.set_xticks(np.arange(cols)+.5,[f'V{j+1}' for j in range(cols)])
+ax.set_yticks(np.arange(rows)+.5,[f'V{i+1}' for i in range(rows)])
+ax.set_title('条件 A（左上）与 B（右下）' if second is not None else '条件 A')
+fig.colorbar(scale, ax=ax, label='相关系数', shrink=.9)
 save_fig(fig, 'figures/fig_journal_106.pdf')
 ```
 
@@ -4322,11 +4340,24 @@ for i,j in zip(*np.triu_indices(len(terms),1)):
     jac=len(terms[i]&terms[j])/len(terms[i]|terms[j])
     if jac>.085:
         net.add_edge(i,j,weight=jac)
-pos=nx.spring_layout(net,seed=53,iterations=160)
+# Disconnected sets otherwise collapse into piles. Component spacing is schematic.
+components = sorted(nx.connected_components(net), key=lambda part: min(part))
+cols = int(np.ceil(np.sqrt(len(components))))
+pos = {}
+for idx, part in enumerate(components):
+    center = (3*(idx%cols), -3*(idx//cols))
+    pos.update(nx.circular_layout(sorted(part), center=center))
+ax.set_aspect('equal')
 nx.draw_networkx_edges(net,pos,ax=ax,width=[8*d["weight"] for *_,d in net.edges(data=True)],alpha=.33)
 nodes=nx.draw_networkx_nodes(net,pos,ax=ax,node_size=[80+36*len(hits&t) for t in terms],node_color=-np.log10(p),cmap=plt.cm.YlOrRd,edgecolors=".45")
 fig.colorbar(nodes,ax=ax,label="−log10(enrichment p)",shrink=.75)
-ax.set_title("Set overlap by Jaccard similarity · size = hits")
+for i, (x,y) in pos.items():
+    center = np.mean([pos[j] for j in nx.node_connected_component(net,i)], axis=0)
+    delta = np.array([x,y]) - center
+    offset = delta / np.linalg.norm(delta) if np.linalg.norm(delta) > 0 else np.array([0, 1])
+    ax.text(x+.36*offset[0], y+.36*offset[1], str(i+1), ha='center', va='center', fontsize=10)
+ax.margins(.3)
+ax.set_title("Set overlap · width = Jaccard similarity · size = hits")
 ax.axis("off")
 save_fig(fig, 'figures/fig_journal_143.pdf')
 ```
@@ -4404,12 +4435,20 @@ for j,block in enumerate(blocks):
         if net.degree[i]:
             pi[i]=1-sum((len(set(net[i])&b)/net.degree[i])**2 for b in blocks)
 colors=[color(j) for j in groups]
-nx.draw_networkx(net,pos=nx.spring_layout(net,seed=29),ax=axes[0],node_color=colors,node_size=85,edge_color=".82",with_labels=False)
+pos = {}
+cols = int(np.ceil(np.sqrt(len(blocks))))
+for j, block in enumerate(blocks):
+    pos.update(nx.circular_layout(sorted(block), center=(2.5*(j%cols), -2.5*(j//cols))))
+axes[0].set_aspect('equal')
+nx.draw_networkx(net,pos=pos,ax=axes[0],node_color=colors,node_size=65,edge_color=".65",with_labels=False)
 axes[0].set_title("Co-occurrence · |Spearman ρ| > 0.43")
-axes[1].scatter(pi,z,c=colors,s=45,alpha=.7)
+# Collapsed points are pooled across modules. Preserve exact coordinates.
+points, count = np.unique(np.column_stack((pi,z)), axis=0, return_counts=True)
+axes[1].scatter(*points.T, color=color(0), s=28*count, alpha=.7, edgecolor=".25")
+axes[1].set_title("Area = number of nodes")
 axes[1].axhline(2.5,ls=":",c=".45")
 axes[1].axvline(.62,ls=":",c=".45")
-axes[1].set(xlim=(-.04,1.02),xlabel="Participation Pi",ylabel="Within-module degree Zi")
+axes[1].set(xlim=(-.12,1.02),xlabel="Participation Pi",ylabel="Within-module degree Zi")
 save_fig(fig, 'figures/fig_journal_145.pdf')
 ```
 
@@ -4620,7 +4659,7 @@ save_fig(fig, 'figures/fig_journal_150.pdf')
 
 ## 151. 中国地图（二）（Graduated-symbol Map in Albers Projection）
 
-- **配方编号**：`journal #151` | **图组**：`china_map` | **表达目标**：`看地理`
+- **配方编号**：`journal #151` | **图组**：`spatial_dot` | **表达目标**：`看地理`
 - **适用场景**：城市或站点数值在全国的分布
 - **数据要求**：城市经纬度和数值
 

@@ -13,8 +13,14 @@ from . import evidence, execution, interfaces, registry, visual
 from . import __version__, ai_refine, assets, config, decisions, eval_judge, experiments, figure_variants, gallery, gates, intake, installer, mechanism_overlay, modeling_kb, paths, pptx_export, progress, reviewer, runtime, setup_all, workspace
 
 
+from contextvars import ContextVar
+from contextlib import redirect_stdout
+
+_json_stream = ContextVar("json_stream",default=None)
+
+
 def _print_json(data: Any) -> None:
-    print(json.dumps(data, ensure_ascii=False, indent=2))
+    print(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False),file=_json_stream.get() or sys.stdout)
 
 
 def _load_json_object_file(path_str: str, *, label: str = "JSON file") -> tuple[dict[str, Any] | None, str | None]:
@@ -416,6 +422,25 @@ def _cmd_capabilities(args):
     return 0 if result["ok"] else 1
 
 
+def _cmd_kb(args):
+    from . import private_kb
+    try:
+        item=None
+        if args.payload:
+            item,error=_load_json_object_file(args.payload,label="private knowledge validation")
+            if error:
+                raise ValueError(error)
+        result = private_kb.run(args.workspace, args.action, source=args.source, source_id=args.id,
+                                rendered=args.rendered, entry=args.entry, pages=args.pages,
+                                confirmed=args.confirmed, topic=args.topic, everything=args.all,
+                                payload=item, excluded_families=args.exclude_family)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError) as exc:
+        result = {"ok": False, "error":str(exc) if isinstance(exc, ValueError)
+                  else f"无法读取本地资料，检查文件、路径及组件 {type(exc).__name__}"}
+    _print_json(result)
+    return 0 if result["ok"] else 1
+
+
 def _cmd_workflow(args):
     payload = {}
     if args.payload:
@@ -423,9 +448,26 @@ def _cmd_workflow(args):
         if error:
             _print_json({"ok":False, "error":error})
             return 1
-    if args.command == "figure":
+    if args.command == "evidence" and getattr(args,"trust_workspace",False):
+        if args.action not in ("replay","export"):
+            result = {"ok":False,"error":"--trust-workspace 仅用于 replay / export。"}
+        else:
+            from . import submission, delivery_code
+            try:
+                worker = submission.replay if args.action=="replay" else delivery_code.export
+                result = worker(Path(args.workspace).resolve(strict=True),payload,trusted=True)
+            except (ValueError, OSError, TypeError, KeyError) as exc:
+                result = {"ok":False,"error":str(exc)}
+    elif args.command == "figure" and getattr(args,"fig_action",None) == "studio":
+        from . import studio
+        result=studio.run(args.action,args.workspace,payload)
+    elif args.command == "figure" and getattr(args,"fig_action",None) == "review":
+        result = interfaces.project_action("evidence",args.workspace,"figure_review",payload)
+    elif args.command == "figure":
         unknown = sorted(set(payload) - visual.INSPECT_SCHEMA["properties"].keys())
-        result = ({"ok": False, "error": "未知检查参数 " + ", ".join(unknown)}
+        result = ({"ok": False, "error": "未知检查参数 " + ", ".join(unknown)
+                   + "。真实表请用 mma figure studio consult --workspace . --payload ask.json，"
+                     "将 goal 和变量角色写入 brief。inspect 的输入见 mma figure inspect --help。"}
                   if unknown else visual.inspect_visual(**payload))
     else:
         result = interfaces.project_action(args.command, args.workspace, args.action, payload)
@@ -650,13 +692,21 @@ def _cmd_figure_recommend(args: argparse.Namespace) -> int:
     )
     for warning in res.get("visual_check",{}).get("warnings",[]):
         print("  绘图提示  " + str(warning))
+    if comparison := res.get("design_comparison"):
+        print("  设计比较  " + comparison["instruction"])
+        for item in comparison["candidates"]:
+            print(f"    {item['recipe']}  {item['name']}  {item['gain']}")
+            print(f"       所需数据  {item['needs']}  核对  {item['check']}  {item['caution']}".rstrip())
+        for item in comparison["excluded"]:
+            print(f"    排除 {item['group']}  {item['reason']}")
+        print("  替代方案  " + comparison["non_graphical"])
     if plan := res.get("rendering_plan"):
         targets = ", ".join(plan.get("variant_targets") or [])
         print(f"  Chart types       : {', '.join(plan['figure_types'])}")
         print(f"  Versions per plot : {plan['figure_variants']} for {targets}, 1 elsewhere" if targets
               else "  Versions per plot : 1")
         print(f"  Diagram style     : {plan['diagram_style']}")
-        for key in ("figure_style_family", "figure_style_custom", "journal_profile", "figure_purposes",
+        for key in ("figure_style_family", "figure_style_custom", "journal_profile", "visual_profile", "figure_purposes",
                     "figure_groups", "figure_recipes", "diagram_templates", "resolved_diagram_palette",
                     "illustration_style", "reference_domain", "reference_ids"):
             if plan.get(key):
@@ -775,6 +825,32 @@ def _cmd_impact(args: argparse.Namespace) -> int:
 
 def _cmd_model(args: argparse.Namespace) -> int:
     act = args.model_action
+    if act == "examine":
+        from . import laboratory
+        if args.payload:
+            data, error = _load_json_object_file(args.payload, label="kind, inputs and optional claim")
+            res = {"ok":False,"error":error} if error else laboratory.examine(data)
+        else:
+            try:
+                res = laboratory.catalog(args.function)
+                if not args.function:
+                    res["examples"] = {k: {"kind":k,"inputs":v} for k,v in laboratory.examples().items()}
+            except (ValueError, ImportError) as exc:
+                res = {"ok":False,"error":str(exc)}
+        _print_json(res)
+        return 0 if res["ok"] else 1
+    if act == "triage":
+        from . import triage
+        payload,error=_load_json_object_file(args.payload,label="goal, team and topics")
+        res=triage.compare(payload) if not error else {"ok":False,"error":error}
+        if args.json or not res["ok"]:
+            _print_json(res)
+        else:
+            print(res["table"])
+            for row in res["rows"]:
+                print(" · ".join([row["id"],*row["blocked"],*row["questions"]]))
+            print(res["scope"])
+        return 0 if res["ok"] else 1
     if act == "catalog":
         res = modeling_kb.get_modeling_catalog(domain=args.domain or "")
         if args.json:
@@ -784,6 +860,12 @@ def _cmd_model(args: argparse.Namespace) -> int:
         print(f"(methods={res.get('method_count', 0)}, algorithms={res.get('algorithm_count', 0)}, ~{res.get('approx_tokens', 0)} tokens)")
         return 0 if res.get("ok") else 1
 
+    profile=None
+    if act in ("search","recommend") and getattr(args,"profile",None):
+        profile,error=_load_json_object_file(args.profile,label="data profile with optional conditions")
+        if error:
+            _print_json({"ok":False,"error":error})
+            return 1
     if act == "search":
         res = modeling_kb.search_modeling_methods(
             " ".join(args.query),
@@ -794,7 +876,7 @@ def _cmd_model(args: argparse.Namespace) -> int:
             uncertainty_mode=args.uncertainty_mode or "",
             data_structure=args.data_structure or "",
             sample_size=args.sample_size,
-            role_tier=args.role_tier or "",
+            role_tier=args.role_tier or "",conditions=(profile or {}).get("conditions"),
             limit=args.limit,
         )
         if args.json:
@@ -802,12 +884,14 @@ def _cmd_model(args: argparse.Namespace) -> int:
             return 0 if res.get("ok") else 1
         print(f"Matched {res.get('total_matched', 0)}/{res.get('total_library', 0)} modeling methods (showing {res.get('returned', 0)}):")
         for m in res.get("items", []):
-            alg = f" | algo={m['algorithm_ref']}" if m.get("algorithm_ref") else ""
+            ref=m.get("algorithm_ref") or m.get("template_ref")
+            alg = f" | {m['solver_tier']} {ref or '需要自行建模'}"
             print(f"  {m['id']:26s} [{m['domain']:16s} | {m['role_tier']:8s} | s={m.get('score', 0):5.2f}] {m['name']} ({m['en']}){alg}")
         return 0 if res.get("ok") else 1
 
     if act == "get":
-        res = modeling_kb.get_modeling_method(args.method_id)
+        res = modeling_kb.get_modeling_method(args.method_id,workspace=args.workspace,
+                                               excluded_families=args.exclude_family)
         _print_json(res)
         return 0 if res.get("ok") else 1
 
@@ -821,7 +905,7 @@ def _cmd_model(args: argparse.Namespace) -> int:
             objective_count=args.objective_count or "",
             uncertainty_mode=args.uncertainty_mode or "",
             data_structure=args.data_structure or "",
-            sample_size=args.sample_size,
+            sample_size=args.sample_size,data_profile=profile,
             workspace=ws,
             limit=args.limit,
         )
@@ -835,14 +919,20 @@ def _cmd_model(args: argparse.Namespace) -> int:
         for item in (res.get("research_strategy") or {}).values():
             if item:
                 print("  -", " / ".join(item) if isinstance(item,list) else item)
-        if res["detected_domain"] == "proof":
+        for item in res.get("structure",{}).get("evidence",[]):
+            print(f"  {item['tag']} [{item['status']}]  {item['question']}")
+        if res["detected_domain"] == "proof" or res.get("requires_clarification"):
+            for flag in res.get("pre_risk_flags",[]):
+                print(f"  {flag['method_id']}  {flag['reason']}")
             return 0
         bm = res["baseline_method"]
         fb = res["fallback_method"]
         print(f"  Baseline  : {bm['id']} — {bm['name']} ({bm['en']})")
         print("  Primary Candidates:")
         for c in res.get("primary_candidates", []):
-            print(f"    - {c['id']:26s} (s={c.get('score', 0):5.2f}) {c['name']} | form: {c.get('mathematical_form', '')[:65]}")
+            print(f"    - {c['id']} [{c['solver_tier']}] {c['name']}  {c['scope']}")
+            print(f"      适用  {c['conditions']}   排除  {c['excludes']}")
+            print(f"      对照  {c['strong_baseline']}   诊断  {c['check']}")
         print(f"  Fallback  : {fb['id']} — {fb['name']}")
         if res.get("matched_algorithm_specs"):
             print("  Algorithm API Contracts:")
@@ -853,7 +943,9 @@ def _cmd_model(args: argparse.Namespace) -> int:
             print("  Pre-Risk Flags:")
             for rf in res["pre_risk_flags"]:
                 print(f"    [{rf['severity'].upper()}] {rf['method_id']}: {rf['reason']}")
-        print(f"  Triplet   : {res.get('recommended_triplet_recipe', '-')}")
+        visual=res.get("figure_evidence",{})
+        if visual:
+            print(f"  作图依据  {visual['purpose']}")
         return 0
 
     if act == "algo-list":
@@ -984,6 +1076,7 @@ def _cmd_exp(args: argparse.Namespace) -> int:
             max_violation=args.max_violation,
             runtime_sec=args.runtime_sec,
             notes=args.notes,
+            artifacts=args.artifact,
             run_id=args.run_id,
         )
         if args.json:
@@ -1379,6 +1472,7 @@ def _cmd_compile(args: argparse.Namespace) -> int:
         Path(args.workspace),
         main=args.main,
         engine=args.engine,
+        async_mode=args.async_mode, timeout_seconds=args.timeout_seconds,
     )
     ok = bool(out.get("ok"))
     if args.json:
@@ -1386,6 +1480,8 @@ def _cmd_compile(args: argparse.Namespace) -> int:
     else:
         if out.get("error"):
             print(f"Error: {out['error']}", file=sys.stderr)
+        elif out.get("job_id"):
+            print(f"Queued {out['job_id']}. Poll workflow build_status with this job_id.")
         else:
             print(f"Compile {'SUCCESS' if ok else 'FAILED'} ({out.get('engine')}): {out.get('pdf') or out.get('main_tex')}")
             for repair in out.get("package_repairs", []):
@@ -1397,7 +1493,7 @@ def _cmd_compile(args: argparse.Namespace) -> int:
 
 
 def _cmd_gate(args: argparse.Namespace) -> int:
-    res = gates.run_gate(args.stage, Path(args.workspace))
+    res = gates.run_gate(args.stage, Path(args.workspace), sync_utils=args.sync_utils)
     if args.json:
         _print_json(res)
     else:
@@ -1682,12 +1778,34 @@ def build_parser() -> argparse.ArgumentParser:
     sp_registry.add_argument("--check",action="store_true")
     sp_registry.add_argument("--json",action="store_true")
     sp_registry.set_defaults(func=_cmd_capabilities)
+    kb = sub.add_parser("kb",help="Manage an offline, project-local read-only source overlay")
+    kb.add_argument("action",choices=("mount","status","unmount","search","prefer","revoke","enable","disable","options",
+                                      "draft","verify","publish","withdraw","link","style"))
+    kb.add_argument("source",nargs="?",help="Local file or folder for mount, or a PDF to inspect for style")
+    kb.add_argument("--workspace",default=".")
+    kb.add_argument("--rendered",help="Local PDF rendering for a single legacy slide deck")
+    pick = kb.add_mutually_exclusive_group()
+    pick.add_argument("--id",help="Source ID shown by status")
+    pick.add_argument("--all",action="store_true",help="Unmount all sources and derived entries")
+    kb.add_argument("--entry",help="Preference ID or k_... project-local evidence ID")
+    kb.add_argument("--payload",help="Local draft/check/activation JSON. publish only changes the local project index.")
+    kb.add_argument("--exclude-family",action="append",default=[],help="Exclude an exercise family and withhold broad page hits")
+    kb.add_argument("--pages",nargs="+",type=int,default=[])
+    kb.add_argument("--topic",help="Subject tag from options")
+    kb.add_argument("--confirmed",action="store_true",help="User has explicitly confirmed this preference")
+    kb.add_argument("--json",action="store_true")
+    kb.set_defaults(func=_cmd_kb)
     for command, module in (("workflow",execution),("evidence",evidence)):
         sp_task = sub.add_parser(command,help=module.__doc__.splitlines()[0])
-        sp_task.add_argument("action",choices=module.ACTIONS)
+        sp_task.add_argument("action",choices=module.ACTIONS,help=(
+            "Use sources for local input checks, design to register or assess hypotheses, blind_review for fresh reviews, replay for audited scripts."
+            if command=="evidence" else "Read status and next_steps, then claim. Use complete_with fields for complete or fail. Audit research_complete separately."))
         sp_task.add_argument("--workspace",default=".")
         sp_task.add_argument("--payload",help="Action payload JSON file, '-' reads stdin")
         sp_task.add_argument("--json",action="store_true",help="Always returns structured JSON")
+        if command=="evidence":
+            sp_task.add_argument("--trust-workspace",action="store_true",
+                                 help="Authorize local export or replay of reviewed workspace scripts. Not a security sandbox.")
         sp_task.set_defaults(func=_cmd_workflow)
 
     # init
@@ -1725,7 +1843,29 @@ def build_parser() -> argparse.ArgumentParser:
     # figure
     sp_fig = sub.add_parser("figure", help="Search diagram templates, plan figures, manage figure variants, export DrawIO/PPTX, or generate AI schematics")
     fig_sub = sp_fig.add_subparsers(dest="fig_action", required=True)
-    sp_inspect = fig_sub.add_parser("inspect",help="Inspect local palette, reference image or chart suitability")
+    from .studio import ACTIONS
+    drawing = fig_sub.add_parser("studio", help="Review sample plates, consult, proof, render and approve for print",
+        description='consult reads actual local rows. Example payload '
+                    '{"figure":"fig_rate","data":"table.csv","brief":{"goal":"Where does the sign change?","x":"t","y":"v"},'
+                    '"standalone":{"variants":1}}. Omit standalone in an existing competition. '
+                    'Read discovery, support_checks and inventions. Resolve uncertain roles and consult again. For original plots use mathagent_kit.author.draw locally. '
+                    'Use accept only after viewing the color and gray images. Independent variants require choice.')
+    drawing.add_argument("action",choices=ACTIONS)
+    drawing.add_argument("--payload",help="JSON file or '-' for stdin")
+    drawing.add_argument("--workspace",default=".")
+    drawing.add_argument("--json",action="store_true")
+    drawing.set_defaults(func=_cmd_workflow)
+    review = fig_sub.add_parser("review",help="Record analytical value and source bindings of a rendered figure")
+    review.add_argument("--workspace",default=".")
+    review.add_argument("--payload",required=True)
+    review.add_argument("--json",action="store_true")
+    review.set_defaults(func=_cmd_workflow)
+    sp_inspect = fig_sub.add_parser("inspect",help="Inspect local palette, reference image or chart suitability",
+        description='Inspect preferences or an existing profile, e.g. {"data_profile":{"kind":"comparison","has_pairs":true}}. '
+                    'Read a table with mma figure studio consult. Payload keys: '
+                    + ", ".join(visual.INSPECT_SCHEMA["properties"])
+                    + ". data_profile keys: " + ", ".join(visual.PROFILE_SCHEMA["properties"])
+                    + ". kind: " + ", ".join(visual.PROFILE_GROUPS))
     sp_inspect.add_argument("--payload",required=True,help="JSON file or '-' for stdin")
     sp_inspect.add_argument("--json",action="store_true")
     sp_inspect.set_defaults(func=_cmd_workflow)
@@ -1907,7 +2047,9 @@ def build_parser() -> argparse.ArgumentParser:
     # compile
     sp_cmp = sub.add_parser("compile", help="Compile LaTeX competition paper (xelatex/pdflatex + bibtex)")
     sp_cmp.add_argument("workspace", nargs="?", default=".")
-    sp_cmp.add_argument("--engine", default="", choices=("", "xelatex", "pdflatex"))
+    sp_cmp.add_argument("--engine", default="", choices=("", "xelatex", "pdflatex", "lualatex"))
+    sp_cmp.add_argument("--async-mode", "--async", action="store_true")
+    sp_cmp.add_argument("--timeout-seconds", type=int, default=1800)
     sp_cmp.add_argument("--main", default="paper/main.tex")
     sp_cmp.add_argument("--json", action="store_true")
     sp_cmp.set_defaults(func=_cmd_compile)
@@ -1954,6 +2096,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_g = sub.add_parser("gate", help="Run stage quality gate (analysis/modeling/code/figures/writing/compile/all)")
     sp_g.add_argument("stage", choices=("analysis", "modeling", "code", "figures", "writing", "compile", "all"))
     sp_g.add_argument("--workspace", default=".")
+    sp_g.add_argument("--sync-utils", action="store_true", help="Back up and refresh unchanged legacy helpers")
     sp_g.add_argument("--json", action="store_true")
     sp_g.set_defaults(func=_cmd_gate)
 
@@ -1979,6 +2122,15 @@ def build_parser() -> argparse.ArgumentParser:
     # model (HMML-Lite 96-method KB, 32 pure-Python algorithms, 6-dim risk probe & SymPy math sanity)
     sp_mod = sub.add_parser("model", help="Search/recommend 96 HMML-Lite methods, list 32 Python algorithms, run 6-dim risk probe & SymPy sanity")
     mod_sub = sp_mod.add_subparsers(dest="model_action", required=True)
+    lab=mod_sub.add_parser("examine",help="Inspect local solvers or recompute a scientific challenge")
+    group=lab.add_mutually_exclusive_group()
+    group.add_argument("--payload",help="Local JSON with kind, inputs and optional claim")
+    group.add_argument("--function",help="Show a helper's signature and contract")
+    lab.set_defaults(func=_cmd_model)
+    triage=mod_sub.add_parser("triage",help="Compare topic fit, evidence availability and hard constraints")
+    triage.add_argument("--payload",required=True,help="JSON of topics, goal, team and optional hours")
+    triage.add_argument("--json",action="store_true")
+    triage.set_defaults(func=_cmd_model)
 
     sp_mcat = mod_sub.add_parser("catalog", help="Print compact Progressive-Disclosure L1 Catalog of all 96 methods + 32 Python algorithms")
     sp_mcat.add_argument("--domain", default="")
@@ -1993,6 +2145,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_ms.add_argument("--objective-count", default="", choices=("", "single", "multi"))
     sp_ms.add_argument("--uncertainty-mode", default="", choices=("", "deterministic", "stochastic", "robust_interval", "game_strategic"))
     sp_ms.add_argument("--data-structure", default="", choices=("", "tabular", "time_series", "panel", "spatial", "graph", "no_data_mechanistic", "pairwise_matrix"))
+    sp_ms.add_argument("--profile",help="Data profile JSON with optional conditions")
     sp_ms.add_argument("--sample-size", type=int, default=None)
     sp_ms.add_argument("--role-tier", default="")
     sp_ms.add_argument("--limit", type=int, default=10)
@@ -2001,6 +2154,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_mg = mod_sub.add_parser("get", help="Get full Method Card JSON + live reflected Python algorithm API contract")
     sp_mg.add_argument("method_id")
+    sp_mg.add_argument("--workspace", help="Include linked, checked private page pointers for this project")
+    sp_mg.add_argument("--exclude-family",action="append",default=[])
     sp_mg.set_defaults(func=_cmd_model)
 
     sp_mr = mod_sub.add_parser("recommend", help="One-stop modeling router: Baseline + Primary + Fallback + API contracts + pre-risks")
@@ -2011,6 +2166,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_mr.add_argument("--objective-count", default="", choices=("", "single", "multi"))
     sp_mr.add_argument("--uncertainty-mode", default="", choices=("", "deterministic", "stochastic", "robust_interval", "game_strategic"))
     sp_mr.add_argument("--data-structure", default="", choices=("", "tabular", "time_series", "panel", "spatial", "graph", "no_data_mechanistic", "pairwise_matrix"))
+    sp_mr.add_argument("--profile",help="Data profile JSON with optional conditions")
     sp_mr.add_argument("--sample-size", type=int, default=None)
     sp_mr.add_argument("--workspace", default="")
     sp_mr.add_argument("--limit", type=int, default=3)
@@ -2076,9 +2232,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp_el = exp_sub.add_parser("log", help="Append an immutable experiment run entry to EXPERIMENT_LEDGER.jsonl")
     sp_el.add_argument("subproblem", help="Subproblem id, e.g. q1, q2")
-    sp_el.add_argument("role", choices=("baseline", "candidate", "improved", "final", "ablation", "sensitivity"))
+    sp_el.add_argument("role", choices=experiments._VALID_ROLES)
     sp_el.add_argument("method_id", help="Method ID from HMML-Lite KB or custom identifier")
     sp_el.add_argument("--metrics", required=True, help="JSON object of quantitative metrics, e.g. '{\"rmse\": 0.12}'")
+    sp_el.add_argument("--artifact", action="append", default=[], help="Repeat for each workspace-relative result or calibration file")
     sp_el.add_argument("--code-file", default="")
     sp_el.add_argument("--data-file", default="")
     sp_el.add_argument("--seed", type=int, default=42)
@@ -2267,12 +2424,43 @@ def _dispatch_passthrough(argv: list[str]) -> int | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw=list(sys.argv[1:] if argv is None else argv)
+    code=_dispatch(raw)
+    if code==0 and raw and not set(raw)&{"--help","-h"}:
+        from . import ai_usage
+        try:
+            ws=next((v.split("=",1)[1] for v in raw if v.startswith("--workspace=")),None)
+            if not ws and "--workspace" in raw:
+                ws=raw[raw.index("--workspace")+1]
+            cmd=raw[0]
+            sub=raw[1] if len(raw)>1 else ""
+            name=cmd+"-"+sub if cmd+"-"+sub in ai_usage.OBSERVE else cmd
+            action=sub if cmd in {"workflow","evidence","exp","figure"} else ""
+            ai_usage.observe(ws or Path.cwd(),"cli",name,action)
+        except (OSError,ValueError,KeyError,IndexError,TypeError,AttributeError):
+            print("工具已执行，使用记录未能保存。请手工补记并检查原文件。",file=sys.stderr)
+    return code
+
+
+def _dispatch(argv):
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     intercepted = _dispatch_passthrough(raw_argv)
     if intercepted is not None:
         return int(intercepted)
     parser = build_parser()
     args = parser.parse_args(raw_argv)
+    structured = args.command in ("workflow","evidence") or getattr(args,"json",False) or (
+        args.command=="intake" and getattr(args,"summary",False))
+    if structured and args.command in {"workflow","evidence","intake","init","gate","exp","figure","capabilities"}:
+        token = _json_stream.set(sys.stdout)
+        try:
+            with redirect_stdout(sys.stderr):
+                return int(args.func(args))
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            _print_json({"ok":False,"code":type(exc).__name__,"error":str(exc)})
+            return 1
+        finally:
+            _json_stream.reset(token)
     return int(args.func(args))
 
 

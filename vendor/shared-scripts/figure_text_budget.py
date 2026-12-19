@@ -204,6 +204,9 @@ def is_short_anchor(body, raw=None):
     for w in _CONCL_WORDS:
         if w in body:
             return False
+    # Distinguish a conclusion attached to a reading from a region name.
+    if re.search(r'(?:^|\n)\s*(?:必然|严格|一定|显然)(?:不?可行|不?成立|不?收敛)\s*$', body):
+        return False
     # ② 箭头：行首（推导）或后跟中文（导读）
     if _ARROW_LEADS_LINE.search(body) or _ARROW_THEN_CJK.search(body):
         return False
@@ -298,8 +301,8 @@ def classify_short(s, max_w=SHORT_MAX_W):
     """限长档：轴标签 / 标题 / 图例系列名 / 刻度标签。
 
     允许有文字（"迭代次数"、"核销率 q" 这类），但：
-      ① 显示宽 ≤ max_w（默认 24 ≈ 12 汉字）
-      ② 不许成句（带 。；，：等句读即算成句）
+      ① 每行显示宽 ≤ max_w（默认 36 ≈ 18 汉字）
+      ② 不许成句（句号或分号）
     公式不计入长度（同 numeric 档）。
 
     ⛔ 为什么要有这一档：AI 被"只准数值"拦住后，最省事的规避就是把整段说明
@@ -644,6 +647,8 @@ def scan_file(path, max_w=DEFAULT_MAX_W, short_max_w=SHORT_MAX_W):
                 _emit(f'{attr}(label=)', k.value, 'short', n.lineno)
             elif k.arg == 'title' and attr == 'legend':
                 _emit('legend(title=)', k.value, 'short', n.lineno)
+            elif attr == 'set' and k.arg in {'xlabel', 'ylabel', 'zlabel', 'title', 'xticklabels', 'yticklabels'}:
+                _emit(f'set({k.arg}=)', k.value, 'short', n.lineno)
     return out
 
 
@@ -841,6 +846,8 @@ def main():
     n_lab = len(hits) - n_num
     print(f'[违规] 图内文字超标 {len(hits)} 处'
           f'（标注 {n_num} + 轴标签/标题/图例 {n_lab}）')
+    if n_lab:
+        print('  标题保留变量、单位和必要限定词。长轴名可在词组边界换行，每行单独核对，不能删除统计口径。')
     print()
     print('  ① 标注档【只准必要数值或短锚点】—— ax.text / annotate / fig.text / figtext /')
     print('     AnchoredText / bar_label(labels=)')

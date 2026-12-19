@@ -36,6 +36,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
@@ -251,13 +252,10 @@ def _read_all_paper_text(ws: Path) -> tuple[str, str]:
     main_tex = paper / "main.tex"
     main_md = paper / "main.md"
     if main_tex.is_file():
-        parts = [main_tex.read_text(encoding="utf-8-sig", errors="replace")]
-        for sub_tex in sorted(paper.rglob("*.tex")):
-            if sub_tex.resolve() != main_tex.resolve():
-                parts.append(sub_tex.read_text(encoding="utf-8-sig", errors="replace"))
-        # Strip LaTeX comments
-        cleaned = "\n".join(re.sub(r"(?<!\\)%.*$", "", p, flags=re.M) for p in parts)
-        return "latex", cleaned
+        from paper_source_scope import expanded_documents
+        from tex_graphics import expand_graphics
+        active = "\n".join(doc.text for doc in expanded_documents(paper))
+        return "latex", expand_graphics(active)
     if main_md.is_file():
         return "markdown", main_md.read_text(encoding="utf-8-sig", errors="replace")
     return "", ""
@@ -293,6 +291,45 @@ def _collect_results_json_text(ws: Path) -> str:
     return "\n".join(blobs)
 
 
+_RESULT = re.compile(
+    r"(?<![A-Za-z0-9_.+-])([+-]?(?:\d+\.\d+|\.\d+)(?:[eE][+-]?\d+)?)(%?)(?![A-Za-z0-9_]|\.\d)"
+)
+
+
+def _rounded_missing(abstract, corpus):
+    from decimal import Decimal, InvalidOperation, localcontext
+    def tokens(text):
+        for match in _RESULT.finditer(text.replace("−", "-").replace(r"\%", "%").replace("％", "%")):
+            n, pct = match.groups()
+            if len(n) > 100:
+                continue
+            try:
+                value = Decimal(n)
+                if abs(value.as_tuple().exponent) > 300:
+                    continue
+                yield n + pct, value, bool(pct)
+            except InvalidOperation:
+                continue
+    with localcontext() as ctx:
+        ctx.prec = 128
+        candidates = list(tokens(corpus))
+        for token, value, percent in tokens(abstract):
+            exp = value.as_tuple().exponent
+            if exp > -2 and not percent:
+                continue
+            unit = Decimal(1).scaleb(exp)
+            for _, other, is_percent in candidates:
+                # Compare like units or a fraction expressed as a percentage.
+                if percent and not is_percent:
+                    other *= 100
+                elif is_percent and not percent:
+                    other /= 100
+                if value == other or (other.as_tuple().exponent <= exp and abs(value-other) <= unit/2):
+                    break
+            else:
+                yield token
+
+
 def check_consistency(ws: Path) -> dict[str, Any]:
     """Hard cross-artifact check: figure references (broken & orphan) + Abstract-vs-Body numeric sync."""
     ws = ws.resolve()
@@ -309,7 +346,9 @@ def check_consistency(ws: Path) -> dict[str, Any]:
     broken_refs: list[str] = []
 
     if fmt == "latex":
-        for m in re.finditer(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", paper_text):
+        graphics = [ws/"paper"/d for group in re.findall(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}",paper_text)
+                    for d in re.findall(r"\{([^{}]*)\}",group)]
+        for m in re.finditer(r"\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}", paper_text):
             raw_ref = m.group(1).strip()
             if not raw_ref or raw_ref.startswith(("http://", "https://")):
                 continue
@@ -318,8 +357,10 @@ def check_consistency(ws: Path) -> dict[str, Any]:
             referenced_stems.add(stem)
             # Check file exists either at paper/<ref>, ws/<ref>, or figures/<stem>.{pdf,png,jpg,jpeg,eps}
             found = False
-            for base in (ws / "paper", ws, fig_dir):
+            for base in (ws / "paper", ws, fig_dir, *graphics):
                 c1 = base / raw_ref
+                if not c1.resolve().is_relative_to(ws):
+                    continue
                 if c1.is_file():
                     found = True
                     break
@@ -376,18 +417,7 @@ def check_consistency(ws: Path) -> dict[str, Any]:
     if abstract_txt.strip() and len(body_txt) > 200:
         results_blob = _collect_results_json_text(ws)
         corpus = body_txt + "\n" + results_blob
-        # Extract distinctive numbers (e.g. 94.25%, 0.986, 12.48) excluding years (1900-2099) & section refs
-        abs_nums = re.findall(r"(?<![A-Za-z0-9_.])(\d+\.\d{2,}%?|\d+\.\d+%)(?![A-Za-z0-9_.])", abstract_txt)
-        mismatched_nums: list[str] = []
-        seen_n: set[str] = set()
-        for raw_n in abs_nums:
-            if raw_n in seen_n:
-                continue
-            seen_n.add(raw_n)
-            bare = raw_n.rstrip("%")
-            # Accept exact match or same number rounded in body/results
-            if raw_n not in corpus and bare not in corpus:
-                mismatched_nums.append(raw_n)
+        mismatched_nums = list(dict.fromkeys(_rounded_missing(abstract_txt, corpus)))
         if mismatched_nums:
             issues.append(
                 f"摘要与正文/结果数据数值脱节（摘要出现但正文及 results.json 均未找到）：{', '.join(mismatched_nums[:8])}。"

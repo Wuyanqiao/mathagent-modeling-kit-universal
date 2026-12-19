@@ -4,7 +4,7 @@
 
 **给通用 Agent 用的数学建模竞赛套件**
 
-[![版本](https://img.shields.io/badge/version-2.0.0rc2-2563eb)](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/tag/v2.0.0rc2)
+[![版本](https://img.shields.io/badge/version-2.0.0rc3-2563eb)](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/tag/v2.0.0rc3)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)
 [![许可证](https://img.shields.io/badge/license-MIT-22863a)](LICENSE)
@@ -55,7 +55,7 @@
   <kbd>+ any CLI agent</kbd>
 </p>
 
-[下载 v2.0.0rc2](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip) · [SHA-256](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip.sha256) · [研究设计](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) · [完整工作流](WORKFLOW.md) · [发行说明](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
+[下载 v2.0.0rc3](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip) · [SHA-256](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256) · [研究设计](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) · [完整工作流](WORKFLOW.md) · [发行说明](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
 
 安装后，技能列表里只会多出一个 `math-modeling-orchestrator`。你可以把整道赛题交给它，也可以只让它分析某一问、画图或检查论文。
 
@@ -63,9 +63,31 @@
 
 把下面这段话发给能操作本机终端的 Agent。
 
-> 请使用我提供的 MathAgent Modeling Kit 2.0.0rc2 文件夹，或先校验同版 ZIP 的 SHA-256 并解压到独立目录。按 README 检查依赖和本机 Agent 配置，保留已有自定义内容。最后运行 `mma --version`、`mma setup --check` 和 `mma doctor`，告诉我哪些功能还缺依赖。
+> 请使用我提供的 MathAgent Modeling Kit 2.0.0rc3 文件夹，或先校验同版 ZIP 的 SHA-256 并解压到独立目录。按 README 检查依赖和本机 Agent 配置，保留已有自定义内容。最后运行 `mma --version`、`mma setup --check` 和 `mma doctor`，告诉我哪些功能还缺依赖。
 
 ## 使用示例
+
+### 从研究问题开始设计一张核心图
+
+> $math-modeling-orchestrator 先给我看可以解释预测误差的例图和完整色卡，用相同的模拟数据试一下我选的配色。最想知道平均误差会不会掩盖某些区间的系统性高估。先讨论证据、已知条件和备选方案，确认后只画一版。放进论文后，按实际大小检查灰度可读性。
+
+[科研制图实操](skills/pack-modeling-core/math-modeling-orchestrator/references/figure-studio.md) · [同数据版式](assets/gallery_guides/styles.png) · [完整色卡](assets/gallery_guides/palettes.png) · [分析设计样例](assets/gallery_guides/designs/) · [定制绘图代码](benchmarks/figure_design/)
+
+![预测误差的方向和分布，模拟示例](assets/gallery_guides/designs/calibration.png)
+
+**从模型和反例推导一张原创图**
+
+> `$math-modeling-orchestrator` 附表有原始观测和复算数据。请先分清两种口径，检查同一判断在哪些条件下会改变。普通图会遗漏关键差异时，按模型关系自行构图。只出一张中文正文图，请保留可重算代码和黑白校样。
+
+可以先看[临界点与行动切换](assets/gallery_guides/arguments/boundary.png)和[绝对量与占比](assets/gallery_guides/arguments/identity.png)两幅模拟示例。总控从实际列、单位和观察范围出发，比较证据后再决定是否需要定制。独立绘图可直接做校样和登记，详见[原创图推导与实绘](skills/pack-modeling-core/math-modeling-orchestrator/references/original-figures.md)。
+
+
+**先确认哪些结论可以验证**
+
+> `$math-modeling-orchestrator` 请先识别题面、附表与规则年份，按问题说明可用数据、强参照和能推翻结论的反例。逐组让我选，汇总后等我确认再开始。核心图先比较表达方式，每图默认只出一版。遇到反转请保留证据并告诉我适用范围。
+
+本地开发版在开工时区分研究问题与执行选项。Agent 负责整理字段、冻结逐问设计和登记真实实验。交付时分别说明哪些步骤做完了，哪些研究结论仍然受限。详见 [来源与研究核验](skills/pack-modeling-core/math-modeling-orchestrator/references/evidence-workflow.md) 和 [论文及正式材料](skills/pack-modeling-core/math-modeling-orchestrator/references/publication.md)。
+
 
 **拿到题目，先讨论思路**
 
@@ -91,7 +113,9 @@
 
 ### 获取套件
 
-下载 [`mathagent-modeling-kit-universal-v2.0.0rc2.zip`](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip) 和[校验文件](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc2/mathagent-modeling-kit-universal-v2.0.0rc2.zip.sha256)，核对后解压进入 `mathagent-modeling-kit`。已有源码目录可直接使用。Windows 建议用较短的路径，例如 `D:\Tools`。安装后运行 `mma --version` 核对版本。
+以下发行版链接用于获取已发布版本。当前源码的新增能力须连同源码、运行入口、资产和技能一起验证。在测试目录升级时使用独立路径与显式 `install-skills --dest <测试目录>`。切勿直接覆盖正在使用的技能或旧工程。安装后核对 `mma capabilities --check`、`mma doctor` 和 MCP 启动根目录。
+
+下载 [`mathagent-modeling-kit-universal-v2.0.0rc3.zip`](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip) 和[校验文件](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256)，核对后解压进入 `mathagent-modeling-kit`。已有源码目录可直接使用。Windows 建议用较短的路径，例如 `D:\Tools`。安装后运行 `mma --version` 核对版本。
 
 <details>
 <summary>如何校验下载的 ZIP</summary>
@@ -99,13 +123,13 @@
 把 ZIP 和 `.sha256` 放在同一目录。Windows PowerShell 用户可将下面命令的输出与校验文件中的第一串字符比对。
 
 ```powershell
-Get-FileHash .\mathagent-modeling-kit-universal-v2.0.0rc2.zip -Algorithm SHA256
+Get-FileHash .\mathagent-modeling-kit-universal-v2.0.0rc3.zip -Algorithm SHA256
 ```
 
 macOS 和 Linux 用户可以直接校验。
 
 ```bash
-shasum -a 256 -c mathagent-modeling-kit-universal-v2.0.0rc2.zip.sha256
+shasum -a 256 -c mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256
 ```
 
 </details>
@@ -183,6 +207,16 @@ mma doctor
 > `$math-modeling-orchestrator` 这次参加国赛，题目和附件在 `./raw_data/`。请先看题面和文件清单，分组问清楚求解范围、数据处理、模型验证、可用时间、作图、论文格式和交付要求。需要联网或使用外部服务的地方请单独说明。等我确认汇总后再建工作区。
 
 已有工作区时，告诉 Agent 项目路径和本次要改的内容。想知道上次做到哪一步，可以在工作区运行 `mma workflow status`。
+
+### 对一个新模型做独立核验
+
+启动时可按题号选方程搜索、强基线回测、精确证明证书和热网络独立复算。先让 Agent 说明哪些输入可用、怎样推翻假设、何时放弃改动。用户确认后，开发数据与最终留出分开。请看 [研究设计与复算方法](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) 和 [逐问验证指南](skills/pack-modeling-core/math-modeling-orchestrator/references/verification.md)。
+
+> \`$math-modeling-orchestrator\` 请先读题和数据字典。逐问说明能否验证我的假设、哪一种强参照最可能推翻它，以及哪些信息必须等计算后才能确定。先给我开工确认单。独立复算后保留不利结果，论文中区分发现、猜测和已经证明的命题。
+
+### 让摘要和决策页回查实算证据
+
+正文写定并登记 \`evidence\` 后，可使用 \`evidence editorial\` 的 \`sources\`、\`synopsis\`、\`proof\`、\`accept\`、\`audit\` 操作。它只允许引用正文同段已登记的数字和独立复算结果，强制写出研究问题、方法、发现、检验和边界。确认了 Memo、Letter 或政策简报后，PDF、可编辑 Word 和 PowerPoint 共用同一版面坐标，并在正式交付前读回彩印、灰印、数值和退路。该页不替代论文和独立评阅。
 
 ### 确定每一问怎么验
 
@@ -293,6 +327,8 @@ MCP 服务名为 `mathagent-modeling`。在终端里可以用 `mma <子命令> -
 </details>
 
 ## Developing
+
+在独立开发副本使用 Python 3.11 及依赖，运行 `python -B scripts/build_capabilities.py`、`python -B -m pytest -q tests`。研究反例、字段与恢复、图表设计、论文与解包检查分别见 test_adaptive_research.py、test_integrated_upgrade.py、test_figure_research.py、test_publication_workflow.py。历史题目、凭据和本机配置均不属于测试夹具。
 
 欢迎把你在真实赛题中遇到的问题带到 [Issues](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/issues)。如果某张图的标注总被裁掉，一小段脱敏数据、配方编号和一张截图，通常比整个工作区更方便复现。安装问题请附操作系统、Agent 名称、Python 版本和报错信息。请删去密钥、个人信息和未公开的赛题材料。
 

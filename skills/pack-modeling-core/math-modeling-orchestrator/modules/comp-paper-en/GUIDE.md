@@ -1,12 +1,14 @@
 # Competition Paper Writing (English)
 
+> 先看[赛事条款、论文论证与送审](../../references/publication.md)。按当届题面、官方条款、逐问研究设计和最终成稿核对。下文示范结构、强调方式、字数、图表数、工程文件名均为写作参考。不得据此添加无关内容、把内部记录列作论据或覆盖明确限制。
+
 > **Startup Confirmation Gate & Cross-Agent Compatibility Note (MathAgent Modeling Kit)**:
 > - **Resumed initialized project**: First check `.mh/writing_spec.json`. If it exists with `intake.confirmed == true`, strictly follow the saved plan (`preset`, `deliverables`, `template_mode`, `literature_mode`, `claim_trace`, `impact_audit`, `fast_mode`, `bigdata`, etc.) without re-asking from scratch.
 > - **Execution baseline**: Always run Python scripts via `mma python <script.py>` (check the local runtime and dependencies with `mma doctor`); treat `data/` and `user_data/` interchangeably (prefer `data/` when populated); ignore legacy desktop-backend/Modex wording (`TaskOutput`, `后台自动还原`); invoke kit commands via `mma <subcommand>` or `mathagent-modeling` MCP tools.
 >
 > **Change-Impact Sync & Finalized Figures Rule**: (1) Whenever you modify any formula, parameter, result, figure, or section of an existing draft, immediately run `mma impact check --workspace .` (MCP `check_change_impact`) and synchronize Summary Sheet, nomenclature, tables, figure references, sensitivity analysis, and conclusions; (2) Embed ONLY finalized figures under `figures/`; NEVER embed unselected candidates from `figures/_variants/`. If any `variant_targets` remain pending, show those local variant files directly in chat and promote the user's chosen index via `mma figure pick-variant <figure> <index> --workspace .` (MCP `select_figure_variant`) first.
 >
-> **Claim Traceability & Modeling Justification Protocol (Phase M2 / M4)**: (1) Cite `DECISION_LOG.md` when explaining why the chosen model outperformed rejected candidates, and cite `figures/problem_*_arena.json` + `EXPERIMENT_LEDGER.jsonl` for Baseline-vs-Improved quantitative tables; (2) Generate `CLAIM_TRACE.md` (table with `claim_id | section | claimed_value | run_id | result_key | note`) anchoring every key quantitative claim in the Summary Sheet and body to its exact experiment `run_id` and result JSON key, and ensure all `L2` citations and `L4` sensitivity tests in `PARAMETER_SOURCES.json` are verified; (3) Run `mma verify claims --workspace .` (hard blocking in regular mode, WARN in `fast_mode`) and `mma eval run --workspace .` (100-point ModelingJudge) before final delivery.
+> Keep DECISION_LOG.md, EXPERIMENT_LEDGER.jsonl and CLAIM_TRACE.md for internal verification. Cite original publications or data, explain comparisons on a fair basis in the paper, and make every central number recoverable from the submitted materials. Use mma verify claims and review unresolved assumptions before signing off.
 
 Write a competition paper: **$ARGUMENTS**
 
@@ -25,7 +27,7 @@ echo "FAST_MODE=$FAST_MODE"
 ## Constants
 
 - **COMPETITION** — Default `mcm`. From Additional Parameters.
-- **SUBMISSION_PAGE_REFERENCE** — Only for the final rendered delivery report; never a body length target or gate. Legacy MAX_PAGES metadata is not a writing target. MCM/ICM writes tight toward its 25-page reference (see *MCM/ICM length*); it is still not a gate.
+- Distinguish a draft planning reference from a verified submission limit. Check the year and problem before applying any limit.
 - **CUSTOM_REQUIREMENTS**
 
 ## Inputs
@@ -47,11 +49,7 @@ cat _utils/abstract_writing_contract.md 2>/dev/null || cat skills/shared-scripts
 
 ## MCM/ICM Paper Structure
 
-Competition papers do **not** generate a Table of Contents in this product — **except MCM/ICM**
-(`- template: comp_mcm` in CLAUDE.md), whose official statement lists "One-page Summary Sheet. Table of
-Contents. Your complete solution. … References list. AI Use Report" inside "no more than 25 total pages".
-The MCM template therefore keeps `{\setlength{\parskip}{0pt}\tableofcontents}` right after `\maketitle`:
-one page, counted toward the 25. Do not remove it. Build an adaptive
+Keep contents where required by the current problem or rules, including the English APMCM 2026 template. Place them after the summary. Build an adaptive
 section sequence from the problem dependency chain: summary → concise problem framing → necessary
 assumptions/notation → content-named model chapters → model-specific or cross-model validation →
 conclusions/evaluation → references → appendix. These are semantic slots, not mandatory chapter names.
@@ -62,14 +60,9 @@ conclusions/evaluation → references → appendix. These are semantic slots, no
 MCM=0; cat CLAUDE.md 2>/dev/null | tr -d '\r' | grep -qxF -- '- template: comp_mcm' && MCM=1; echo "MCM=$MCM"
 ```
 
-When `MCM=1`, the official statement allows "no more than 25 total pages" before the AI Use Report
-(Summary Sheet, contents, body, the memo/letter/guide the problem asks for, references and appendices
-all count; there is no minimum). Treat 25 pages as the **reference to write toward, not a gate**: keep
-everything the paper needs, and keep it tight. Nothing is deleted to reach the number; the compile step
-reports the exact count (`_utils/mcm_page_budget.py`) for the team.
+For MCM/ICM check the exact year and problem. Count summary, contents, main text, requested memo, references and appendices inside the applicable total unless explicitly exempted. Only exclude the separate AI section when authorized. Use _utils/mcm_page_budget.py as a second measurement.
 
-- Everything that belongs stays: every planned figure and table embedded with its lead-in and
-  interpretation, every sub-problem answered, the memo/letter complete, references and appendix present.
+- Preserve the required answers and documents. Drop redundant graphics and adjust the exposition before changing any layout.
 - The memo/letter/guide the problem asks for keeps the 12-pt body size and the running header (COMAP asks for
   12-pt type and the team number and page number on every page; the template's `memo` environment keeps both).
   Fit it into the length the problem allows by tightening the wording, never with `\small`, `\footnotesize`,
@@ -81,15 +74,14 @@ reports the exact count (`_utils/mcm_page_budget.py`) for the team.
 - Code appendix: the key algorithm code (core model and solver routines), not whole source files,
   solver logs or data dumps; the complete code stays in `code/`.
 - Never shrink figures (keep the `fig_include_size.py` widths), fonts, margins or line spacing.
-- Rough planning guide: summary 1 page, contents 1 page, body about 19–20 pages, memo/letter as asked,
-  references about 1 page, appendix a few pages.
+- Assign space by scientific importance, uncertainty and the evidence needed for a reader to verify the result.
 
 ## ⛔⛔⛔ Output Contract (highest priority)
 
 **Mandatory output depends on `params.output_format`**:
 
-- **PDF mode**: `paper/main.tex` (≥ 5KB) + `paper/sections/*.tex` + `paper/references.bib`
-- **docx mode**: `paper/main.md` (single file, ≥ 5KB). Do NOT create `paper/main.tex`
+- **PDF mode**: paper/main.tex plus active sections and bibliography if used.
+- **docx mode**: paper/main.md. Avoid a competing main.tex.
 
 ⛔ **MUST run output verification before ending the step**:
 ```bash
@@ -150,7 +142,7 @@ fi
 [ -f paper/main.tex ] && echo "Template copied: $(wc -l < paper/main.tex) lines" || echo "ERROR: template not found!"
 ```
 
-MCM/ICM uses `mcmthesis.cls` (included in template folder). APMCM uses article class.
+MCM/ICM uses `mcmthesis.cls` (included in template folder). English APMCM uses the bundled apmcmthesis class. Verify the edition and language before using it. Keep signatures separate.
 
 **⛔ Do not write main.tex from scratch** — copy the template and only replace placeholders. The template handles fonts, margins, headers, and formatting.
 
@@ -247,7 +239,7 @@ Follow interleaving and embedding rules from `_utils/writing_rules.md`.
   - **⛔ No boilerplate placeholders**: sentences like "as shown in Fig. X", "the figure below shows the results", "Fig. X is the flowchart" carry no real information and would hold true for any figure — they count as nothing. If you cannot say what is unique about this figure and why it matters to the argument, the figure adds nothing and should not be included ("if it's not useful, better not to include it").
   - **⛔ Define jargon and internal codes in plain words at first use**: any specialized term, pipeline code, or variable shorthand (e.g. C4, blend, ridge distribution, weakly-supervised self-consistency upper bound) must first be explained in one plain sentence — what it is / what it measures — before being used. Never drop raw internal pipeline codes or working names into the prose; the paper is written for reviewers, not for the pipeline.
   - **⛔ Keep captions SHORT — a label (body ≤14 words, excluding the "Figure N" number)**: `\caption{}` holds only a short noun phrase naming what the figure is; criteria, parameters, axis meanings, and conclusions go into the prose, not the caption (long ones wrap to ugly multi-line blocks). Anti-example `\caption{Coverage-radius geometry: station as center, R=3km coverage circle, dispatch distance and response-time criterion}` → short form `\caption{Station coverage-radius geometry}`. See the caption-length rule in `_utils/writing_rules.md`; the compile step scans caption length and flags overruns.
-- Every figure/table must also be followed by ≥5 lines of analysis text (data interpretation + comparison + conclusion) before the next figure
+- Explain each graphic or table through the relevant comparison, magnitude, interpretation and remaining uncertainty. Remove substitutes for a single sentence.
 - Absolutely no consecutive `\begin{figure}...\end{figure}` environments with no prose paragraph between them; if two figures must appear back-to-back, write a transition paragraph explaining their logical relationship
 - **⛔ Logic diagrams (flowchart / architecture / roadmap / pipeline / framework / TikZ geometry·algorithm·architecture sketches) must occupy their own `figure` — never place two side-by-side.** They rely on legible node text and connectors; shrinking to half text-width makes them illegible, and they are not same-axes trend comparisons so side-by-side yields no information gain. Even two related flowcharts go in separate figures with a transition paragraph between. (Data-result figures may still be combined via a single matplotlib-composed PDF, per the width rule below.)
 - **🟡 Not every data figure should be paired — single-column by default, whitespace is the trigger**: data-result figures default to one-per-row; only pair two into a 2-panel when they are **same-kind/comparable** (e.g. two variables' distributions, same-kind curves for two scenarios) **and** each alone would fill only half a page, leaving over half a page of whitespace after its text. Unrelated figures stay single-column even if sparse — never pair just to fill the page (see `_utils/writing_rules.md` rule 4, decision step 3.5).
@@ -294,10 +286,10 @@ do not leave an empty section referenced by `main.tex`.
 <exemplar_depth>
 #### Writing depth reference
 
-**Content-driven paper (no body page or word allocation; MCM/ICM additionally writes tight toward its 25-page reference, see above)**:
-- Summary Sheet (1p): 300-400 words, aim for 330-380 before rendering, self-contained with specific numerical results, naturally full but never spilling. Structure: problem statement (1-2 sentences) → method (2-3 sentences) → key results (3-4 sentences with numbers) → conclusion (1-2 sentences)
+**Allocate depth by evidence and question type.**
+- Summary Sheet: one page stating the question, method, principal answer, supporting evidence and scope.
 - Introduction: relevant problem context, literature and approach overview
-- Assumptions: normally 4-5 necessary real-world simplifications (never more than 6), each with one concise justification. Use short numeric labels. Parameter ranges, solver/Pareto choices, results, and internal switches/audit language belong in their respective sections, not here.
+- Assumptions: justify the necessary simplifications and describe which conclusions depend on them.
 - Notations: heading, one short lead-in sentence and a non-floating core-symbol table. No closing summary or constraint explanation.
 - Each sub-problem: theory, variables, essential equations, actual solution, results and evidence-based interpretation. Display core mathematics or reference a real shared equation; upstream inline relations count too. Recover omitted definitions from the actual implementation, never invented models.
 - Sensitivity: relevant parameters supported by actual experiments and interpretation
@@ -307,21 +299,14 @@ do not leave an empty section referenced by `main.tex`.
 Apply `_utils/modeling_paper_contract.md` before placing figures; figure count and prose length cannot replace a mathematical model. The one-page summary requirement is separate.
 </exemplar_depth>
 
-After each chapter, check chars:
-```bash
-chars=$(wc -c < "paper/sections/current_chapter.tex")
-echo "Current chapter: $chars chars"
-# English LaTeX ≈ 2000-2500 chars/page
-# If sub-problem chapter expected 4 pages but only 4000 chars (~2 pages), expand immediately
-# MCM/ICM: expand with substance only (derivation, evidence, interpretation), never with repetition
-```
+After each chapter, find the shortest gap in the argument. Supply missing definitions, derivations, data, validation or decision conditions. Remove duplicated descriptions.
 
 **Expansion strategies** (not padding — substantive content):
 - Formula without derivation → add step-by-step derivation with physical meaning
 - Result with only "as shown in Table X" → add 2-3 paragraphs (what numbers mean, comparison with expectations, why this result makes sense)
 - Algorithm shown only as pseudocode → replace body padding with method-choice rationale, key implementation decisions, and evidence that the solution is credible; move line-by-line steps, complexity, and full parameters to the appendix
 
-**Summary Sheet** is the most important page — invest the most effort here. Must be self-contained, one page, ≥300 words, with quantitative results.
+A reader should understand the contribution, magnitude of effects where relevant and remaining restrictions from the Summary Sheet alone.
 
 **Each core model chapter must close the loop** from formulation to solution, real results, and validation; these may be merged or split according to the problem's dependency chain.
 
@@ -550,11 +535,11 @@ See `<de_ai_polish>` in `_utils/writing_rules.md`.
 
 Read `RESULTS.md` and all section .tex files first to extract actual numerical results. Then write the Summary Sheet using only those verified numbers — do not invent any value.
 
-Write 300-400 words, aiming for 330-380 before rendering. The final Summary must fill the page naturally without spilling: its opening, closing sentence and keywords stay on one physical page, and the rendered content should use at least 80% of the safe printable height. Use an opening of 1-3 sentences, one self-contained paragraph per sub-problem carrying problem + named method + verified numerical result, and an optional concrete sensitivity/robustness/limitation paragraph. Expand only with substantive conditions, results or evidence; remove repetition if it spills. Readers should grasp the entire paper from this page alone.
+Fit the Summary on the required page. Keep the opening and all keywords on it. Give the decisive finding and main uncertainty for each central question. Rework omissions and repetition after inspecting the rendered page.
 
-Each sub-problem paragraph must begin directly with “For Problem 1”, “For Problem 2”, and so on. Do not bold that navigation phrase; reserve emphasis for the named method and verified result.
+Use explicit links to the questions when helpful. Avoid repetitive openings.
 
-⛔⛔ **Bold the key content in the Summary Sheet (Summary Sheet only, LaTeX `\textbf{}`)**: judges skim the summary; bolding the core method and result is a plus. **Bold ONLY these three "conclusion anchors":**
+Optional emphasis in the Summary Sheet may help readers locate these items:
 1. **Key result numbers** (final answers): e.g. `\textbf{2376.8}`, `\textbf{98.7\%}`, `\textbf{12.4 km}` (note `%` must be `\%` in LaTeX)
 2. **Core method/model names**: e.g. `\textbf{NSGA-II}`, `\textbf{XGBoost}` — bold each name only at its first/conclusion appearance, not every mention
 3. **The single most critical noun** in a conclusion sentence
@@ -681,21 +666,9 @@ python "$POLICY" check paper/ || exit 1
 
 Retain method/result emphasis. WARN-only count, fullness or prose advice may proceed without a separate paid retry. The shared contract overrides legacy hard quotas above.
 
-### Step 4.7: AI tool usage statement (only when the user enabled it)
+### Document actual AI assistance
 
-```bash
-AI_DISC=off
-grep -q 'MH_AI_DISCLOSURE=used' CLAUDE.md 2>/dev/null && AI_DISC=used
-grep -q 'MH_AI_DISCLOSURE=none' CLAUDE.md 2>/dev/null && AI_DISC=none
-echo "AI_DISC=$AI_DISC"
-```
-
-- `AI_DISC=off` (default) → **skip this step entirely**; produce no disclosure content (byte-identical to current output).
-- `AI_DISC=used` / `none` → read and **strictly follow** `_utils/ai_disclosure_rules.md`. This is a **LaTeX** project: read only the user-confirmed `.mh/ai_disclosure.json`, call `_utils/build_ai_disclosure.py` to insert the short statement before references, and generate the standalone supporting file `AI工具使用详情.pdf` in the workspace root:
-  ```bash
-  cat _utils/ai_disclosure_rules.md 2>/dev/null || cat skills/shared-scripts/ai_disclosure_rules.md
-  ```
-  ⛔ The official CUMCM statement and standalone detail PDF remain in Chinese even when the paper body is English. Never randomize or infer tools, dates, purposes, or interaction records. Do not put details in the paper appendix or list AI tools as academic references. Invalid records or a failed PDF check must fail this step.
+Use the matching edition and problem, including the competition's permission and independence requirements. Read [review and disclosure](../../references/review.md). Record the actual model, purpose, intervention and team verification using `manage_evidence(action="ai_usage")`. Examine the draft and final PDF with the team. Leave unknown facts open. A missing record cannot support a non-use statement.
 
 ### Step 5: Close the manuscript source and hand off to final compilation
 

@@ -9,14 +9,14 @@ import tempfile
 from typing import Any
 
 from . import registry
-from .writing_reference import writing_guidance
+from . import writing_reference
 
 # A previous project may suggest preferences. It cannot grant permissions,
 # choose inputs, or authorize computation in this one.
 _REUSABLE = set("""
 model_preference model_depth baseline_strategy risk_and_sanity validation_plan sensitivity_mode
 decision_checkpoints method_ids algorithm_ids figure_style figure_style_family figure_style_custom
-figure_palette figure_colors figure_language figure_layout figure_format journal_profile diagram_style
+figure_palette figure_colors figure_language figure_layout figure_format journal_profile visual_profile diagram_style
 diagram_palette illustration_style figure_roles cleaning_policy missing_policy writing_style citation_style
 claim_trace qa_gate_mode impact_audit compile_mode solver_stack
 flow_per_problem figure_3d_mode diagram_engine figure_reference
@@ -49,7 +49,7 @@ def history(source: str) -> tuple[dict, dict]:
         raise ValueError("历史项目尚未确认。")
     previous = {k:v for k,v in answers.items() if k in _REUSABLE or k in ("preset","contest_year","title","problem_scope")}
     prefs = {k:v for k,v in previous.items() if k in _REUSABLE}
-    if prefs.get("writing_style") == "reference":
+    if prefs.get("writing_style") in writing_reference.BY_REFERENCE:
         prefs.pop("writing_style")
     if prefs.get("diagram_engine") == "ai-schematic":
         prefs.pop("diagram_engine")
@@ -121,7 +121,9 @@ def preflight(source, scope, preset):
         if pending or info["truncated"]:
             info["truncated"] = True
             notes.append("仅抽查指定目录的前三层子目录和最多 320 个条目，请核对其余附件。")
-        from . import input_profile
+        from . import input_profile, attachments
+        info["attachments"] = attachments.inventory(files, root, notes)
+        info["truncated"] |= info["attachments"]["truncated"]
         profile = input_profile.inspect(files)
         if profile:
             info["data_profile"] = profile
@@ -129,10 +131,10 @@ def preflight(source, scope, preset):
         for path in sorted(files):
             if re.fullmatch(pattern, path.name):
                 candidates[path.name.casefold()] = path.name
-            if path.suffix.lower() in (".pdf",".txt",".md") and (
-                root == path or re.search(r"题|说明|要求|problem|statement|readme", path.stem, re.I)
-            ):
+            if path.suffix.lower() in attachments.TEXT:
                 statements.append(path)
+        statements.sort(key=lambda p: (not re.search(r"题|说明|要求|problem|statement|readme", p.stem, re.I),
+                                        p.suffix.lower() != ".pdf", len(p.parts), str(p)))
         if len(statements) > 4:
             info["truncated"] = True
             notes.append("仅读取前四份可能的题面，请核对其余文档。")
@@ -140,7 +142,7 @@ def preflight(source, scope, preset):
             try:
                 contents = _read_statement(path)
             except (OSError, ValueError, RuntimeError, ImportError):
-                notes.append("部分题面无法提取文字，请手动核对附件。")
+                notes.append(f"{path.name} 无法提取文字，请手动核对附件。")
                 continue
             if not contents.strip():
                 notes.append("部分题面没有可识别文字，请核对扫描件。")
@@ -166,6 +168,11 @@ def preflight(source, scope, preset):
     return info
 
 
+def adaptive_default(answers):
+    """A solver preference or one fixed axis cannot opt the other questions out."""
+    return "adaptive" in (answers.get("baseline_strategy"), answers.get("validation_plan"))
+
+
 def proof_only(answers: dict) -> bool:
     """A partial plan or an unknown number of questions cannot exempt the whole project."""
     scope = answers.get("problem_scope")
@@ -180,7 +187,8 @@ def proof_only(answers: dict) -> bool:
             or set(answers.get("deliverables") or []) & {"code", "figures", "slides_pptx", "submission_data"}):
         return False
     return all(isinstance(plan, dict) and plan.get("validation") in ("proof", "proof_certificate")
-               and plan.get("baseline") == "exempt" and str(plan.get("reason") or "").strip()
+               and (plan.get("baseline") == "exempt" and str(plan.get("reason") or "").strip()
+                    or plan.get("baseline") == "not_applicable" and str(plan.get("baseline_reason") or "").strip())
                and not plan.get("sensitivity") and plan.get("solver", "auto") == "auto"
                for plan in plans.values())
 
@@ -195,12 +203,18 @@ def _subproblem_plans(value, secret):
         key = "q" + name.lower().removeprefix("q")
         if key in plans or not isinstance(plan, dict) or not plan:
             raise ValueError("同一子问题只能有一个非空方案。")
-        if set(plan) - set(registry.SUBPROBLEM_OPTIONS) - {"reason"}:
-            raise ValueError(f"{key} 只能指定 validation、baseline、solver、sensitivity、contribution 和 reason。")
+        if set(plan) - set(registry.SUBPROBLEM_OPTIONS) - {"reason","baseline_reason"}:
+            raise ValueError(f"{key} 出现未知选项，请对照逐问方案目录。")
         for field, choices in registry.SUBPROBLEM_OPTIONS.items():
             if field in plan and plan[field] not in choices:
                 raise ValueError(f"{key}.{field} 可选 {', '.join(choices)}。")
-        if plan.get("baseline")=="exempt" and plan.get("contribution"):
+        if "baseline_reason" in plan or plan.get("baseline") == "not_applicable":
+            text = plan.get("baseline_reason")
+            if (plan.get("baseline") != "not_applicable" or not plan.get("paradigm")
+                    or not isinstance(text,str) or not text.strip() or len(text)>500
+                    or any(ord(c)<32 for c in text) or secret.search(text)):
+                raise ValueError(f"{key} 请指定研究范式 paradigm 和不适合比较的理由 baseline_reason。")
+        if plan.get("baseline") in ("exempt","not_applicable") and plan.get("contribution"):
             raise ValueError(f"{key} 已豁免基准，不能同时要求竞争对照或消融。")
         if "reason" in plan or plan.get("baseline") == "exempt":
             reason = plan.get("reason")
@@ -218,6 +232,11 @@ def extra_value(q: dict, value: Any, secret) -> Any:
         if type(value) is not int or value < q.get("minimum", 0) or value > q.get("maximum", 2**31-1):
             raise ValueError(f"{key} 超出允许的整数范围。")
         return value
+    if key == "contest_context":
+        from .contest_rules import validate_context
+        if secret.search(json.dumps(value, ensure_ascii=False)):
+            raise ValueError("赛事依据不得含私人凭据。")
+        return validate_context(value)
     if key == "contest_year":
         year = str(value).strip()
         if not re.fullmatch("preset|20[0-9]{2}", year):
@@ -226,10 +245,22 @@ def extra_value(q: dict, value: Any, secret) -> Any:
     if key == "deadline":
         if not isinstance(value, str):
             raise ValueError("交付时间必须包含日期和时区。")
-        if value and datetime.fromisoformat(value).utcoffset() is None:
+        if value.strip().casefold() in {"无截止","无截止时间","演练无截止","不设截止","不限","none","no deadline"}:
+            return ""
+        try:
+            aware = not value or datetime.fromisoformat(value).utcoffset() is not None
+        except ValueError:
+            aware = False
+        if not aware:
             raise ValueError("请提供带时区的 ISO 交付时间。")
         return value
     if key == "writing_reference":
+        if isinstance(value,dict):
+            from .reference_layout import annotations
+            marks={k:v for k,v in value.items() if k!="path"}
+            annotations(marks)
+            path=extra_value(q,value.get("path"),secret)
+            return dict(marks,path=path)
         if not isinstance(value, str) or secret.search(value) or _remote(value):
             raise ValueError("请选择本地参考范文。")
         path = Path(value).expanduser().absolute()
@@ -258,8 +289,8 @@ def extra_value(q: dict, value: Any, secret) -> Any:
                 raise ValueError("规则依据须为本地文件，不接受网络地址。")
             path = Path(name).expanduser().absolute()
             if not _local_file(path) or not path.is_file() or path.suffix.lower() not in (
-                    ".doc", ".docx", ".pdf", ".md", ".txt", ".rtf", ".odt"):
-                raise ValueError("规则依据须为本地文档或 PDF 文件，可使用旧版 .doc。")
+                    ".doc", ".docx", ".pdf", ".md", ".txt", ".rtf", ".odt", ".htm", ".html"):
+                raise ValueError("规则依据须为本地文档、PDF 或 HTML 存档。仅作证据，不执行脚本。")
             result.append(str(path.resolve()))
         if len(set(result)) != len(result):
             raise ValueError("规则文件不可重复。")
@@ -273,9 +304,10 @@ def extra_value(q: dict, value: Any, secret) -> Any:
         if len({name.casefold() for name in values}) != len(values):
             raise ValueError("提交文件名不可重复。")
     if q.get("catalog") and values:
-        unknown = set(values) - set(registry.ids(q["catalog"]))
+        catalogs=[q["catalog"]]+([q["additional_catalog"]] if q.get("additional_catalog") else [])
+        unknown = set(values).difference(*(registry.ids(c) for c in catalogs))
         if unknown:
-            raise ValueError(f"未找到 {sorted(unknown)}，请查阅 mma capabilities {q['catalog']}。")
+            raise ValueError(f"未找到 {sorted(unknown)}，请查阅 mma capabilities {' 或 '.join(catalogs)}。")
     return values
 
 
@@ -331,8 +363,12 @@ def receipt(rows, answers, preset, rules, missing, history_info, errors=(), *, p
     fixed = {k:preset[k] for k in ("lang","mode","tex_engine") if preset and k in preset}
     if rules:
         fixed["official_rules"] = rules
+    if adaptive_default(answers):
+        fixed["research_protocol"] = "adaptive"
     origin = {q["key"]: q["origin"] for q in rows if q.get("origin")}
     origin.update({k:"contest_rule" for k in fixed})
+    if "research_protocol" in fixed:
+        origin["research_protocol"] = "derived"
     decisions = [
         "清洗前核对样本量、缺失机制与异常值。数据不足时先按许可处理。",
         "比较模型前确认假设、划分、指标和基准。验证失败时记录原因再调整。",
@@ -364,6 +400,11 @@ def conversation(doc):
     active = set(receipt["ask_next"])
     out = {k:doc[k] for k in ("ok", "ready", "confirmed", "answers", "errors", "missing", "next_action")}
     out["confirmation"] = {k:receipt[k] for k in ("ask_next", "active_group", "mode")}
+    if receipt["active_group"]=="figures_and_visualization" or (
+        "accepted_groups" in active and any(r["group"]=="figures_and_visualization" for r in receipt["review"])
+    ):
+        from .studio import menu
+        out["visual_choices"] = menu()
     fields = ("key", "label", "prompt", "choices", "choice_labels", "default",
               "gallery", "parameters", "dimensions", "example")
     out["questions"] = [{k:r[k] for k in fields if r.get(k) is not None}
@@ -379,6 +420,12 @@ def conversation(doc):
     for key in ("preflight","history_reuse","visual_warnings"):
         if receipt.get(key):
             out["confirmation"][key] = receipt[key]
+    info = out["confirmation"].get("preflight", {})
+    if len(info.get("attachments", {}).get("entries", [])) > 8:
+        info = dict(info)
+        info["attachments"] = {k:v for k,v in info["attachments"].items() if k != "entries"}
+        info["details"] = "完整附件清单见非摘要模式 preflight.attachments.entries"
+        out["confirmation"]["preflight"] = info
     if active and not doc["errors"] and set(r["key"] for r in out["questions"]) == active:
         out["next_action"] = "只询问本轮问题。保留已有选择，合并答复后再次校验。"
     return out
@@ -402,9 +449,11 @@ def write_local(target: Path, value):
 def save(ws: Path, raw: dict, report: dict):
     folder = ws / ".mh"
     answers = report["answers"]
+    if adaptive_default(answers):
+        answers = dict(answers, research_protocol="adaptive")
     receipt = report["confirmation"]
     write_local(folder / "intake.json", raw)
-    write_local(folder / "confirmed_plan.json", {"schema_version":2, "answers":answers, **receipt})
+    write_local(folder / "confirmed_plan.json", {"schema_version":2, "figure_review_version":1, "print_proof":True, "answers":answers, **receipt})
     lines = ["# 开工确认单", "", "| 选择 | 内容 | 来源 |", "|---|---|---|"]
     labels = {"explicit":"用户指定","recommended":"已接受推荐","history":"历史方案","contest_rule":"赛制要求",
               "derived":"根据已确认选项确定"}
@@ -429,8 +478,10 @@ def save(ws: Path, raw: dict, report: dict):
     write_local(folder / "confirmed_plan.md", "\n".join(lines)+"\n")
     figures = answers.get("figures") or {stem:{"variants":answers["figure_variants"],"types":answers["figure_types"]}
                                         for stem in answers.get("variant_targets",[])}
-    write_local(folder / "figure_plan.json", {"default_variants":1, "figures":figures})
-    writing = {k:answers.get(k) for k in ("writing_style","paper_sections","citation_style","writing_reference","template_mode")}
+    write_local(folder / "figure_plan.json", {"review_version":1, "print_proof":True, "default_variants":1, "figures":figures})
+    writing = {k:answers.get(k) for k in ("writing_style","decision_page","paper_sections","citation_style","writing_reference","template_mode")}
     writing.update(steps=[{"id":k,"check":v} for k,v in registry.WRITING_STEPS], rules=receipt["fixed"])
-    writing.update(writing_guidance(writing["writing_style"], writing["writing_reference"]))
+    expected=receipt.get("preflight",{}).get("writing_reference",{}).get("sha256")
+    writing.pop("writing_reference",None)
+    writing.update(writing_reference.read_for_project(answers,expected_hash=expected))
     write_local(folder / "writing_plan.json", writing)

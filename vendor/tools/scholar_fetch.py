@@ -111,6 +111,7 @@ def _http_request(url: str, *, body: Optional[dict] = None, headers: Optional[di
         _log(f"HTTP {method} failed (HTTPError {exc.code} · {label}); TLS verification remains enabled")
         return None
     except (urllib.error.URLError, OSError, ValueError) as exc:
+        _FAILURES.append((_source_label(url),0))
         _log(f"HTTP {method} failed ({type(exc).__name__}); TLS verification remains enabled")
         return None
 
@@ -214,16 +215,7 @@ def aminer_search(query: str, max_results: int = 10, sci_only: bool = False,
             _log(f"AMiner free search returned 0, retrying ({_retry + 2}/{_MAX_RETRIES})...")
             time.sleep(_RETRY_DELAY)
     
-    # 免费 API 3 次都失败时 fallback 到 qa/search（$0.008/次，也带重试）
-    if not results:
-        _has_chinese = bool(re.search(r'[\u4e00-\u9fff]', query))
-        if _has_chinese:
-            for _retry in range(2):  # qa/search 最多重试 2 次（要花钱）
-                results = _aminer_qa_search(query, max_results)
-                if results:
-                    break
-                time.sleep(_RETRY_DELAY)
-    
+    # A search-only project never implies permission to invoke a paid QA endpoint.
     # 用论文信息 API 补全完整作者列表（$0/次，只补前 5 篇）
     _enrich_count = min(len(results), 5)
     if _enrich_count > 0:
@@ -2018,6 +2010,44 @@ def _renumber_file(path: str, check: bool = False) -> int:
 # CLI 入口
 # ============================================================
 
+_SCOUT = ("crossref","openalex","dblp","semantic_scholar","arxiv","aminer")
+
+
+def scout_provider(name,query,limit):
+    """One public catalogue per isolated process. No paid fallback, no full-text download."""
+    _FAILURES.clear()
+    if name not in _SCOUT or not query.strip() or not 1<=limit<=20:
+        raise ValueError("Invalid catalogue request.")
+    if os.environ.get("MATHAGENT_OFFLINE","").strip().lower() in {"1","true","yes","on"}:
+        return {"items":[],"status":"offline"}
+    if name=="aminer" and not _AMINER_API_KEY:
+        return {"items":[],"status":"unconfigured"}
+    try:
+        if name=="arxiv":
+            import arxiv_fetch
+            from xml.etree import ElementTree as ET
+            xml=_http_get(arxiv_fetch._api_url("all:"+query,limit,0))
+            rows=[] if not xml else [arxiv_fetch._parse_entry(e) for e in
+                                     ET.fromstring(xml).findall("{http://www.w3.org/2005/Atom}entry")]
+            if any(r.get("title","").lower()=="error" for r in rows):
+                return {"status":"feed_error","items":[]}
+            for row in rows:
+                row["year"]=row.get("published","")[:4]
+                row["arxiv_id"]=row.get("id","")
+                row["source"]="arxiv"
+        else:
+            fn={"crossref":crossref_search,"openalex":openalex_search,"dblp":dblp_search,
+                "semantic_scholar":semantic_scholar_search,"aminer":_aminer_free_search}[name]
+            rows=fn(query,limit)
+        code=_FAILURES[0][1] if _FAILURES else None
+        status=("ok" if rows else "empty" if code is None else
+                "unavailable" if code==0 else "http_"+str(code))
+        return {"items":[{k:r[k] for k in ("title","authors","year","doi","arxiv_id","venue","source")
+                          if k in r} for r in rows[:limit] if r.get("title")],"status":status}
+    except Exception as exc:
+        return {"items":[],"status":"unavailable","error_type":type(exc).__name__}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="学术文献搜索与 BibTeX 获取工具（Semantic Scholar + CrossRef + DBLP + OpenAlex；中文检索词先查中文来源）",
@@ -2032,6 +2062,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     
+    sp_scout = subparsers.add_parser("scout-source",help="Fetch metadata from one approved catalogue for a dual search.")
+    sp_scout.add_argument("provider",choices=_SCOUT)
+    sp_scout.add_argument("--term",required=True)
+    sp_scout.add_argument("--max",type=int,default=5)
+
     # search: 搜索论文（返回元数据，不含 BibTeX）
     sp_search = subparsers.add_parser("search", help="搜索论文（返回元数据）")
     sp_search.add_argument("query", help="搜索关键词或论文标题")
@@ -2067,6 +2102,10 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     _FAILURES.clear()
     
+    if args.command == "scout-source":
+        print(json.dumps(scout_provider(args.provider,args.term,args.max),ensure_ascii=False))
+        return 0
+
     if args.command == "search":
         if _has_cjk(args.query):
             # 中文检索词：和 bibtex 命令一样先查中文来源（11-13 以前这里不分中英文都先问 Semantic Scholar）

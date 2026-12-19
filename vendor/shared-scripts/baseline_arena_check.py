@@ -93,6 +93,21 @@ def evaluate_baseline_arena(ws: Path) -> dict[str, Any]:
                 else:
                     global_exempt = False
                     exempt_subs.discard(key)
+            # Only the registered design gate can accept non-comparative evidence.
+            source = ws / "MODEL_DESIGN.json"
+            if source.is_file() and not source.is_symlink():
+                designs = json.loads(source.read_text(encoding="utf-8-sig"))
+                for key, row in designs.items():
+                    plan = answers.get("subproblem_plans", {}).get(key,{})
+                    if not (answers.get("research_protocol")=="adaptive" or plan.get("paradigm")):
+                        continue
+                    global_exempt = False
+                    declared_subs.add(key)
+                    if row.get("comparison") or plan.get("baseline",answers.get("baseline_strategy")) in (
+                            "strict_arena", "multi_candidate_arena"):
+                        exempt_subs.discard(key)
+                    else:
+                        exempt_subs.add(key)
 
     if global_exempt:
         return {

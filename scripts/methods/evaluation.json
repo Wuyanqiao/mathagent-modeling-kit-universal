@@ -1,0 +1,827 @@
+[
+  {
+    "id": "eval_ewm",
+    "subdomain": "objective_weight",
+    "name": "熵权法 (EWM)",
+    "en": "Entropy Weight Method",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "客观赋权",
+      "指标信息量",
+      "综合评分",
+      "entropy weight",
+      "指标权重"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_game_weight",
+      "eval_topsis"
+    ],
+    "data_requirements": {
+      "min_n": 5,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "bump",
+    "diagnostic_refs": [
+      "decision_analysis.evaluate"
+    ],
+    "knowledge": {
+      "essence": "衡量各列相对均匀分布的离散程度",
+      "applicability": "指标同向化后非负，确有以区分力分配权重的理由",
+      "exclusions": "价值重要性来自法规、底线或决策方偏好",
+      "formula": "g_j=Σ_i p_ij ln(n p_ij)/ln n，w_j=g_j/Σg",
+      "derivation": "将每列转为对象份额，按与均匀份额的相对熵分配非负质量",
+      "estimation": "明确零值、平移和方向，公布归一化前后份额",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.entropy_weights",
+        "scope": "原份额或逐列极差口径须明确，常量列不给区分权"
+      },
+      "selection_validation": "比较原份额、极差和固定标尺，逐对象删除复核排序",
+      "strong_baseline": "等权并按概念分组去重的加权和",
+      "diagnostics": "查单极值主导、同源列、近常量和权重翻转",
+      "failure_conditions": "所有列无离散度或噪声最大的列获得最高重要性",
+      "improvement": "先设价值约束，再将区分力作为次级信息",
+      "visualization": "显示更换标尺或删除极端对象后权重名次变动",
+      "writing": "只称样本区分力，单列价值取舍另给依据",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_ewm",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_critic",
+    "subdomain": "objective_weight",
+    "name": "CRITIC 客观赋权法",
+    "en": "CRITIC Objective Weighting",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "指标相关性",
+      "对比强度与冲突性",
+      "消除共线性重复计权",
+      "critic",
+      "objective weight"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_game_weight",
+      "eval_topsis"
+    ],
+    "data_requirements": {
+      "min_n": 6,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "corr",
+    "diagnostic_refs": [
+      "decision_analysis.evaluate"
+    ],
+    "knowledge": {
+      "essence": "同时度量指标的变化幅度和与其他指标的线性冲突",
+      "applicability": "指标可比较且有足够独立对象估相关",
+      "exclusions": "把同源反向编码误当两种独立评价维度",
+      "formula": "C_j = sigma_j * sum_k (1 - r_jk),  w_j = C_j / sum C",
+      "derivation": "对每个变动列累加一减相关系数，以标准差加权后归一",
+      "estimation": "统一效益成本方向，单列变动情形须显式标记",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.critic_weights",
+        "scope": "极差同向化后的样本标准差与相关冲突，剔除常量信号"
+      },
+      "selection_validation": "比较分组等权、秩相关替换与删列后的稳定性",
+      "strong_baseline": "按来源分组的等权及熵权",
+      "diagnostics": "看相关矩阵、重复构造、单列与全列重合",
+      "failure_conditions": "所有有效列完全同向共线或相关由个别异常点决定",
+      "improvement": "按潜在概念聚合高相关块，再寻求价值约束",
+      "visualization": "以来源排序展示冲突矩阵和边际信息量",
+      "writing": "明确线性冲突的定义，不能将统计互补解释成决策优先",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_critic",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_ahp",
+    "subdomain": "subjective_weight",
+    "name": "层次分析法 (AHP)",
+    "en": "Analytic Hierarchy Process",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "专家打分",
+      "层次结构",
+      "主观权重",
+      "定性定量结合",
+      "ahp",
+      "hierarchy"
+    ],
+    "baseline_pair": "eval_ahp",
+    "upgrade_paths": [
+      "eval_game_weight",
+      "eval_bwm"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "heatmap",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "从成对比例恢复相对优先权",
+      "applicability": "有来源可追溯的直接成对判断",
+      "exclusions": "没有调查数据却拟造专家判断",
+      "formula": "Aw=λ_max w，CI=(λ_max−n)/(n−1)，RI>0 时 CR=CI/RI",
+      "derivation": "完全一致时 a_ij=w_i/w_j，矩阵秩一且主根等于阶数，偏离量衡量循环矛盾",
+      "estimation": "逐受访者建立互反矩阵，写明多人的相对尺度和合并顺序",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.ahp_weights",
+        "scope": "单层正互反矩阵主特征向量，限有随机一致性指标的阶数"
+      },
+      "selection_validation": "扰动判断和撤去单一判断来源，复核层级合成名次",
+      "strong_baseline": "行几何均值与等权敏感性对照",
+      "diagnostics": "查对角线、互反性、三角循环、CR 及其参考表",
+      "failure_conditions": "冲突严重且无法回访，或判断来源不可核对",
+      "improvement": "补采最矛盾比较，转区间权重并报告决策稳定区间",
+      "visualization": "标成对判断与权重比的最大偏离位置",
+      "writing": "一致性是内部协调程度，不能据此证明偏好真实或普适",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_ahp",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_game_weight",
+    "subdomain": "combined_weight",
+    "name": "组合赋权（Gram 方程非负最小二乘）",
+    "en": "Combined weighting by nonnegative Gram least squares",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "主客观结合",
+      "组合赋权",
+      "AHP+熵权+CRITIC",
+      "消除单一赋权偏差",
+      "combined weight",
+      "game weighting"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_topsis",
+      "eval_vikor"
+    ],
+    "data_requirements": {
+      "min_n": 5,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "parallel",
+    "diagnostic_refs": [
+      "decision_analysis.evaluate"
+    ],
+    "knowledge": {
+      "essence": "在多个权重向量的张成空间内折中不同来源",
+      "applicability": "有多个已说明来源、同序同向的权重向量",
+      "exclusions": "来源只是同一指标重复变换，或需有公理证明的公平分摊",
+      "formula": "G=WWᵀ，a=argmin_{u≥0} ‖Gu−diag G‖²，w=Wᵀa/Σa",
+      "derivation": "令组合向量对各来源的投影尽量匹配来源自投影，形成 Gram 残差，求解后另作归一",
+      "estimation": "各权重行先归一，同一来源合并，报告归一前系数",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.game_combine_weights",
+        "scope": "组合赋权仅解非负最小二乘后归一，未构造博弈均衡"
+      },
+      "selection_validation": "逐来源删除后重算，并比较直接平均与单一来源区间",
+      "strong_baseline": "等份组合与按独立可靠性设定的固定组合",
+      "diagnostics": "查原权重矩阵秩、Gram 残差、归一前后目标差",
+      "failure_conditions": "系数不唯一或复制一个来源就改变首选",
+      "improvement": "限定来源总权重或用最坏后悔重新定目标",
+      "visualization": "对齐各来源、组合和删来源后的权重剖面",
+      "writing": "写明优化问题和归一顺序，不能推称纳什均衡",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_game_weight",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_topsis",
+    "subdomain": "ranking",
+    "name": "加权 TOPSIS 逼近理想解排序",
+    "en": "Weighted TOPSIS Ranking",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "综合评价",
+      "多方案排序",
+      "区域发展排名",
+      "优劣距离",
+      "topsis",
+      "ranking",
+      "evaluation"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_game_weight",
+      "eval_vikor"
+    ],
+    "data_requirements": {
+      "min_n": 4,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "sensitivity",
+    "diagnostic_refs": [
+      "decision_analysis.evaluate"
+    ],
+    "knowledge": {
+      "essence": "以到正负理想点的相对距离排折中顺序",
+      "applicability": "可补偿偏好与给定距离度量有意义",
+      "exclusions": "硬门槛可被高分抵消或跨期理想点漂移未处理",
+      "formula": "C_i = D_i^- / (D_i^+ + D_i^-)",
+      "derivation": "在同向加权坐标构造双理想点，分别算欧氏距离，用负理想距离占两距离之和的比例",
+      "estimation": "固定参照集、方向、量尺和权重，辨明权重进坐标还是平方和",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.topsis_score",
+        "scope": "此入口用极差和列乘权。需保留给定标尺与中间舍入时改用评价审计"
+      },
+      "selection_validation": "核删对象、删同源列、原单位转换、舍入及权重切换",
+      "strong_baseline": "固定外部目标的价值函数及 Pareto 支配核验",
+      "diagnostics": "查零分母、近并列、排名反转与首位裕量",
+      "failure_conditions": "双理想点重合或极小合理扰动令冠军改变",
+      "improvement": "增加底线筛选或约束权重，给稳定集合",
+      "visualization": "标首位得分差跨零处和造成翻转的原始对象",
+      "writing": "报告前两名差及稳定范围，不把样本相对名次写成绝对水平",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_topsis",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_gra",
+    "subdomain": "ranking",
+    "name": "灰色关联分析 (GRA)",
+    "en": "Grey Relational Analysis",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "因素关联度",
+      "小样本多指标排序",
+      "曲线几何相似性",
+      "grey relational",
+      "gra"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_topsis",
+      "eval_game_weight"
+    ],
+    "data_requirements": {
+      "min_n": 4,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "heatmap",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "将到参照序列的逐点差异变成相似度后聚合",
+      "applicability": "参照有明确含义且各位置可比",
+      "exclusions": "把无序对象的任意排列当时间序列或解释为因果",
+      "formula": "xi_ij = (Delta_min + rho Delta_max)/(Delta_ij + rho Delta_max)",
+      "derivation": "计算全表极差界，用随差值单调递减的关联系数缩放再加权",
+      "estimation": "冻结参照、权重和分辨系数，明确无量纲处理",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.gra_score",
+        "scope": "极差同向化，列最大为参照，分辨系数由用户给定"
+      },
+      "selection_validation": "扫分辨系数并更换可达参照，对照按绝对偏差排序",
+      "strong_baseline": "加权绝对距离与固定目标 TOPSIS",
+      "diagnostics": "看全局最大差是否被单点控制，各项系数是否饱和",
+      "failure_conditions": "所有差均为零或排序只在单个分辨系数成立",
+      "improvement": "换物理目标区间，按不同工况比较",
+      "visualization": "对齐各对象逐项偏差、关联度及决定排名的指标",
+      "writing": "称接近特定参考的程度，注明参考点能否同时达到",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_gra",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_fuzzy",
+    "subdomain": "fuzzy_eval",
+    "name": "模糊综合评价 (FCE)",
+    "en": "Fuzzy Comprehensive Evaluation",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "定性等级评价",
+      "满意度",
+      "风险等级",
+      "隶属度函数",
+      "fuzzy evaluation"
+    ],
+    "baseline_pair": "eval_ahp",
+    "upgrade_paths": [
+      "eval_game_weight",
+      "eval_topsis"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "heatmap",
+    "diagnostic_refs": [
+      "decision_analysis.prototypes"
+    ],
+    "knowledge": {
+      "essence": "在等级集合上合成带模糊边界的判断",
+      "applicability": "等级有清楚定义，给出隶属关系或独立评价来源",
+      "exclusions": "等级函数只为复现预定名次而事后指定",
+      "formula": "B_j=Σ_i w_i R_ij 或 B_j=max_i min(w_i,R_ij)",
+      "derivation": "把每个准则映到共同等级轴，逐级应用选定合成运算，核对是否保持质量",
+      "estimation": "用独立标定点确定隶属曲线与转折宽度，逐层核权重",
+      "solver": {
+        "tier": "T1",
+        "entry": "decision_analysis.rating_tree",
+        "scope": "分层加权或最大最小合成，区分投票份额和非互斥隶属"
+      },
+      "selection_validation": "更换合成规则与阈值并检验跨级边界",
+      "strong_baseline": "直接票份额与固定等级原型距离",
+      "diagnostics": "查重叠隶属、并列最高级和同源叶节点",
+      "failure_conditions": "将非互斥隶属当作概率，或中间层反复归一偷改规则",
+      "improvement": "以不确定区间保留多个候选等级",
+      "visualization": "展示各层对等级的支持和竞争等级差额",
+      "writing": "报告完整等级向量和合成方式，说明为何可取最大隶属",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_fuzzy",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_rsr",
+    "subdomain": "ranking",
+    "name": "秩和比综合评价与分档 (RSR)",
+    "en": "Rank-Sum Ratio (RSR)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "分档分级",
+      "非参数排名",
+      "抗异常值评价",
+      "rsr",
+      "tiering"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_topsis"
+    ],
+    "data_requirements": {
+      "min_n": 5,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "bump",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "用秩替换原始量以减弱极端值影响",
+      "applicability": "次序可靠而具体差距不可比",
+      "exclusions": "量值差异和阈值代价本身是研究目标",
+      "formula": "RSR_i=Σ_j w_j R_ij/n，Σ_j w_j=1",
+      "derivation": "先统一方向，再对每列并列取中秩，聚合后按样本量缩放",
+      "estimation": "声明方向、权重、并列规则和绘图位次公式",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.rsr_rank",
+        "scope": "加权平均秩除对象数，给绘图 Probit 值，不自动回归分档"
+      },
+      "selection_validation": "删对象重排，比较秩法与保留原量级的评分",
+      "strong_baseline": "等权秩和与原单位目标距离",
+      "diagnostics": "看并列块、离群点及相邻位次的实际差距",
+      "failure_conditions": "大量并列令排序不唯一，或分档对少数对象敏感",
+      "improvement": "保留等级区间，用独立标准确定分档",
+      "visualization": "原量与位次口径交叉，注明最大数值损失",
+      "writing": "说明秩分数的分母与 Probit 仅作描述的用途",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_rsr",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_dea_ccr",
+    "subdomain": "efficiency",
+    "name": "数据包络分析 (DEA-CCR / BCC)",
+    "en": "Data Envelopment Analysis (DEA)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "投入产出效率",
+      "医院/高校/区域效率",
+      "无权重主观设定",
+      "dea",
+      "efficiency"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_sbm_malmquist"
+    ],
+    "data_requirements": {
+      "min_n": 8,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "scatter",
+    "diagnostic_refs": [
+      "linear_proofs.recover"
+    ],
+    "knowledge": {
+      "essence": "估计在给定产出下可同比例收缩的投入",
+      "applicability": "对象同类，投入产出方向和规模报酬假设可说明",
+      "exclusions": "工艺不同或把坏产出直接当好产出",
+      "formula": "min θ，Xλ≤θx₀，Yλ≥y₀，λ≥0，BCC 加 Σλ=1",
+      "derivation": "以参照对象非负组合构造可达集，压缩目标投入至边界，再固定径向值查松弛",
+      "estimation": "估计前界定决策单元、投入产出单位和规模假设，防维度淹没样本",
+      "solver": {
+        "tier": "T1",
+        "entry": "eval_weights.dea_ccr_efficiency",
+        "scope": "投入导向 CCR 或 BCC，第二阶段核非径向剩余松弛"
+      },
+      "selection_validation": "比较 CCR 与 BCC、逐个去掉前沿单位，用低维 LP 双证",
+      "strong_baseline": "单产投入效率和同口径可变规模前沿",
+      "diagnostics": "查原对偶差、正松弛、参考权重与单位变换",
+      "failure_conditions": "径向值一仍有正松弛却称强有效，或大量对象均在前沿",
+      "improvement": "按技术类型分组，区分规模影响与管理改进",
+      "visualization": "对应前沿投影、可缩减方向和剩余松弛",
+      "writing": "列原单位改进量和参照组合，说明相对有效性只在当前集合成立",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_dea_ccr",
+        "checks": [
+          "tests/test_rating_rules.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_sbm_malmquist",
+    "subdomain": "efficiency",
+    "name": "非期望产出 SBM-DEA 与 Malmquist 指数",
+    "en": "Undesirable-Output SBM & Malmquist TFP",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "绿色全要素生产率",
+      "碳排放非期望产出",
+      "动态效率分解",
+      "sbm",
+      "malmquist",
+      "green efficiency"
+    ],
+    "baseline_pair": "eval_dea_ccr",
+    "upgrade_paths": [
+      "gs_moran",
+      "cs_twfe"
+    ],
+    "data_requirements": {
+      "min_n": 12,
+      "requires_time_index": false,
+      "requires_panel": true,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "waterfall",
+    "diagnostic_refs": [
+      "eval_weights.dea_ccr_efficiency"
+    ],
+    "knowledge": {
+      "essence": "把分量松弛或跨期前沿移动纳入绩效分析",
+      "applicability": "同批对象跨期可比且技术集合可定义",
+      "exclusions": "不同产出口径未桥接，或坏产出没有可处置性假设",
+      "formula": "M²=[D_t(z₁)/D_t(z₀)]·[D_{t+1}(z₁)/D_{t+1}(z₀)]，D 为同方向产出距离",
+      "derivation": "在两个时期分别构造技术集，用各自技术评价两期观测，取两个增长比的几何平均",
+      "estimation": "明确方向与报酬、零值处理和污染处置限制，若用 SBM 另列分量松弛目标",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只可复算径向静态效率作对照，坏产出可处置性和跨期距离须另建"
+      },
+      "selection_validation": "逐项核四个距离的定义域，在技术前沿不变时检验退化",
+      "strong_baseline": "同口径分期径向 DEA 和固定技术集下的变化",
+      "diagnostics": "查跨期不可行、价格变化与产出组成改变",
+      "failure_conditions": "混用距离倒数导致改善方向倒置或跨期不可行被补零",
+      "improvement": "构造共同前沿并与逐期前沿交叉核对",
+      "visualization": "分解效率变化和技术变动的对数贡献，另标不可比时期",
+      "writing": "区分静态松弛指标与跨期生产率指数，逐项列方向和基期",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_sbm_malmquist",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "eval_pca_factor",
+    "subdomain": "dimension_reduction",
+    "name": "主成分 / 因子分析综合指数",
+    "en": "PCA / Factor Composite Index",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "高维指标降维",
+      "消除多重共线性",
+      "综合得分",
+      "pca",
+      "factor analysis"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "eval_topsis",
+      "ml_shap"
+    ],
+    "data_requirements": {
+      "min_n": 20,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "pca",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "在给定度量下找保留方差最大的正交子空间",
+      "applicability": "连续特征有共同变化且量尺可解释",
+      "exclusions": "以最大方差直接代表社会价值或固定好坏方向",
+      "formula": "S v_k=λ_k v_k，Z=XV_k，X̂=ZV_kᵀ",
+      "derivation": "在单位向量上最大化投影方差，拉格朗日条件给协方差特征对，依次取正交方向",
+      "estimation": "用开发样本中心尺度，定截断维数和符号锚，检查近重根",
+      "solver": {
+        "tier": "T1",
+        "entry": "multivariate.components",
+        "scope": "主成分与载荷重构，可旋转。公因子误差模型与价值权重另定"
+      },
+      "selection_validation": "比较不同维数的样本外重构损失与每一原指标的保留率",
+      "strong_baseline": "原尺度分组指标与截断奇异值分解",
+      "diagnostics": "查特征间冗余、近等根子空间、旋转与符号翻转",
+      "failure_conditions": "关键小方差指标被丢失或把载荷当因果系数",
+      "improvement": "用独立结果验证综合指数，必要时保留关键指标作硬约束",
+      "visualization": "分开显示对象投影、载荷方向和二维未解释份额",
+      "writing": "报告每个指标的保留信息，解释指数方向和业务解释依据",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_pca_factor",
+        "checks": [
+          "tests/test_multivariate.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "eval_vikor",
+    "subdomain": "ranking",
+    "name": "VIKOR 折中多准则决策",
+    "en": "VIKOR Compromise Ranking",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "冲突目标折中",
+      "群体效用与个体遗憾",
+      "方案优选",
+      "vikor",
+      "compromise"
+    ],
+    "baseline_pair": "eval_topsis",
+    "upgrade_paths": [
+      "eval_game_weight"
+    ],
+    "data_requirements": {
+      "min_n": 4,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "pareto_front",
+    "diagnostic_refs": [
+      "eval_weights.cross_method_rank_consistency",
+      "frontier.preference_intervals"
+    ],
+    "knowledge": {
+      "essence": "在平均损失与最坏单项损失之间折中",
+      "applicability": "决策者需兼顾整体和最大遗憾",
+      "exclusions": "否决条件不允许被其他指标补偿",
+      "formula": "Q_i=v(S_i−S_min)/ΔS+(1−v)(R_i−R_min)/ΔR",
+      "derivation": "先求每项到最佳的标准化加权损失，分别取和与最大，归一后按 v 混合",
+      "estimation": "约定理想端点、零极差规则和折中偏好",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅核外部所得次序。须实现群体效用、个体遗憾与妥协条件"
+      },
+      "selection_validation": "扫描 v 和删对象，共同核优势差与稳定条件",
+      "strong_baseline": "最小最大遗憾与加权总损失两个端点",
+      "diagnostics": "定位最遗憾指标和临界权重，查归一化分母",
+      "failure_conditions": "无可接受优势仍唯一推荐或极差为零未处理",
+      "improvement": "报告妥协集合并增加底线约束",
+      "visualization": "展示总损失和最坏损失上的支持区间",
+      "writing": "说明折中系数来源与推荐集合，列首位不唯一的条件",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_vikor",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "eval_electre",
+    "subdomain": "outranking",
+    "name": "ELECTRE / PROMETHEE 级别高于关系决策",
+    "en": "PROMETHEE Outranking Decision",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "非完全补偿准则",
+      "环保否决项",
+      "偏好函数",
+      "promethee",
+      "electre"
+    ],
+    "baseline_pair": "eval_topsis",
+    "upgrade_paths": [
+      "eval_vikor"
+    ],
+    "data_requirements": {
+      "min_n": 4,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "network",
+    "diagnostic_refs": [
+      "eval_weights.cross_method_rank_consistency"
+    ],
+    "knowledge": {
+      "essence": "用逐对证据表达超越与不可比",
+      "applicability": "指标有无差异、偏好和否决阈值",
+      "exclusions": "只掌握总分，无法支持阈值或区分不可比",
+      "formula": "π(a,b)=Σ w_j P_j(a,b)，φ(a)=Σ_{b≠a}[π(a,b)−π(b,a)]/(n−1)",
+      "derivation": "逐对将差额映至偏好强度，净流量合成适用于 PROMETHEE II。ELECTRE 需另构一致与否决关系",
+      "estimation": "依据误差与决策底线标定阈值，固定方向与单位",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅可核完成排序的部分，偏好函数、否决和不可比关系须另写"
+      },
+      "selection_validation": "改变阈值重构关系图，检查环、不可比及反转",
+      "strong_baseline": "支配偏序与不含否决的固定加权和",
+      "diagnostics": "查边的支持来源、不可比率和否决触发频度",
+      "failure_conditions": "不同规则混算或把不可比强制补成并列",
+      "improvement": "保留部分序并标出需新信息才能区分的对",
+      "visualization": "按超越方向标示争议边与否决来源，区分缺边与无差别",
+      "writing": "准确写明超越族和具体版本，净流量不能代替否决判据",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_electre",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "eval_bwm",
+    "subdomain": "subjective_weight",
+    "name": "最优最劣法 (BWM) 主观赋权",
+    "en": "Best-Worst Method (BWM)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "减少成对比较次数",
+      "高一致性专家赋权",
+      "bwm",
+      "best worst"
+    ],
+    "baseline_pair": "eval_ahp",
+    "upgrade_paths": [
+      "eval_game_weight"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "dumbbell",
+    "diagnostic_refs": [
+      "comparison.constraints",
+      "allocation.audit_linear"
+    ],
+    "knowledge": {
+      "essence": "用最好相对其余、其余相对最差两组判断恢复相对权重",
+      "applicability": "决策者能稳定指出两端并给比例",
+      "exclusions": "不存在共同最优最差或比例量尺没有意义",
+      "formula": "min ξ，−ξ≤w_B−a_Bj w_j≤ξ，−ξ≤w_j−a_jW w_W≤ξ，Σw=1，w≥0",
+      "derivation": "以最大线性偏差为辅助变量，把两组绝对残差展开成双边线性行",
+      "estimation": "采集两端的独立判断，核对共同端点比较是否一致",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只可复核给定约束残差，须另建最好最差比较模型"
+      },
+      "selection_validation": "最优值固定后分别求各权重上下界，并扰动最矛盾判断",
+      "strong_baseline": "成对比较几何均值与等权参照",
+      "diagnostics": "查端点比例乘积、最坏残差和可识别区间",
+      "failure_conditions": "把线性偏差当比率偏差，或判断本身相互矛盾",
+      "improvement": "用区间判断给可行权重集，检验决策是否稳健",
+      "visualization": "各权重最小和最大可行值及导致分歧的比较项",
+      "writing": "说明本式是线性版本，不直接沿用比值版本的一致性阈值",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/evaluation.json#eval_bwm",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  }
+]

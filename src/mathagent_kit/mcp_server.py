@@ -93,12 +93,21 @@ def _build_intake_properties() -> dict[str, Any]:
         ]
 
         prop: dict[str, Any]
-        if key == "subproblem_plans":
+        if key == "contest_context":
+            prop = {"type": "object", "additionalProperties":False, "properties":{
+                "mode":{"enum":["practice","research","official"]},
+                "year":{"type":["integer","string"]},
+                "rules":{"type":"array","items":{"type":"object"}},
+                **{k:{"type":"string"} for k in ("division","language","team","problem")},
+                **{k:{"type":"boolean"} for k in ("ai_used","independent_work","independent_review","human_verified")}}}
+        elif key == "subproblem_plans":
             prop = dict(registry.SUBPROBLEM_SCHEMA)
         elif key == "figures":
             prop = dict(visual.FIGURES_SCHEMA)
         elif qtype == "boolean":
             prop = {"type": "boolean"}
+        elif qtype == "object" and "schema" in q:
+            prop = dict(q["schema"])
         elif qtype == "object":
             prop = {"type": "object", "additionalProperties": False,
                     "properties": {dim: {"type": "string", "enum": values}
@@ -380,7 +389,11 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "workspace": {"type": "string", "description": "Pass the project path to apply its literature permissions."},
                 "query": {"type": "string", "description": "Search query, paper title, or DOI"},
-                "mode": {"type": "string", "default": "bibtex", "enum": ["search", "bibtex", "bibtex-doi", "arxiv"]},
+                "mode": {"type": "string", "default": "bibtex", "enum": ["search", "bibtex", "bibtex-doi", "arxiv", "scout"]},
+                "domain_query":{"type":"string","description":"For scout, use query for mathematical structure and domain_query for domain mechanism. Only public terms."},
+                "question":{"type":"string","pattern":"^q[1-9][0-9]*$"},
+                "providers":{"type":"array","uniqueItems":True,"items":{"enum":["openalex","crossref","semantic_scholar","arxiv","dblp","aminer"]}},
+                "refresh":{"type":"boolean"},
                 "max_results": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20},
             },
             "required": ["query"],
@@ -412,13 +425,15 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "compile_paper",
-        "description": "Compile the workspace LaTeX competition paper (paper/main.tex -> paper/main.pdf) using auto-detected XeLaTeX/PDFLaTeX + BibTeX.",
+        "description": "Compile the workspace LaTeX competition paper (paper/main.tex -> paper/main.pdf) with BibTeX/Biber. Pass async_mode=true then poll manage_execution build_status using job_id.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
                 "main": {"type": "string", "default": "paper/main.tex"},
-                "engine": {"type": "string", "enum": ["xelatex", "pdflatex"]},
+                "engine": {"type": "string", "enum": ["xelatex", "pdflatex", "lualatex"]},
+                "async_mode": {"type": "boolean", "default": False},
+                "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 7200},
             },
             "required": ["workspace"],
         },
@@ -446,6 +461,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
                 "stage": {"type": "string", "enum": ["analysis", "modeling", "code", "figures", "writing", "compile", "all"]},
+                "sync_utils": {"type": "boolean", "default": False},
             },
             "required": ["workspace", "stage"],
         },
@@ -470,18 +486,21 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "review_start",
-        "description": "Start an asynchronous external LLM review job (avoids MCP timeout on long competition papers). Poll with review_status.",
+        "description": "Start a review. For an approved anonymous packet pass blind only, poll review_status, then collect via blind_review.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "workspace": {"type": "string", "description": "Pass the project path to apply its reviewer permissions."},
-                "prompt": {"type": "string", "description": "Review prompt or paper draft content"},
+                "blind": {"type":"object","properties":{"id":{"type":"string"},"reviewer":{"type":"string"},
+                    "digest":{"type":"string"},"consent":{"type":"boolean"}},
+                    "required":["id","reviewer","digest","consent"],"additionalProperties":False},
+                "prompt": {"type": "string", "description": "Review prompt for ordinary text review"},
                 "system": {"type": "string", "default": "", "description": "Optional reviewer system role"},
                 "thread_file": {"type": "string", "default": "", "description": "Optional multi-round conversation JSON path"},
                 "review_doc": {"type": "string", "default": "", "description": "Optional AUTO_REVIEW.md path to annotate reviewer provenance"},
                 "timeout": {"type": "integer", "description": "Optional timeout seconds (defaults to config.toml [reviewer].timeout_seconds)"},
             },
-            "required": ["prompt"],
+            "required": ["workspace"],
         },
     },
     {
@@ -602,11 +621,15 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "recommend_modeling_methods",
-        "description": "Precision mathematical modeling router over 96 offline HMML-Lite methods + 32 verified pure-Python algorithms: browse compact L1 catalog (`mode='catalog'`), filter by 6 structured facets (`task_family`, `decision_type`, `objective_count`, `uncertainty_mode`, `data_structure`, `sample_size`) + hybrid BM25 (`mode='recommend'|'search'`), fetch full method card + live API contract (`mode='get'`), or inspect any algorithm's reflected signature, return_keys, pitfalls & runnable snippet (`mode='algorithm_spec'`).",
+        "description": "Offline mathematical routing (96 methods). Use recommend/search for structure, conditions, counterexamples and T1 bounded solver, T2 calibrated template or T3 diagnostics only. Use get for a full card, catalog to browse, laboratory for replay operators and algorithm_spec for a qualified callable.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "mode": {"type": "string", "default": "recommend", "enum": ["recommend", "search", "get", "catalog", "algorithms", "algorithm_spec"]},
+                "mode": {"type": "string", "default": "recommend", "enum": ["recommend", "search", "get", "catalog", "algorithms", "algorithm_spec", "topic_triage", "laboratory"]},
+                "topics":{"type":"array","items":{"type":"object"},"description":"List id, description, data, platform, 0–4 cleanup_risk, barrier, explanation, visual and testability. See topic_triage catalogue."},
+                "goal":{"type":"string","description":"completion, depth, communication, 保奖, 国一 or O奖"},
+                "team":{"type":"object","description":"0–4 strengths: mechanism, optimization, statistics, writing"},
+                "hours":{"type":"number"},
                 "query": {"type": "string", "default": "", "description": "Chinese or English modeling goal/problem description"},
                 "domain": {"type": "string", "default": "", "description": "Optional domain filter: optimization | forecasting | evaluation | mechanism | causal_stats | ml_explainable | graph_spatial | game_uncertainty"},
                 "task_family": {"type": "string", "default": "", "description": "Structured facet 1: optimization | forecasting | evaluation | mechanism | causal_stats | ml_explainable | graph_spatial | game_uncertainty"},
@@ -619,7 +642,7 @@ TOOLS: list[dict[str, Any]] = [
                 "algo_ref": {"type": "string", "default": "", "description": "Algorithm name or module.fn when mode='algorithm_spec', e.g. 'dea_ccr_efficiency'"},
                 "role_tier": {"type": "string", "enum": ["baseline", "primary", "advanced"]},
                 "workspace": {"type": "string", "default": "", "description": "Optional workspace path to read DATA_PROFILE.json for small-sample/missingness pre-risk flags"},
-                "data_profile": {"type": "object", "description": "Optional inline data profile dict (e.g. {'n_rows': 25})"},
+                "data_profile": {"type": "object", "description": "get: local_pages + workspace, optional excluded_families. n_rows, files, boolean conditions: regular_time, common_treatment_date, independent_inputs, positive_series, observed_labels, panel_ids, exchangeable_scores, single_depot"},
                 "limit": {"type": "integer", "default": 3, "minimum": 1, "maximum": 40},
             },
         },
@@ -670,7 +693,7 @@ TOOLS: list[dict[str, Any]] = [
                 "workspace": {"type": "string", "description": "Absolute path to competition workspace directory"},
                 "action": {"type": "string", "default": "list", "enum": ["list", "log", "compare", "promote", "check_arena"]},
                 "subproblem": {"type": "string", "default": "", "description": "Subproblem ID, e.g. 'q1', 'q2'"},
-                "model_role": {"type": "string", "default": "candidate", "enum": ["baseline", "candidate", "improved", "final", "ablation", "sensitivity"]},
+                "model_role": {"type": "string", "default": "candidate", "enum": list(experiments._VALID_ROLES)},
                 "method_id": {"type": "string", "default": ""},
                 "metrics": {"type": "object", "description": "Quantitative metrics dict (required when action='log')"},
                 "code_file": {"type": "string", "default": ""},
@@ -711,6 +734,39 @@ def _text_block(obj: Any) -> dict[str, Any]:
 def _compact_text_block(obj: Any) -> dict[str, Any]:
     txt = obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
     return {"type": "text", "text": txt}
+
+
+def _page_studies(result, page=1):
+    """Bound long evidence lists in chat. The plan binds every original row."""
+    if type(page) is not int or page < 1:
+        return {"ok":False,"error":"evidence_page 从 1 开始。"}
+    pages = {}
+    for idea in result.get("inventions", ()):
+        data = idea["evidence"]
+        for field, rows in list(data.items()):
+            if not isinstance(rows, list) or not rows:
+                continue
+            page_bytes = 12000
+            sizes = [len(json.dumps(r, ensure_ascii=False).encode("utf-8"))+1 for r in rows]
+            if sum(sizes) <= page_bytes:
+                continue
+            bounds, used = [0], 0
+            for i, size in enumerate(sizes):
+                if used and used + size > page_bytes:
+                    bounds.append(i)
+                    used = 0
+                used += size
+            bounds.append(len(rows))
+            a, z = (bounds[page-1:page+1] if page < len(bounds) else (len(rows), len(rows)))
+            data[field] = rows[a:z]
+            pages[idea["id"]+"."+field] = dict(total=len(rows),pages=len(bounds)-1,start=a,stop=z)
+    if pages:
+        result["evidence_pages"] = dict(page=page,fields=pages,
+            next="长列表已分页，start 从零起、stop 不含。保持咨询输入不变，递增 payload.evidence_page。"
+                 "本地 CLI 和 author.draw 的 sheet.studies 保留全部明细，不可用单页重算总体。")
+    if page > max((v["pages"] for v in pages.values()), default=1):
+        return {"ok":False,"error":"evidence_page 超出当前明细页数。"}
+    return result
 
 
 def _compact_intake_response(doc: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
@@ -790,6 +846,17 @@ def _image_block(img_path: Path) -> dict[str, Any] | None:
 
 
 def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    result,error=_invoke_tool(name,args)
+    if not error and args.get("workspace"):
+        from . import ai_usage
+        try:
+            ai_usage.observe(args["workspace"],"mcp",name,args.get("action",""))
+        except (ValueError,OSError,TypeError,AttributeError,KeyError):
+            result.append(_text_block({"warning":"本次工具已执行，AI 使用记录未能保存。请手工补记并检查原文件，不要重复运行。"}))
+    return result,error
+
+
+def _invoke_tool(name, args):
     if name in ("manage_execution","manage_evidence"):
         if not isinstance(args.get("workspace"), str) or not args["workspace"].strip():
             return [_compact_text_block({"ok":False,"error":"workspace required"})], True
@@ -808,13 +875,40 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
     if name == "browse_capabilities":
         res = interfaces.check() if args.get("check") is True else registry.browse(**{k:v for k,v in args.items() if k!="check"})
         return [_compact_text_block(res)], not res["ok"]
+    if name == "figure_studio":
+        from . import studio
+        action=args.get("action")
+        res=studio.run(action,args.get("workspace","."),args.get("payload"))
+        if action == "consult" and res.get("ok"):
+            res = _page_studies(res, (args.get("payload") or {}).get("evidence_page",1))
+        images=[]
+        if args.get("include_images",True):
+            if action=="menu" and res.get("ok"):
+                images=[res["styles"],res["palettes"]]
+            if action=="sample" and res.get("thumb_path"):
+                images=[res["thumb_path"]]
+            if action=="consult":
+                # Surface the reasoning example before visually anchoring the author
+                # on generic thumbnails. Do not mix demonstrations into result proofs.
+                examples = {v["id"]: v["thumb_path"] for v in studio.menu()["original_examples"]}
+                relevant = {"response_boundary":"boundary", "switch_cost":"boundary", "ratio_geometry":"identity"}
+                images = list(dict.fromkeys(examples[relevant[v["id"]]] for v in res.get("inventions", [])
+                                            if v["id"] in relevant))
+                if res.get("discovery", {}).get("status") != "confirm_roles":
+                    images.extend(r["thumb_path"] for r in res.get("candidates",[]) if r.get("eligible"))
+                images = images[:3]
+            if action=="page" and res.get("files"):
+                images=[res["files"][k] for k in ("png","gray")]
+            for row in res.get("reviews",[])[:2]:
+                images.extend(row["files"][k] for k in ("png","gray"))
+        return [_compact_text_block(res),*[img for f in images if (img:=_image_block(Path(f)))]],not res["ok"]
     if name == "inspect_visual":
         res = visual.inspect_visual(**args)
         return [_compact_text_block(res)], not res["ok"]
     if name == "browse_figure_gallery":
         params = {k: v for k, v in args.items() if k != "include_images"}
         show = args.get("include_images") is True
-        if show and params.get("section") in ("recipes", "templates", "ai", "diagram_palettes"):
+        if show and params.get("section") in ("designs", "recipes", "templates", "ai", "diagram_palettes"):
             if type(params.get("limit", 4)) is int and 1 <= params.get("limit", 4) <= 100:
                 params["limit"] = min(4, params.get("limit", 4))
         if params.get("section") == "palettes":
@@ -1026,6 +1120,15 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
     if name == "search_literature":
         ws = Path(args.get("workspace") or ".").resolve()
         mode = args.get("mode", "bibtex")
+        if mode == "scout":
+            from . import precedents
+            try:
+                if not args.get("workspace"):
+                    raise ValueError("双通道检索需要已确认的项目目录。")
+                res=precedents.scout(ws,{k:v for k,v in args.items() if k not in {"workspace","mode"}})
+                return [_text_block(res)],False
+            except (ValueError,OSError,KeyError,TypeError,RuntimeError) as exc:
+                return [_text_block({"ok":False,"error":str(exc)})],True
         query = args["query"]
         max_n = str(int(args.get("max_results", 5)))
         if mode == "arxiv":
@@ -1085,6 +1188,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
             Path(args["workspace"]),
             main=args.get("main", "paper/main.tex"),
             engine=args.get("engine", ""),
+            async_mode=args.get("async_mode", False), timeout_seconds=args.get("timeout_seconds", 1800),
         )
         return [_text_block(res)], not bool(res.get("ok"))
 
@@ -1099,7 +1203,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         return [_text_block(res)], not bool(res.get("ok"))
 
     if name == "run_quality_gate":
-        res = gates.run_gate(args["stage"], Path(args["workspace"]))
+        res = gates.run_gate(args["stage"], Path(args["workspace"]), sync_utils=args.get("sync_utils", False))
         return [_text_block(res)], not bool(res.get("passed"))
 
     if name == "vision_check_figure":
@@ -1149,12 +1253,20 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
         return [_text_block(res)], not res["ok"]
 
     if name == "review_start":
+        if "blind" in args:
+            from . import evidence
+            if (not isinstance(args["blind"],dict) or not args.get("workspace")
+                    or set(args)-{"workspace","blind","timeout"}):
+                return [_text_block({"ok":False,"error":"隔离盲审只接受阅读包标识、工作区和超时。"})],True
+            res=evidence.run(Path(args["workspace"]),"blind_review",
+                             dict(args["blind"],op="dispatch",timeout=args.get("timeout")))
+            return [_text_block(res)],not res.get("ok")
         if reason := config.service_restriction("reviewer", Path(args.get("workspace") or ".").resolve()):
             return [_text_block({"ok":False,"error":reason,"external_started":False,
-                "fallback":{"mode":"host_self_review","output":"REVIEW.md",
+                "fallback":{"mode":"independent_host","output":"REVIEW.md",
                             "instructions":"用原题、原始输入和结果独立复核。记录约束、反例、适用范围、未验证主张与修订，注明未进行外部审稿。"}})], True
         res = reviewer.start_review_async(
-            args["prompt"],
+            args.get("prompt",""),
             workspace=Path(args.get("workspace") or "."),
             system=args.get("system", ""),
             thread_file=args.get("thread_file", ""),
@@ -1297,7 +1409,13 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
 
     if name == "recommend_modeling_methods":
         mode = (args.get("mode") or "recommend").strip()
-        if mode == "catalog":
+        if mode == "laboratory":
+            from . import laboratory
+            res=laboratory.catalog(args.get("algo_ref"))
+        elif mode == "topic_triage":
+            from . import triage
+            res=triage.compare(args)
+        elif mode == "catalog":
             res = modeling_kb.get_modeling_catalog(domain=args.get("task_family") or args.get("domain", ""))
         elif mode == "search":
             res = modeling_kb.search_modeling_methods(
@@ -1309,11 +1427,17 @@ def _call_tool(name: str, args: dict[str, Any]) -> tuple[list[dict[str, Any]], b
                 uncertainty_mode=args.get("uncertainty_mode", ""),
                 data_structure=args.get("data_structure", ""),
                 sample_size=args.get("sample_size"),
-                role_tier=args.get("role_tier", ""),
+                role_tier=args.get("role_tier", ""),conditions=(args.get("data_profile") or {}).get("conditions"),
                 limit=int(args.get("limit", 8)),
             )
         elif mode == "get":
-            res = modeling_kb.get_modeling_method(args.get("method_id", ""))
+            profile = args.get("data_profile") or {}
+            ws = (args.get("workspace") or "").strip() if profile.get("local_pages") is True else None
+            if ws == "":
+                res={"ok":False,"error":"查看本地校验位置须明确提供 workspace。"}
+            else:
+                res = modeling_kb.get_modeling_method(args.get("method_id", ""),
+                    workspace=ws, excluded_families=profile.get("excluded_families",()))
         elif mode == "algorithms":
             res = modeling_kb.list_reusable_algorithms(args.get("task_family") or args.get("domain", ""))
         elif mode == "algorithm_spec":
@@ -1551,7 +1675,11 @@ def handle_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                     "and get_credential_guide. Offer grouped, recommended, expert or history mode. Follow confirmation.ask_next across eight groups. "
                     "Read preflight data limits, submission requirements and simulation conditions. Ask which validation applies per question. "
                     "Use browse_capabilities to inspect choices. Present origins, visual warnings and deferred decisions. "
-                    "For each figure, set its own variants and types in figures. Use manage_execution with status and claim before writing, "
+                    "For each figure, set its own variants and types in figures. Before deciding the design, "
+                    "use figure_studio consult with actual roles and check inventions against the raw data. "
+                    "Read references/original-figures.md. Use local author.draw for bespoke figures, "
+                    "standalone for independent work, and accept only after viewing both proofs. "
+                    "Use manage_execution with status and claim before writing, "
                     "manage_evidence to trace results and audit before delivery. "
                     "Use browse_figure_gallery to show numbered styles and palettes, then offer every visual "
                     "category with search and paging. Collect explicit IDs or user-approved defaults. "

@@ -60,8 +60,13 @@ def test_do_not_install_manuscript_files(value):
     assert tex_packages.missing_file(f"File \x60{value}' not found") is None
 
 
-@pytest.mark.parametrize("env", [{}, {"MATHAGENT_OFFLINE":"1"}, {"MATHAGENT_TEX_AUTO_INSTALL":"0"}])
-def test_miktex_recovery_keeps_shell_escape_disabled(env):
+@pytest.mark.parametrize("env,permitted", [
+    ({},False), ({"MATHAGENT_OFFLINE":"1"},False), ({"MATHAGENT_TEX_AUTO_INSTALL":"0"},False),
+    ({"MATHAGENT_TEX_AUTO_INSTALL":"1"},True),
+    ({"MATHAGENT_TEX_AUTO_INSTALL":"1", "MATHAGENT_OFFLINE":"1"},False),
+    ({"MATHAGENT_TEX_AUTO_INSTALL":"ask"},False),
+])
+def test_miktex_recovery_keeps_shell_escape_disabled(env,permitted):
     cmd = ["xelatex", "--disable-installer", "--disable-write18", "./main.tex"]
     steps, events = [], []
 
@@ -72,11 +77,11 @@ def test_miktex_recovery_keeps_shell_escape_disabled(env):
         return proc(args)
 
     result = tex_packages.run_with_repair(cmd, run, env, events)
-    assert bool(result.returncode) == bool(env)
-    assert events[0]["resolved"] == (not env)
-    assert len(steps) == (1 if env else 2)
+    assert bool(result.returncode) == (not permitted)
+    assert events[0]["resolved"] == permitted
+    assert len(steps) == (2 if permitted else 1)
     assert all("--disable-write18" in args for args in steps)
-    if not env:
+    if permitted:
         assert "--enable-installer" in steps[-1]
 
 
@@ -93,7 +98,7 @@ def test_texlive_maps_file_to_package_and_retries(monkeypatch):
         calls.append(args)
         return proc(args, "bundle-name:\n  texmf-dist/tex/latex/vendor/foo.sty\n")
 
-    result = tex_packages.run_with_repair(["pdflatex"], run, {}, events, manager)
+    result = tex_packages.run_with_repair(["pdflatex"], run, {"MATHAGENT_TEX_AUTO_INSTALL":"1"}, events, manager)
     assert result.returncode == 0
     assert calls[0][-1] == r"/foo\.sty$"
     assert calls[1][1:] == ["install", "bundle-name"]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Deterministic 2025-2026 Official Contest Preset Compliance Gate.
+"""Check the active competition edition, or report the limitations of legacy presets.
 
 Validates compiled competition deliverables (`paper/main.pdf` or `paper/main.docx`)
 against the official rules recorded for the active preset in `.mh/writing_spec.json`
@@ -31,7 +31,8 @@ from pathlib import Path
 from typing import Any
 
 try:
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
+    if __name__=="__main__":
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
 except Exception:
     pass
 
@@ -47,22 +48,40 @@ _AI_REPORT_HEADING_RE = re.compile(
     re.I,
 )
 _APPENDIX_HEADING_RE = re.compile(
-    r"^[ \t]*(?:附[ \t]*录(?:[ \t]*[A-ZＡ-Ｚ0-9一二三四五六七八九十]+)?|appendix|appendices)"
+    r"^[ \t]*(?:(?:[IVXLCDM]+|[0-9]+)[.、]\s*)?(?:附[ \t]*录(?:[ \t]*[A-ZＡ-Ｚ0-9一二三四五六七八九十]+)?|appendix|appendices)"
     r"(?=[ \t\r\n:：.、·\-—]|$)(?![ \t]*(?:给出|提供|参见|说明了|显示了|中[的有]|contains\b|shows\b))",
     re.I | re.M,
 )
+
+
+def _without_header(text):
+    return re.sub(r"(?im)^[ \t]*(?:Team\s*#?\s*[\w-]+(?:\s+Page\s+\d+(?:\s+of\s+\d+)?)?|Page\s+\d+(?:\s+of\s+\d+)?)[ \t]*$", "", text).strip()
+
+
+def _ai_start(pages):
+    # Only a standalone heading at the start of a new page is exempt. A
+    # sentence or a table-of-contents entry must not exempt the whole body.
+    for idx, page in enumerate(pages[1:], 1):
+        top = _without_header(page).splitlines()[:1]
+        if top and re.fullmatch(r"(?:report\s+on\s+(?:the\s+)?use\s+of\s+(?:generative\s+)?AI(?:\s+tools)?|AI\s+use\s+report)\s*[:.]?", top[0], re.I):
+            if not any(re.search(r"(?mi)^\s*(?:references|bibliography|contents|appendix\s+[A-Z]|[1-9]\d*\.\s+[A-Z].*)\s*$", tail)
+                       for tail in pages[idx+1:] if not _AI_REPORT_HEADING_RE.search(tail[:140])):
+                return idx
+    return None
 
 
 def _body_pages(paper: Path, pages: list[str], metrics: dict, warnings: list[str]) -> int:
     """Use checked page labels first. A heading below prose shares that page with the body."""
     appendix = None
     for index, text in enumerate(pages[1:], 1):
+        if re.search(r"(?mi)^\s*(?:contents|table of contents|目\s*录)\s*$", text):
+            continue
         for found in _APPENDIX_HEADING_RE.finditer(text):
             line = text[found.start():].splitlines()[0].strip()
             # Inline references or statements at a line break must not end the paper.
             if len(line) > 80 or re.search(r"[。；，]|\.{3,}", line):
                 continue
-            before = text[:found.start()].strip()
+            before = _without_header(text[:found.start()]).strip()
             appendix = index + int(bool(before and not before.isdigit()))
             break
         if appendix is not None:
@@ -79,7 +98,7 @@ def _body_pages(paper: Path, pages: list[str], metrics: dict, warnings: list[str
             markers = dict(labels)
             start, end = int(markers.get("start", 0)), int(markers.get("end", 0))
             if len(labels) == 2 and 1 <= start <= end <= len(pages) and (
-                    appendix is None or end == appendix):
+                    end == (len(pages) if appendix is None else appendix)):
                 metrics.update(body_page_source="main.aux", body_start_page=start, body_end_page=end)
                 return end - start + 1
             if labels:
@@ -126,6 +145,73 @@ def _extract_docx_text(docx_path: Path) -> str:
     return "\n".join(paras)
 
 
+def _review_pages(pages, rules, risks, warnings):
+    ctx = rules["context"]
+    first = pages[0]
+    text = "\n".join(pages)
+    if rules.get("summary_max_pages") and not re.search(r"summary|abstract|摘\s*要", first, re.I):
+        risks.append("未定位首页摘要，请检查标题页错位。")
+    toc = [i for i, txt in enumerate(pages, 1) if re.search(r"(?mi)^\s*(?:table of contents|contents|目\s*录)\s*$", txt)]
+    if rules.get("require_toc") and 2 not in toc:
+        risks.append("请核实摘要后第二页的目录。")
+    if rules.get("forbid_toc") and toc:
+        risks.append("适用规则禁止目录。")
+    team = ctx.get("team", "")
+    problem = ctx.get("problem", "")
+    if rules.get("header") in {"team_page", "problem_team_page"}:
+        expects_problem = rules["header"] == "problem_team_page"
+        if (not team or team.casefold() in {"practice","example","test","placeholder"}
+                or not team.strip("0") or expects_problem and not problem):
+            risks.append("页眉需要真实队号和适用的题号。占位标识仅限演练。")
+        else:
+            if rules.get("team_format") and not re.fullmatch(re.escape(rules["team_format"]).replace(r"\#", "[0-9]"), team):
+                risks.append("队号与当届报名编号格式不一致。")
+            prefix = re.escape(problem+team) if expects_problem else r"#?\s*"+re.escape(team)
+            bad = []
+            for i, page in enumerate(pages, 1):
+                top = page[:200]
+                if not (re.search(r"\bTeam\s*"+prefix+r"\b", top, re.I)
+                        and re.search(rf"\bPage\s+{i}\b(?!\s+of\s+(?!{len(pages)}\b))", top, re.I)):
+                    bad.append(str(i))
+            if bad:
+                risks.append("队号或页码与预期不一致，请核验物理页 "+"、".join(bad[:10]))
+    if rules.get("footer") == "center_page":
+        missing = [str(n) for n, page in enumerate(pages, 1)
+                   if not re.search(rf"(?m)^\s*{n}\s*$", page)]
+        if missing:
+            risks.append("未定位连续页码，核验页脚 "+"、".join(missing[:10]))
+    if rules.get("require_source_code_in_appendix") and not re.search(r"本论文没有用到程序", text):
+        if not _APPENDIX_HEADING_RE.search(text):
+            risks.append("未定位附录标题，请核验软件清单与完整自编代码。")
+    if ctx.get("language") == "en" and rules.get("header") == "problem_team_page":
+        if re.search(r"[\u4e00-\u9fff]{2}", _APPENDIX_HEADING_RE.split(text, 1)[0]):
+            risks.append("英文正文含中文，请核对图注、表格和引用。")
+    if rules.get("ai_disclosure") in ("required_exempt_from_page_limit","report_end_if_used") and ctx.get("ai_used") and _ai_start(pages) is None:
+        risks.append("使用 AI 时请追加文末使用报告并核实适用页数。")
+    if rules.get("ai_disclosure") == "before_references":
+        content = "\n".join(p for p in pages if not re.search(r"(?mi)^\s*(?:目\s*录|table of contents)\s*$",p))
+        decl = re.search(r"(?mi)^[ \t]*(?:(?:[一二三四五六七八九十\d]+)[.、]?\s*)?AI\s*工具使用声明[：:。．]?\s*$", content)
+        refs = re.search(r"(?m)^\s*(?:\d+[.、]?\s*)?参\s*考\s*文\s*献\s*$", content)
+        if not (decl and refs and decl.start() < refs.start()):
+            risks.append("参考文献前未识别 AI 工具使用声明。")
+    if rules.get("ai_disclosure") == "separate_if_used" and ctx.get("ai_used") is False:
+        if not re.search(r"未使用任何\s*AI|(?:no\s+AI\s+tools|not\s+used\s+any\s+AI)", text, re.I):
+            risks.append("未使用 AI 时请核对文献后的声明。")
+    if rules.get("inline_ai") and ctx.get("ai_used") and rules.get("ai_disclosure")!="attribute_at_use":
+        body = "\n".join(pages[2:])
+        body = re.split(r"(?mi)^\s*(?:[IVX\d]+\.\s*)?(?:references|bibliography)\s*$", body)[0]
+        if not re.search(r"(?:\bAI\b|generated|assisted|OpenAI|DeepSeek).{0,90}\[\d+\]", body, re.I):
+            risks.append("未定位正文 AI 内容的行内引证。须核对全部适用段落、表图和文献。")
+    for document in rules.get("documents", []):
+        kind=re.search(r"(?i)\b(memo|letter)\b",document)
+        if (not kind and document.casefold() not in text.casefold()) or (kind and
+                not re.search(r"(?mi)^\s*(?:[0-9]+\s*)?(?:memorandum\b|memo\b|to\s*[:：])" if
+                              kind[1].casefold()=="memo" else r"(?mi)^\s*(?:[0-9]+\s*)?(?:letter\b|dear\s+)",text)):
+            risks.append(f"未定位指定文种 {document}。请核对受众、篇幅及顺序。")
+    if "Letter" in rules.get("paper_size", []) and rules.get("documents"):
+        warnings.append("指定文种按实际题面核对页数。自动检索只验证文字线索。")
+
+
 def check_compliance(ws: Path) -> dict[str, Any]:
     ws = ws.resolve()
     preset, rules = _load_preset_rules(ws)
@@ -139,6 +225,12 @@ def check_compliance(ws: Path) -> dict[str, Any]:
 
     issues: list[str] = []
     warnings: list[str] = []
+    context = rules.get("context") or {}
+    formal = context.get("mode") == "official"
+    risks = issues if formal else warnings
+    risks.extend(rules.get("unresolved", []))
+    if not rules.get("sources"):
+        risks.append("旧版预设仅供参考，尚未核对当届原文。")
     metrics: dict[str, Any] = {"preset": preset}
 
     pages: list[str] = []
@@ -148,28 +240,28 @@ def check_compliance(ws: Path) -> dict[str, Any]:
         size_mb = pdf_p.stat().st_size / (1024 * 1024)
         metrics["pdf_size_mb"] = round(size_mb, 2)
         max_mb = rules.get("max_pdf_mb")
-        if max_mb and size_mb > float(max_mb):
+        if max_mb and (size_mb > float(max_mb) or rules.get("strict_size") and size_mb == float(max_mb)):
             issues.append(f"电子版 PDF 体积 {size_mb:.2f} MB 超出官方上限 {max_mb} MB")
         try:
             pages = _extract_pdf_pages(pdf_p)
             full_text = "\n".join(pages)
             metrics["total_pages"] = len(pages)
         except Exception as exc:
-            warnings.append(f"无法解析 PDF 文本层: {exc}")
+            issues.append(f"无法解析 PDF 文本层: {exc}")
     elif docx_p.is_file():
         try:
             full_text = _extract_docx_text(docx_p)
         except Exception as exc:
-            warnings.append(f"无法解析 DOCX 正文: {exc}")
+            issues.append(f"无法解析 DOCX 正文: {exc}")
 
     # 1. Total page limit (MCM/ICM excludes trailing 'Report on Use of AI' pages!)
     if pages:
-        ai_start_idx = None
-        for idx, ptxt in enumerate(pages):
-            if idx >= 1 and _AI_REPORT_HEADING_RE.search(ptxt[:400]):
-                ai_start_idx = idx
-                break
-        counted_total = ai_start_idx if (ai_start_idx is not None and rules.get("ai_disclosure") == "required_exempt_from_page_limit") else len(pages)
+        ai_start_idx = _ai_start(pages)
+        if not full_text.strip():
+            risks.append("PDF 文本层为空，无法核实摘要、页眉、附录和匿名性。")
+        if rules.get("sources"):
+            _review_pages(pages, rules, risks, warnings)
+        counted_total = ai_start_idx if (ai_start_idx is not None and rules.get("ai_disclosure") in ("required_exempt_from_page_limit","report_end_if_used")) else len(pages)
         metrics["counted_total_pages"] = counted_total
         tot_lim = rules.get("total_page_limit")
         if tot_lim and counted_total > int(tot_lim):
@@ -179,6 +271,11 @@ def check_compliance(ws: Path) -> dict[str, Any]:
         body_lim = rules.get("body_page_limit")
         if body_lim:
             body_pages = _body_pages(pdf_p.parent, pages[:counted_total], metrics, warnings)
+            if "body_start" in rules:
+                # A dated rule overrides historical labels, including a
+                # manually reset page counter in the LaTeX source.
+                last = metrics.get("body_end_page", body_pages)
+                body_pages = max(0, last - rules["body_start"] + 1)
             metrics["body_pages"] = body_pages
             if body_pages > int(body_lim):
                 issues.append(f"正文页数 {body_pages} 页超过 {preset} 官方上限 {body_lim} 页")
@@ -223,6 +320,9 @@ def check_compliance(ws: Path) -> dict[str, Any]:
         "returncode": 0 if passed else 1,
         "preset": preset,
         "official_site": rules.get("official_site", ""),
+        "rule_status": rules.get("rule_status", "unverified"),
+        "conflicts": rules.get("conflicts", []),
+        "sources": rules.get("sources", {}),
         "metrics": metrics,
         "issues": issues,
         "warnings": warnings,

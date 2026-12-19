@@ -41,7 +41,8 @@ def local(ws: Path, name: str, *, internal=False) -> Path:
 
 
 def read_json(path: Path) -> dict:
-    value = json.loads(path.read_text(encoding="utf-8-sig"))
+    from .evidence import _loads
+    value = _loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(value, dict):
         raise ValueError(f"{path.name} 应为 JSON 对象。")
     return value
@@ -70,7 +71,16 @@ def _files(ws: Path, folder: str, suffixes=()) -> list[str]:
     return result
 
 
+def derived(name):
+    """Exports never stand in for model inputs. Explicit solver reads take precedence."""
+    key = name.replace("\\", "/").casefold()
+    return key in ("claim_trace.md", "deliverables.json") or key.startswith(("plot_data/", "submission_code/")) or bool(
+        re.fullmatch(r"results/(?:[^/]+/)*(?:cmp|compare)[_-][^/]+\.json", key))
+
+
 def _downstream(name):
+    if derived(name):
+        return True
     return bool(re.match(r"^(?:plot|draw|cmp|compare|validat(?:e|ion)|verif(?:y|ication)|sensitivity|sobol|science_trace)(?:[_-]|$)",
                          Path(name).stem, re.I))
 
@@ -80,6 +90,8 @@ def gather(ws: Path, task: dict, spec: dict, *, excluded=()) -> list[str]:
     key = task["id"]
     files = set(task["outputs"])
     a = spec["intake"]
+    from . import co_research
+    files.update(co_research.dependencies(ws,task))
     if key == "analysis":
         if local(ws, "SUBPROBLEM_DAG.json").is_file():
             files.add("SUBPROBLEM_DAG.json")
@@ -87,6 +99,14 @@ def gather(ws: Path, task: dict, spec: dict, *, excluded=()) -> list[str]:
         for folder in ("data", "user_data"):
             files.update(_files(ws, folder))
     elif key == "modeling":
+        if a.get("prior_strategy") in ("scout","matrix"):
+            from .precedents import dependencies
+            files.update(dependencies(ws))
+        from . import parameter_contract
+        if a.get("execution_rhythm")=="subproblem_co_research":
+            files.update(parameter_contract.sources(ws))
+        if local(ws,parameter_contract.PATH).is_file():
+            files.update(parameter_contract.check(ws)["files"])
         for path in ("MATH_SANITY_SPEC.json", "PROBLEM_FACTS.json", "PARAMETER_SOURCES.json"):
             if local(ws, path).is_file():
                 files.add(path)
@@ -116,9 +136,19 @@ def gather(ws: Path, task: dict, spec: dict, *, excluded=()) -> list[str]:
         for path in ("FIGURE_MANIFEST.json", "figures/FIGURE_SOURCES.json", "figures/FIGURE_REPORT.md", "FIGURE_REPORT.md"):
             if local(ws, path).is_file():
                 files.add(path)
+    elif key == "code" and local(ws,"EXPERIMENT_LEDGER.jsonl").is_file():
+        files.add("EXPERIMENT_LEDGER.jsonl")
     elif key == "writing":
         files.update(_files(ws, "paper", (".tex", ".bib", ".md", ".sty", ".cls")))
     elif key == "delivery":
+        if a.get("decision_page"):
+            from . import decision_page
+            files.update(decision_page.destinations(spec))
+        for folder in ("plot_data", "submission_code"):
+            files.update(_files(ws, folder))
+        files.update(f for f in _files(ws, "results", (".json",)) if derived(f))
+        if local(ws, "CLAIM_TRACE.md").is_file():
+            files.add("CLAIM_TRACE.md")
         if local(ws, "SUBMISSION_SPEC.json").is_file():
             files.add("SUBMISSION_SPEC.json")
         if local(ws, "DELIVERABLES.json").is_file():
@@ -192,7 +222,21 @@ def _index_rows(raw, required):
     return keys
 
 
-def _sensitivity(ws: Path, global_mode: bool):
+def _aliases(row, mapping):
+    if not isinstance(row,dict):
+        return row
+    normalized = dict(row)
+    for key,names in mapping.items():
+        for name in names:
+            if name not in row:
+                continue
+            if key in normalized and normalized[key] != row[name]:
+                raise ValueError(f"字段冲突 {key} 与 {name}。")
+            normalized[key] = row[name]
+    return normalized
+
+
+def _sensitivity(ws: Path, global_mode: bool, *, strict: bool = False):
     report = read_json(local(ws, "results/sensitivity.json"))
     path = local(ws, "PARAMETER_SOURCES.json")
     params = (read_json(path).get("parameters") or []) if path.is_file() else []
@@ -200,7 +244,7 @@ def _sensitivity(ws: Path, global_mode: bool):
     l4 = set()
     for p in params:
         names = [p[k].strip() for k in ("id", "name", "symbol") if isinstance(p.get(k), str) and p[k].strip()]
-        if str(p.get("level", "")).upper().startswith("L4"):
+        if p.get("critical") is True or str(p.get("level", "")).upper().startswith("L4"):
             if not names:
                 raise ValueError("L4 参数缺少 id、name 或 symbol。")
             l4.add(names[0])
@@ -215,10 +259,20 @@ def _sensitivity(ws: Path, global_mode: bool):
     if not l4 and not global_mode and isinstance(report.get("not_applicable"), str) and report["not_applicable"].strip():
         return {"not_applicable": report["not_applicable"]}
     oat = report.get("oat", report)
-    variables = _index_rows(oat.get("ranked_parameters"), ("base_value", "y_low", "y_high"))
+    rows = oat.get("ranked_parameters")
+    if isinstance(rows, list):
+        rows = [_aliases(row, {"base_value":("nominal", "baseline_value"),"y_low":("response_low",),
+                               "y_high":("response_high",),"parameter":("parameter_id",)}) for row in rows]
+    variables = _index_rows(rows, ("base_value", "y_low", "y_high"))
     variables = resolve(variables)
     if not l4 <= variables:
         raise ValueError(f"OAT 缺少 L4 参数 {l4 - variables}。")
+    if strict:
+        robustness = (report.get("robustness") or report.get("period_delete") or
+                      report.get("leave_one_period") or report.get("development_delete_end_year") or
+                      report.get("stress"))
+        if not robustness:
+            raise ValueError("灵敏度交付还缺少条件扰动或按期段删除的稳健性结果。请登记 robustness、period_delete、leave_one_period 或 development_delete_end_year，并在正文说明范围。")
     if global_mode:
         sobol, mc = report.get("sobol") or {}, report.get("mc") or {}
         if type(sobol.get("n_base")) is not int or sobol["n_base"] < 2:
@@ -242,7 +296,8 @@ def _check_file(path: Path):
             if not any(block.strip() for block in iter(lambda: f.read(65536), b"")):
                 raise ValueError(f"文件没有有效内容 {path.name}")
     elif ext == ".json":
-        value = json.loads(path.read_text(encoding="utf-8-sig"))
+        from .evidence import _loads
+        value = _loads(path.read_text(encoding="utf-8-sig"))
         if value is None or value in ({}, [], ""):
             raise ValueError(f"缺少有效数据 {path.name}")
         digest_data = value if isinstance(value, (dict, list)) else [value]
@@ -319,6 +374,20 @@ def _comparison_subjects(ws, answers):
         expected = set() if all_exempt else expected - exempt
     plans = answers.get("subproblem_plans", {})
     exempt = {k for k, v in plans.items() if v.get("baseline") == "exempt" and str(v.get("reason", "")).strip()}
+    from . import inquiry, source_audit
+    if source_audit.active(answers):
+        design = local(ws,"MODEL_DESIGN.json")
+        rows = read_json(design) if design.is_file() else {}
+        for sub, row in rows.items():
+            if not inquiry.adaptive(answers,sub):
+                continue
+            if row.get("comparison"):
+                expected.add(sub)
+                exempt.discard(sub)
+            elif plans.get(sub,{}).get("baseline",answers.get("baseline_strategy")) not in (
+                    "strict_arena","multi_candidate_arena"):
+                # These questions go through the frozen per-claim tests instead.
+                exempt.add(sub)
     return (logged | expected | set(plans)) - exempt
 
 
@@ -383,8 +452,12 @@ def _simulation_audit(ws, answers, records):
     mode = answers.get("simulation_mode")
     report = {"mode": mode, "logs": [], "findings": [], "verified": [],
               "origin_review": [], "scope": "归档核对只比对日志。正式验证须复核回执，离线程序无法认证平台身份。"}
-    if mode not in ("official", "archived"):
+    if mode not in ("official", "archived", "official_live", "local_surrogate"):
         return report
+    surrogate = mode == "local_surrogate"
+    if surrogate:
+        from .simulation import scope_text
+        report["scope"] = scope_text(answers)
     planned = {q for q, row in answers.get("subproblem_plans", {}).items()
                if row.get("validation") == "simulation"}
     scope = answers.get("problem_scope", "all")
@@ -396,7 +469,9 @@ def _simulation_audit(ws, answers, records):
         if record.get("kind") != "verification":
             continue
         info = record["details"]
-        if info.get("kind") != "simulation" or info.get("source") != "official" or not info.get("ok"):
+        if info.get("kind") != "simulation" or info.get("source") != ("surrogate" if surrogate else "official") or not info.get("ok"):
+            continue
+        if mode in ("official_live","local_surrogate") and info.get("simulation_mode") != mode:
             continue
         sub = info["subproblem"]
         if (planned and sub not in planned) or (requested and sub not in requested):
@@ -405,7 +480,7 @@ def _simulation_audit(ws, answers, records):
         if not names:
             continue
         logs.update(names)
-        if (mode == "official" or info.get("log_review") != "matched" or
+        if (mode in ("official","official_live") or info.get("log_review") != "matched" or
                 info.get("matched_episodes", 0) != info.get("n") or not info.get("n")):
             # Tie any manual review to the exact verification record and log contents.
             decision = "protocol." + record["digest"][:32]
@@ -420,9 +495,9 @@ def _simulation_audit(ws, answers, records):
         verified.add(sub)
     report.update(logs=sorted(logs), verified=sorted(verified))
     if planned - verified or not verified:
-        report["findings"].append(dict(code="missing_official_simulation",
+        report["findings"].append(dict(code="missing_surrogate_records" if surrogate else "missing_official_simulation",
             subproblems=sorted(planned - verified),
-            message="缺少有效的正式平台验证及原始日志。使用 evidence verify 的 inputs 绑定日志。平台不可用时记录未完成范围，不能以本地或代理结果代替。"))
+            message="请提供代理试验的原始记录与适用范围。" if surrogate else "缺少有效的正式平台验证及原始日志。使用 evidence verify 的 inputs 绑定日志。平台不可用时记录未完成范围，不能以本地或代理结果代替。"))
     return report
 
 
@@ -441,6 +516,12 @@ def _validation_findings(ws, answers, records, validators=None):
         row = rows.get(sub) or {}
         if not isinstance(row, dict):
             row = {}
+        if kind == "adaptive":
+            from .inquiry import adaptive
+            if adaptive(answers,sub):
+                # design.assess(final=True) validates raw evidence for this question.
+                continue
+            kind = "cv_and_diagnostics"
         if kind == "proof_certificate":
             from .evidence import _digest
             rec = records.get(str(row.get("certificate")), {})
@@ -462,11 +543,13 @@ def _validation_findings(ws, answers, records, validators=None):
                      for r in records.values() for info in (r["details"],))
         elif kind in KINDS or kind == "model_discovery":
             source = answers.get("simulation_mode") if kind == "simulation" else None
-            if source == "archived":
+            if source in ("archived","official_live"):
                 source = "official"
+            elif source == "local_surrogate":
+                source = "surrogate"
             ok = any(record["kind"] == "verification" and info["kind"] == kind and
                      info["subproblem"] == sub and info["ok"] and
-                     (source not in ("official", "local") or info["source"] == source)
+                     (source not in ("official", "local", "surrogate") or info["source"] == source)
                      for record in records.values() for info in (record["details"],))
         elif kind == "proof":
             ok = meaningful(row.get("proof"))
@@ -477,7 +560,10 @@ def _validation_findings(ws, answers, records, validators=None):
             keys = {"comprehensive": ("diagnostics", "cv", "uncertainty", "ablation"),
                     "mechanistic_conservation": ("residual", "conservation", "boundary", "units")
                     }.get(kind, ("diagnostics", "cv"))
-            ok = _quantitative(row) and all(row.get(k) or _finite(row.get(k)) for k in keys)
+            row = _aliases(row, {"cv":("cross_validation","rolling_origin","spatial_holdout","temporal_holdout"),
+                                 "diagnostics":("diagnostic_checks",)})
+            ok = _quantitative(row) and all(_finite(row.get(k)) or meaningful(row.get(k)) or
+                                            (isinstance(row.get(k),(list,dict)) and _quantitative(row[k])) for k in keys)
         if not ok:
             yield {"code": "missing_validation", "subproblem": sub, "kind": kind}
 
@@ -500,7 +586,9 @@ def audit_evidence(ws, spec):
         scope = answers.get("deliverables", [])
         targets = answers.get("figures") or {name: {} for name in answers.get("variant_targets", [])}
         subjects = _comparison_subjects(ws, answers)
-        require = ["comparison"] if subjects or not answers.get("subproblem_plans") else []
+        from . import source_audit
+        adaptive = source_audit.active(answers)
+        require = ["comparison"] if subjects or (not adaptive and not answers.get("subproblem_plans")) else []
         if proof_only(answers):
             require.append("report")
         elif "paper" in scope:
@@ -538,6 +626,11 @@ def audit_evidence(ws, spec):
             result["findings"].append({"code": "missing_comparison", "subproblem": sub,
                                        "strategy": plans.get(sub, {}).get("baseline", answers.get("baseline_strategy", "strict_arena"))})
         result["findings"].extend(_figure_findings(ws, valid, targets, answers))
+        if "figures" in scope or targets:
+            from .figure_research import check_workspace
+            review = check_workspace(ws)
+            result["figure_review"] = review
+            result["findings"].extend(dict(code="figure_research",error=e) for e in review["errors"])
         if proof_only(answers):
             result["findings"].extend(_proof_findings(valid))
         if plans:
@@ -546,6 +639,9 @@ def audit_evidence(ws, spec):
         simulation = _simulation_audit(ws, answers, valid)
         result["simulation"] = simulation
         result["findings"].extend(simulation["findings"])
+        if "paper" in scope and answers.get("simulation_mode") in ("official_live","local_surrogate"):
+            from .simulation import scope_findings
+            result["findings"].extend(scope_findings(ws,answers,compiled=True))
         scripts = set()
         if "code" in scope or (spec.get("official_rules") or {}).get("require_source_code_in_appendix"):
             for record in valid.values():
@@ -553,8 +649,40 @@ def audit_evidence(ws, spec):
                     scripts.update(trial["code"] for trial in record["details"]["runs"].values())
                 elif record["kind"] in ("figure", "table", "clean"):
                     scripts.add(record["payload"]["script"])
+            if adaptive:
+                # Non-comparative work can have solver and verifier programs as well.
+                for row in read_json(local(ws,"MODEL_DESIGN.json")).values():
+                    for check in row.get("checks",{}).values():
+                        scripts.update(check[k] for k in ("solver","independent") if check.get(k))
+                for record in valid.values():
+                    if record["kind"] == "verification":
+                        scripts.update(k for k in record["files"] if k.startswith("code/") and
+                                       Path(k).suffix.lower() in (".py",".jl",".r",".m",".cpp",".ipynb"))
+        if answers.get("plot_bridge","python_only") != "python_only":
+            from . import plot_bridge
+            try:
+                result["plot_bridge"] = plot_bridge.verify(ws,answers,targets)
+            except (ValueError,OSError,TypeError,KeyError) as exc:
+                result["findings"].append({"code":"plot_bridge","error":str(exc)})
         result["findings"].extend(submission.audit_outputs(ws, spec, logs=simulation["logs"], scripts=scripts))
         quality = research.audit(ws, spec=spec)
+        if adaptive:
+            from . import design
+            verdict = design.assess(ws,spec,{"final":True})
+            result["research_complete"] = verdict.get("research_complete",False)
+            result["research_decisions"] = verdict.get("decisions",{})
+            if "data_source" in answers and answers["data_source"] != "none":
+                result["sources"] = source_audit.check_design(ws,answers)
+                if result["sources"]["unresolved"]:
+                    result["research_complete"] = False
+            source_audit.parameters(ws)
+            if not verdict["ok"]:
+                result["findings"].extend(i for i in verdict["findings"] if i["severity"]=="error")
+        from . import parameter_contract
+        if answers.get("execution_rhythm")=="subproblem_co_research":
+            parameter_contract.sources(ws)
+        if constants:=parameter_contract.check(ws,code=True):
+            result["parameters"]=constants
         result["quality"] = quality
         result["findings"].extend(f for f in quality["findings"] if f["severity"] == "error")
         result.update(ok=not result["findings"], required_subproblems=sorted(subjects),
@@ -585,10 +713,32 @@ def verify(ws: Path, spec: dict, task: dict, files: list[str]) -> dict:
             raise ValueError(f"缺少非空产物 {name}。")
         if not name.startswith(("data/", "user_data/")):
             _check_file(path)
-    if key == "analysis":
+    from . import co_research
+    if key.startswith(co_research.PREFIXES):
+        checked["investigation"] = co_research.verify(ws,task,a)
+    elif key == "analysis":
         doc = local(ws, "SUBPROBLEM_DAG.json")
         if doc.is_file():
             checked["dag"] = subproblems(read_json(doc), a.get("problem_scope", "all"))
+        if a.get("execution_rhythm") == "subproblem_co_research":
+            if not doc.is_file():
+                raise ValueError("逐问共创须提供 SUBPROBLEM_DAG.json 并标明题号间依赖。")
+            checked["dag"] = {co_research.question(k):[co_research.question(p) for p in v] for k,v in checked["dag"].items()}
+            if len(checked["dag"]) != len(read_json(doc)["subproblems"]):
+                raise ValueError("规范化后存在重复题号。")
+    elif key == "data":
+        from . import source_audit
+        if source_audit.active(a):
+            checked["sources"] = source_audit.audit(ws,a)
+    elif key == "modeling":
+        if a.get("prior_strategy") in ("scout","matrix"):
+            from .precedents import check
+            checked["precedents"]=check(ws,a)
+        from . import source_audit
+        if source_audit.active(a):
+            source_audit.parameters(ws)
+            if a.get("data_source","none") != "none":
+                source_audit.check_design(ws,a)
     elif key.startswith("solve."):
         data = read_json(local(ws, task["outputs"][0]))
         if proof_only(a):
@@ -599,7 +749,7 @@ def verify(ws: Path, spec: dict, task: dict, files: list[str]) -> dict:
     elif key == "validation":
         validation = read_json(local(ws, "results/validation.json"))
         validators = task.get("settings", {}).get("validators")
-        if validators or a.get("simulation_mode") in ("official", "archived"):
+        if validators or a.get("simulation_mode") in ("official", "archived", "official_live", "local_surrogate"):
             from . import evidence
             records = evidence._store(ws)
             kinds = {"verification", "report"} if proof_only(a) else {"verification"}
@@ -616,15 +766,30 @@ def verify(ws: Path, spec: dict, task: dict, files: list[str]) -> dict:
             checked["validators"] = validators
             if simulation["logs"]:
                 checked["simulation"] = simulation
-        if not validators and (any(not validation.get(k) and not _finite(validation.get(k)) for k in task["required_keys"]) or not _quantitative(validation)):
+        from . import design, source_audit
+        if source_audit.active(a):
+            assessment = design.assess(ws,spec,{"final":True})
+            if not assessment["ok"]:
+                raise ValueError(f"核对冻结方案与分问证据 {assessment['findings']}")
+            checked["research"] = assessment["decisions"]
+        validation = _aliases(validation, {"cv":("cross_validation","rolling_origin","spatial_holdout","temporal_holdout"),
+                                           "diagnostics":("diagnostic_checks",)})
+        if a.get("research_protocol") != "adaptive" and not validators and task["required_keys"] and (any(not validation.get(k) and not _finite(validation.get(k)) for k in task["required_keys"]) or not _quantitative(validation)):
             raise ValueError(task["acceptance"])
+    elif key == "independent_review":
+        from .review_packet import current
+        checked["independent_review"]=current(ws)
+        if checked["independent_review"]["disputed"]:
+            raise ValueError("摘要仍有未获支持的主张。查看冻结回执，修改稿件并重新独立审阅。")
     elif key == "sensitivity":
         global_mode = a.get("sensitivity_mode") == "global_sobol_mc" or any(
             plan.get("sensitivity") == "global_sobol_mc" for plan in a.get("subproblem_plans", {}).values())
-        checked["sensitivity"] = _sensitivity(ws, global_mode)
+        checked["sensitivity"] = _sensitivity(ws, global_mode, strict=True)
     elif key == "code":
         runs = experiments.list_experiments(ws)["items"]
-        if not runs or any(not _quantitative(run.get("metrics")) for run in runs):
+        from . import source_audit
+        if (not runs and (not source_audit.active(a) or _comparison_subjects(ws,a))) or any(
+                not _quantitative(run.get("metrics")) for run in runs):
             raise ValueError("缺少含数值指标的实验记录。")
         plans = a.get("subproblem_plans", {})
         if a.get("baseline_strategy") == "multi_candidate_arena" or plans:
@@ -656,6 +821,14 @@ def verify(ws: Path, spec: dict, task: dict, files: list[str]) -> dict:
             checked["impact"] = [_impact(ws, mode) for mode in modes]
     if key == "delivery":
         checked["evidence"] = check_evidence(ws, spec)
+        if "paper" in a.get("deliverables", ["paper"]):
+            if not local(ws, "CLAIM_TRACE.md").is_file():
+                raise ValueError("论文缺少 CLAIM_TRACE.md，需重新审查结果来源。")
+            result = gates._run_script_check("claim_trace_check", paths.VENDOR_SCRIPTS_DIR / "claim_trace_check.py", ["."], ws,
+                                             advisory=False, skip_codes=(2,))
+            if result["status"] == "fail":
+                raise ValueError("论文数值的来源已过期，需复核声明及对应结果。")
+            checked["claim_trace"] = result["status"]
         if a.get("claim_trace") == "strict_plus_deliverables_audit":
             result = gates._run_script_check("delivery_audit", paths.VENDOR_SCRIPTS_DIR / "delivery_audit.py", [], ws)
             if result["status"] != "pass":

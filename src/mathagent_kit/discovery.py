@@ -344,7 +344,11 @@ def propose(data):
     i = int(np.argmax(abs(p1-p2)))
     witness = dict(calibration_id=data["calibration"][i]["id"], x=u[i].tolist(),
                    candidate=float(p1[i]), reference=float(p2[i]), observed=float(v[i]))
-    return dict(features=names, scales=scales.tolist(), minimum_gain=gain,
+    from . import failure_modes
+    study = dict(test_ids=[r["id"] for r in data["calibration"]],actual=v.tolist(),
+                 predictions={"reference":p2.tolist()})
+    screen = failure_modes.discover(study,"reference","rmse",True,inputs=b,names=names)
+    return dict(features=names, scales=scales.tolist(), minimum_gain=gain, failure_directions=screen,
                 fit_range=[x.min(axis=0).tolist(), x.max(axis=0).tolist()], rules=rules,
                 calibration_overlap=repeated, counts=counts, candidate=winner, reference=reference, references=references,
                 alternatives=sorted((m for m in pool if m is not winner), key=rank)[:2],

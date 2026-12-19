@@ -1315,6 +1315,12 @@ def _markdown_to_docx_unchecked(
 
     # 引擎选择
     chosen_engine = engine
+    markers = bool(re.search(r"(?m)^[ \t]*<!--\s*(?:summary-sheet|toc|pagebreak)\b", content, re.I))
+    if markers:
+        if not load_style_profile(style_profile).get("layout_markers"):
+            raise ValueError("所选 Word 样式未启用目录、摘要页或分页标记，请选择当届匹配的样式。")
+        if engine == "python":
+            raise DocxEngineUnavailable("当前 Python 转换器不能保留目录和页眉域，请使用 auto 或 node。")
     if chosen_engine == "auto":
         # 检测复杂内容，优先选 Node 引擎（更专业）
         # 1. 行内/块公式
@@ -1339,6 +1345,7 @@ def _markdown_to_docx_unchecked(
             "上标引用": has_citation,
             "参考文献": has_references,
             "学术格式": has_academic,
+            "竞赛版式标记": markers,
         }
         active_indicators = [k for k, v in node_indicators.items() if v]
 

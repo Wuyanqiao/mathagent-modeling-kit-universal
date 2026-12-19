@@ -662,7 +662,7 @@ save_fig(fig, 'figures/fig_diagnostics.pdf')
 
 ## 9. Moderation / Marginal Effects
 
-**Scene**: Marginal effects with gradient CI bands, Johnson-Neyman significance region shading, crossover point annotation.
+Shows a simulated marginal effect with pointwise intervals and two conditional slopes derived from the same interaction. A zero crossing of the point estimate does not establish a significance boundary.
 
 ```python
 import numpy as np, matplotlib.pyplot as plt
@@ -673,43 +673,37 @@ x = np.linspace(0, 1, 200); me = 0.3 - 0.5*x; se = 0.04 + 0.03*x
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
-n_layers = 10
-for k in range(n_layers, 0, -1):
-    frac = k / n_layers
-    ax1.fill_between(x, me - frac*1.96*se, me + frac*1.96*se, alpha=0.03, color=PALETTE[0], linewidth=0)
-
-sig_mask = (me - 1.96*se > 0) | (me + 1.96*se < 0)
-ax1.fill_between(x, -0.3, 0.5, where=sig_mask, alpha=0.06, color=COLORS['up'], zorder=0, label='Significant')
-ax1.fill_between(x, -0.3, 0.5, where=~sig_mask, alpha=0.04, color=COLORS['down'], zorder=0, label='Non-significant')
+ax1.fill_between(x, me - 1.96*se, me + 1.96*se, alpha=0.15, color=PALETTE[0], linewidth=0,
+                 label='Pointwise 95% CI')
 ax1.plot(x, me, color=PALETTE[0], linewidth=2.5, zorder=5)
 ax1.axhline(y=0, color=COLORS['ref_line'], linestyle='--', linewidth=0.8)
 
 cross_idx = np.argmin(np.abs(me)); cross_x = x[cross_idx]
 ax1.plot(cross_x, 0, 'o', color=PALETTE[1], markersize=12, zorder=6, markeredgecolor='white', markeredgewidth=2)
 ax1.annotate(f'Crossover\nMod = {cross_x:.2f}', xy=(cross_x, 0),
-             xytext=(cross_x+0.15, 0.12), fontsize=9, fontweight='bold', color=PALETTE[1],
+             xytext=(cross_x+0.10, 0.14), fontsize=9, fontweight='bold', color=PALETTE[1],
              arrowprops=dict(arrowstyle='->', color=PALETTE[1], lw=1.5, connectionstyle='arc3,rad=-0.3'),
              bbox=dict(boxstyle='round,pad=0.3', facecolor='white', edgecolor=PALETTE[1], alpha=0.95))
 ax1.set_xlabel('Moderator'); ax1.set_ylabel('Marginal Effect (95% CI)')
 ax1.text(-0.1, 1.06, '(a)', transform=ax1.transAxes, fontsize=13, fontweight='bold')
 ax1.spines['top'].set_visible(False)
 ax1.spines['right'].set_visible(False)
-ax1.legend(fontsize=8, frameon=False, edgecolor=COLORS['grid']); ax1.grid(alpha=0.15, linestyle='--')
+ax1.legend(loc='lower left', fontsize=10, frameon=False, edgecolor=COLORS['grid']); ax1.grid(alpha=0.15, linestyle='--')
 
-x2 = np.linspace(0.3, 0.95, 100); yh = 2.58 + 0.08*x2; yl = 2.52 + 0.04*x2; se2 = 0.015
-for k in range(8, 0, -1):
-    frac = k / 8
-    ax2.fill_between(x2, yh-frac*1.96*se2, yh+frac*1.96*se2, alpha=0.03, color=PALETTE[0], linewidth=0)
-    ax2.fill_between(x2, yl-frac*1.96*se2, yl+frac*1.96*se2, alpha=0.03, color=PALETTE[1], linewidth=0)
-ax2.plot(x2, yh, '-', color=PALETTE[0], linewidth=2.5, label='High (+1SD)')
-ax2.plot(x2, yl, '--', color=PALETTE[1], linewidth=2.5, label='Low (−1SD)')
+x2 = np.linspace(0.3, 0.95, 100)
+# Use the same simulated interaction and the same moderator scale in both panels.
+yh, yl = [2.5 + .10*m + (.30 - .50*m)*x2 for m in (.8, .2)]
+ax2.plot(x2, yh, '-', color=PALETTE[0], linewidth=2.5, label='Moderator = 0.8')
+ax2.plot(x2, yl, '--', color=PALETTE[1], linewidth=2.5, label='Moderator = 0.2')
 ax2.set_xlabel('Independent Variable'); ax2.set_ylabel('Predicted DV')
 ax2.text(-0.1, 1.06, '(b)', transform=ax2.transAxes, fontsize=13, fontweight='bold')
 ax2.spines['top'].set_visible(False)
 ax2.spines['right'].set_visible(False)
 ax2.legend(frameon=False, labelspacing=0.35, handlelength=1.6, fontsize=9); ax2.grid(alpha=0.15, linestyle='--')
 
-fig.tight_layout()
+fig.set_size_inches(6.4, 6.4)
+ax1.set_position([0.17, 0.59, 0.75, 0.32])
+ax2.set_position([0.17, 0.10, 0.75, 0.32])
 save_fig(fig, 'figures/fig_moderation.pdf')
 ```
 
@@ -1027,10 +1021,13 @@ data = np.array([[3.21,4.15,5.8,0.921],[3.45,4.38,6.2,0.908],[2.98,3.87,5.1,0.93
 norm = np.zeros_like(data)
 for j in range(data.shape[1]):
     col = data[:, j]
-    if '↓' in metrics[j]: norm[:, j] = (col-col.min())/(col.max()-col.min()+1e-10)
-    else: norm[:, j] = 1 - (col-col.min())/(col.max()-col.min()+1e-10)
+    if np.ptp(col) == 0:
+        norm[:, j] = .5
+    else:
+        scale = (col-col.min())/np.ptp(col)
+        norm[:, j] = 1 - scale if '↓' in metrics[j] else scale
 
-avg_score = norm.mean(axis=1); sort_idx = np.argsort(avg_score)
+avg_score = norm.mean(axis=1); sort_idx = np.argsort(-avg_score, kind='stable')
 data = data[sort_idx]; norm = norm[sort_idx]; models = [models[i] for i in sort_idx]
 rank_symbols = ['①','②','③','④','⑤','⑥']
 
@@ -1039,15 +1036,16 @@ im = ax.imshow(norm, cmap='YlOrRd', aspect='auto', vmin=0, vmax=1)
 
 for j in range(data.shape[1]):
     col = data[:, j]
-    ranks = np.argsort(np.argsort(col)) if '↓' in metrics[j] else np.argsort(np.argsort(-col))
-    best_idx = np.argmin(col) if '↓' in metrics[j] else np.argmax(col)
+    ranks = (norm[:, j, None] < norm[:, j]).sum(axis=1)
     for i in range(data.shape[0]):
-        txt_color = 'white' if norm[i, j] > 0.75 or norm[i, j] < 0.25 else 'black'
-        w = 'bold' if i == best_idx else 'normal'
+        rgb = np.array(im.cmap(im.norm(norm[i,j]))[:3])
+        linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055)/1.055)**2.4)
+        txt_color = 'white' if linear @ [.2126, .7152, .0722] < .179 else 'black'
+        w = 'bold' if ranks[i] == 0 else 'normal'
         rank_str = f' {rank_symbols[ranks[i]]}' if ranks[i] < 3 else ''
         ax.text(j, i, f'{data[i,j]:.2f}{rank_str}', ha='center', va='center',
                 fontsize=9.5, fontweight=w, color=txt_color)
-        if i == best_idx:
+        if ranks[i] == 0:
             ax.add_patch(plt.Rectangle((j-0.5, i-0.5), 1, 1, linewidth=2.5,
                                         edgecolor=COLORS['up'], facecolor='none', zorder=5))
 
@@ -1057,8 +1055,6 @@ cbar = fig.colorbar(im, ax=ax, shrink=0.7, pad=0.02)
 cbar.set_label('Normalized Score\n(1=Best, 0=Worst)', fontsize=9)
 ax.spines[:].set_visible(False)
 ax.tick_params(top=True, bottom=False, labeltop=True, labelbottom=False)
-for i in range(len(models)):
-    ax.text(len(metrics)+0.1, i, f'Avg: {avg_score[sort_idx[i]]:.2f}', ha='left', va='center', fontsize=8, color=COLORS['text'])
 fig.tight_layout()
 save_fig(fig, 'figures/fig_model_accuracy_heatmap.pdf')
 ```

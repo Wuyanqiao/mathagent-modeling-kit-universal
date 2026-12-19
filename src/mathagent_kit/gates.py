@@ -491,8 +491,10 @@ def _compute_next_actions(
     return actions
 
 
-def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
+def run_gate(stage: str, workspace: Path | str, *, sync_utils=False) -> dict[str, Any]:
+    from .workspace import check_utils
     ws = Path(workspace).resolve()
+    helper_report = check_utils(ws, sync=sync_utils)
     spec = _detect_spec(ws)
     mode = spec.get("output_mode", "latex")
     preset = str(spec.get("preset", "")).lower()
@@ -504,6 +506,9 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
     is_stats = preset.startswith("stats") or ((ws / "TOPIC_PLAN.md").is_file() and not (ws / "PROBLEM_ANALYSIS.md").is_file())
     stage = stage.strip().lower()
     checks: list[dict[str, Any]] = []
+    if helper_report["preserved"]:
+        checks.append({"name": "workspace_utils", "status": "warn",
+                       "reason": " ".join(helper_report["guidance"]), "files": helper_report["preserved"]})
     S = paths.VENDOR_SCRIPTS_DIR
     T = paths.VENDOR_TOOLS_DIR
     html_pdf_check = paths.SKILLS_DIR / "pack-modeling-core" / "math-modeling-orchestrator" / "modules" / "paper-figure-html" / "tools" / "html_pdf_check.py"
@@ -541,6 +546,14 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                 checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "modeling"], ws, advisory=True, skip_codes=(2,)))
 
         elif st == "code":
+            from . import delivery_code
+            try:
+                issues = delivery_code.source_policy(ws)
+            except (OSError,ValueError) as exc:
+                issues = [{"error":str(exc)}]
+            checks.append({"name":"portable_code","status":"fail" if issues else "pass",
+                           "reason":"请使用按文件执行的入口和同目录模块，避免与标准库 code 冲突。" if issues else "",
+                           "issues":issues[:25]})
             checks.append(_check_exists("code_dir", ws / "code"))
             checks.append(_run_script_check("data_ingest_check", S / "data_ingest_check.py", ["--codedir", "code"], ws, advisory=False, skip_codes=(2,)))
             checks.append(_run_script_check("results_consistency_check", S / "results_consistency_check.py", ["--root", "."], ws, advisory=False, skip_codes=(2,)))
@@ -574,7 +587,7 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
                 if triplets:
                     checks.append(_run_script_check("figure_evidence_triplet", S / "figure_evidence_triplet_check.py", ["--root", ".", "--stage", "figures"], ws, advisory=False, skip_codes=(2,)))
                 checks.append(_run_script_check("figure_pdf_quality_check", S / "figure_pdf_quality_check.py", ["figures"], ws, advisory=False, skip_codes=(2,)))
-                checks.append(_run_script_check("palette_audit", S / "palette_audit.py", ["--workspace", ".", "--fail-on", "background"], ws, advisory=True, skip_codes=(2,)))
+                checks.append(_run_script_check("palette_audit", S / "palette_audit.py", ["--workspace", ".", "--fail-on", "any"], ws, advisory=True, skip_codes=(2,), warn_codes=(3,)))
                 checks.append(_run_script_check("honesty_code_check", S / "honesty_code_check.py", ["."], ws, advisory=False, skip_codes=(2,)))
                 checks.append(_run_script_check("figure_text_budget", S / "figure_text_budget.py", ["."], ws, advisory=False, skip_codes=(2,)))
                 for df in sorted(fig_dir.glob("*.drawio"))[:12]:
@@ -640,6 +653,34 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
         else:
             raise ValueError(f"Unknown gate stage: {stage}. Valid: {', '.join(progress.STAGE_IDS)}, all")
 
+    if set(stages).intersection(("analysis","modeling","code","writing","compile")):
+        from . import parameter_contract as constants, evidence
+        try:
+            if choices.get("execution_rhythm")=="subproblem_co_research" and constants.sources(ws):
+                checks.append(dict(name="original_problem_sources",status="pass"))
+            if "analysis" not in stages or "modeling" in stages:
+                checked=constants.check(ws,code=bool({"code","writing","compile"}.intersection(stages)))
+                if checked:
+                    checks.append(dict(name="parameter_contract",status="pass",**checked))
+        except evidence._ERRORS as exc:
+            checks.append(dict(name="parameter_contract",status="fail",error=str(exc)))
+
+    if choices.get("simulation_mode") in ("official_live","local_surrogate") and {"writing","compile"}.intersection(stages):
+        from . import simulation
+        try:
+            findings = simulation.scope_findings(ws,choices,compiled="compile" in stages)
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError, ImportError, zipfile.BadZipFile):
+            findings = [{"code":"simulation_scope_unreadable"}]
+        checks.append({"name":"simulation_scope", "status":"fail" if findings else "pass","findings":findings})
+
+    # Older or stand-alone workspaces may lack a confirmed intake. Do not
+    # let that bypass review of the files that will actually be delivered.
+    if "compile" in stages and (not choices.get("confirmed") or "paper" not in choices.get("deliverables", ["paper"])):
+        from . import paper_audit
+        report = paper_audit.audit(ws)
+        checks.append({"name": "compiled_manuscript", "status": "fail" if not report["ok"]
+                       else "warn" if report["findings"] else "pass", **report})
+
     if choices.get("confirmed") and stage in ("modeling", "code", "writing", "compile", "all"):
         from . import research
         report = research.audit(ws, "compile" if stage == "all" else stage, spec=spec)
@@ -647,6 +688,23 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
             checks.append({"name": "research_integrity", "status": "fail" if not report["ok"]
                            else "warn" if report["findings"] else "pass", **report})
 
+    if choices.get("confirmed") and stage in ("modeling", "code", "writing", "compile", "all"):
+        from . import source_audit
+        if source_audit.active(choices):
+            from . import design
+            try:
+                report = design.assess(ws,spec,{"final":stage != "modeling"})
+                passed = report["ok"] and report.get("frozen")
+                checks.append(dict(name="registered_design",status="pass" if passed else "fail",
+                                   findings=report["findings"], decisions=report["decisions"]))
+            except (ValueError,OSError,TypeError,KeyError,AttributeError) as exc:
+                checks.append(dict(name="registered_design",status="fail",error=str(exc)))
+    if not theory and choices.get("confirmed") and stage in ("figures","writing","compile","all"):
+        from . import figure_research
+        rating = figure_research.check_workspace(ws)
+        if rating["status"]=="skip":
+            rating = dict(rating,status="skipped")
+        checks.append(rating)
     hard_fails = [c for c in checks if c.get("status") == "fail"]
     warns = [c for c in checks if c.get("status") == "warn"]
     passes = [c for c in checks if c.get("status") == "pass"]
@@ -658,6 +716,7 @@ def run_gate(stage: str, workspace: Path | str) -> dict[str, Any]:
         "workspace": str(ws),
         "output_mode": mode,
         "passed": len(hard_fails) == 0,
+        "utils_migration": helper_report,
         "summary": {
             "pass": len(passes),
             "warn": len(warns),
