@@ -20,7 +20,7 @@ from typing import Any
 
 from . import experiments, manuscript, evidence_scope
 
-ACTIONS = ("editorial", "derive", "parameters", "partition", "arguments", "ai_usage", "prior", "scout", "export", "plot_bridge", "simulator", "compare", "artifact", "claim", "trace", "review", "audit", "help", "bind", "render", "verify", "quality", "package", "solve", "design", "diagnose", "propose", "blind_review", "replay", "sources")
+ACTIONS = ("editorial", "derive", "parameters", "partition", "arguments", "ai_usage", "prior", "scout", "export", "plot_bridge", "simulator", "compare", "artifact", "claim", "trace", "review", "audit", "help", "bind", "render", "verify", "quality", "package", "solve", "design", "diagnose", "propose", "blind_review", "blind_exam", "replay", "sources")
 _REGISTER = ("derive", "partition", "artifact", "compare", "claim", "verify", "bind", "propose")
 _ARTIFACTS = ("raw", "data", "clean", "script", "parameters", "result", "figure", "table", "report")
 _STORE = ".mh/evidence.json"
@@ -100,6 +100,8 @@ def _help() -> dict[str, Any]:
             "blind_review":{"op":"isolate","id":"review1","problem":"data/problem.pdf","tables":["data/measurements.csv"],
                             "code":["code/solve.py"],"scope_checked":False,
                             "questions":["q1"],"reviewers":["judge1"],"author_session":"origin-session"},
+            "blind_exam":{"op":"prepare","manifest":"benchmarks/blind_exam/manifest.json","output":".mh/blind_exam",
+                           "guide":"L1-L6 题族隔离。公开包不含答案，evaluate 只接受冻结预算和首答。"},
             "artifact": {"id": "raw1", "kind": "raw", "path": "data/series.csv"},
             "compare": {"id": "cmp1", "subproblem": "q1", "baseline": "b", "candidates": ["x"],
                         "metric": "rmse", "lower_is_better": True, "validation": "validation.json",
@@ -1132,6 +1134,9 @@ def run(workspace: Path, action: str, payload: dict | None = None) -> dict[str, 
         if action=="blind_review":
             from .blind_review import run as review
             return review(ws,p)
+        if action=="blind_exam":
+            from .blind_exam import run_action
+            return run_action(ws,p)
         if action=="replay":
             from .submission import replay
             _only(p, {"archive", "mode"})

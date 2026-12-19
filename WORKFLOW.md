@@ -41,7 +41,7 @@ mma capabilities --check
 用 `mma figure studio menu` 查看选择，用 sample 把偏好应用于合成样本。确认后在真实表上 consult，比较研究价值与适用条件。内置设计可 render，原创建图用 proof。查看彩色与灰度实图后 accept，用户挑选后登记 figure review。编译后用 page 逐幅核对落版。完整载荷和检查要求见[科研制图实操](skills/pack-modeling-core/math-modeling-orchestrator/references/figure-studio.md)。
 
 
-先看[版式样例](assets/gallery_guides/styles.png)与[色卡](assets/gallery_guides/palettes.png)，允许用名称、编号和行列选择。浏览图库不会绘制赛题数据。给已确认图名传入 [README 逐图示例](README.md#从用户确认到选中定稿)中的 `figures`。允许每张图指定 `purpose`、`data_source`、`paper_location`、`data_profile` 与 `series_count`。未点名的图始终只出一种。指定的总数包含最终选中的一种。多种格式共用一个编号。旧版 `figure_variants`、`variant_targets` 只在没有逐图计划时使用。
+先看[新版版式总览](assets/gallery_guides/styles_v2.png)，需要放大比较时打开[逐张版式卡](assets/gallery_guides/style_cards_v2/)，再看[新版色卡](assets/gallery_guides/palettes_v2.png)，允许用名称、编号和行列选择。浏览图库不会绘制赛题数据。给已确认图名传入 [README 逐图示例](README.md#从用户确认到选中定稿)中的 `figures`。允许每张图指定 `purpose`、`data_source`、`paper_location`、`data_profile` 与 `series_count`。未点名的图始终只出一种。指定的总数包含最终选中的一种。多种格式共用一个编号。旧版 `figure_variants`、`variant_targets` 只在没有逐图计划时使用。
 
 举例将以下参数存入 `visual.json`，执行 `mma figure inspect --payload visual.json`。返回配色对比度、灰度和色觉风险提示，以及数据与图型的适配建议。
 

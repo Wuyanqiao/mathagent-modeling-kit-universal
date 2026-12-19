@@ -306,7 +306,8 @@ def browse(section: str = "overview", *, query: str = "", fit: str = "", group: 
         result["ordering"] = "目录按固定编号浏览。选图请使用 plan_figure_pack 的 design_comparison 核对目的与数据要求。"
     if section == "ai":
         result.update({k: index("ai").get(k) for k in ("license", "license_note")})
-    sheet = SHEETS / f"{section}.png"
+    sheet_name = {"styles": "styles_v2.png", "palettes": "palettes_v2.png"}.get(section, f"{section}.png")
+    sheet = SHEETS / sheet_name
     if section in ("styles", "palettes") and sheet.is_file():
         result["guide_path"] = str(sheet)
     return result

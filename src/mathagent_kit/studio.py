@@ -104,8 +104,8 @@ def menu():
         ok=True,
         samples="全部为离线合成示例。浏览设计不会生成题目结果图。",
         roles=figure_argument.ROLES, evidence=figure_argument.SCHEMA,
-        styles=str(gallery.SHEETS / "styles.png"),
-        palettes=str(gallery.SHEETS / "palettes.png"),
+        styles=str(gallery.SHEETS / "styles_v2.png"),
+        palettes=str(gallery.SHEETS / "palettes_v2.png"),
         original_examples=_examples(),
         designs=_design_choices(),
         sample_preferences={

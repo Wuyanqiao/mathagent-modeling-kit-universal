@@ -4,7 +4,7 @@
 
 **给通用 Agent 用的数学建模竞赛套件**
 
-[![版本](https://img.shields.io/badge/version-2.0.0rc3-2563eb)](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/tag/v2.0.0rc3)
+[![版本](https://img.shields.io/badge/version-2.0.1rc1-2563eb)](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/tag/v2.0.1rc1)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)
 [![许可证](https://img.shields.io/badge/license-MIT-22863a)](LICENSE)
@@ -55,7 +55,7 @@
   <kbd>+ any CLI agent</kbd>
 </p>
 
-[下载 v2.0.0rc3](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip) · [SHA-256](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256) · [研究设计](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) · [完整工作流](WORKFLOW.md) · [v2.0.0rc3 版本说明](docs/releases/v2.0.0rc3.md) · [v2.0.0rc2 历史说明](docs/releases/v2.0.0rc2.md) · [GitHub 发行页](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
+[下载 v2.0.1rc1](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.1rc1/mathagent-modeling-kit-universal-v2.0.1rc1.zip) · [SHA-256](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.1rc1/mathagent-modeling-kit-universal-v2.0.1rc1.zip.sha256) · [研究设计](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) · [完整工作流](WORKFLOW.md) · [v2.0.1rc1 版本说明](docs/releases/v2.0.1rc1.md) · [v2.0.0rc3 历史说明](docs/releases/v2.0.0rc3.md) · [v2.0.0rc2 历史说明](docs/releases/v2.0.0rc2.md) · [GitHub 发行页](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
 
 安装后，技能列表里只会多出一个 `math-modeling-orchestrator`。你可以把整道赛题交给它，也可以只让它分析某一问、画图或检查论文。
 
@@ -63,7 +63,7 @@
 
 把下面这段话发给能操作本机终端的 Agent。
 
-> 请使用我提供的 MathAgent Modeling Kit 2.0.0rc3 文件夹，或先校验同版 ZIP 的 SHA-256 并解压到独立目录。按 README 检查依赖和本机 Agent 配置，保留已有自定义内容。最后运行 `mma --version`、`mma setup --check` 和 `mma doctor`，告诉我哪些功能还缺依赖。
+> 请使用我提供的 MathAgent Modeling Kit 2.0.1rc1 文件夹，或先校验同版 ZIP 的 SHA-256 并解压到独立目录。按 README 检查依赖和本机 Agent 配置，保留已有自定义内容。最后运行 `mma --version`、`mma setup --check` 和 `mma doctor`，告诉我哪些功能还缺依赖。
 
 ## 使用示例
 
@@ -71,7 +71,7 @@
 
 > $math-modeling-orchestrator 先给我看可以解释预测误差的例图和完整色卡，用相同的模拟数据试一下我选的配色。最想知道平均误差会不会掩盖某些区间的系统性高估。先讨论证据、已知条件和备选方案，确认后只画一版。放进论文后，按实际大小检查灰度可读性。
 
-[科研制图实操](skills/pack-modeling-core/math-modeling-orchestrator/references/figure-studio.md) · [同数据版式](assets/gallery_guides/styles.png) · [完整色卡](assets/gallery_guides/palettes.png) · [分析设计样例](assets/gallery_guides/designs/) · [定制绘图代码](benchmarks/figure_design/)
+[科研制图实操](skills/pack-modeling-core/math-modeling-orchestrator/references/figure-studio.md) · [新版版式总览](assets/gallery_guides/styles_v2.png) · [逐张版式卡](assets/gallery_guides/style_cards_v2/) · [新版完整色卡](assets/gallery_guides/palettes_v2.png) · [分析设计样例](assets/gallery_guides/designs/) · [定制绘图代码](benchmarks/figure_design/)
 
 ![预测误差的方向和分布，模拟示例](assets/gallery_guides/designs/calibration.png)
 
@@ -103,7 +103,7 @@
 
 > 用 `results.csv` 画各城市的月客流量。先给我看版式样图和色卡。第一问想比较折线图和热力图，第二问只要一张带预测区间的折线图。
 
-每张图默认出一版。上例的第一问共出两版，选定后再放进论文。[查看版式样图](assets/gallery_guides/styles.png) · [查看全部色卡](assets/gallery_guides/palettes.png)
+每张图默认出一版。上例的第一问共出两版，选定后再放进论文。[查看新版版式总览](assets/gallery_guides/styles_v2.png) · [查看逐张版式卡](assets/gallery_guides/style_cards_v2/) · [查看新版全部色卡](assets/gallery_guides/palettes_v2.png)
 
 **论文交稿前，核对数字**
 
@@ -115,7 +115,7 @@
 
 以下发行版链接用于获取已发布版本。当前源码的新增能力须连同源码、运行入口、资产和技能一起验证。在测试目录升级时使用独立路径与显式 `install-skills --dest <测试目录>`。切勿直接覆盖正在使用的技能或旧工程。安装后核对 `mma capabilities --check`、`mma doctor` 和 MCP 启动根目录。
 
-下载 [`mathagent-modeling-kit-universal-v2.0.0rc3.zip`](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip) 和[校验文件](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256)，核对后解压进入 `mathagent-modeling-kit`。已有源码目录可直接使用。Windows 建议用较短的路径，例如 `D:\Tools`。安装后运行 `mma --version` 核对版本。
+下载 [`mathagent-modeling-kit-universal-v2.0.1rc1.zip`](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.1rc1/mathagent-modeling-kit-universal-v2.0.1rc1.zip) 和[校验文件](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.1rc1/mathagent-modeling-kit-universal-v2.0.1rc1.zip.sha256)，核对后解压进入 `mathagent-modeling-kit`。已有源码目录可直接使用。Windows 建议用较短的路径，例如 `D:\Tools`。安装后运行 `mma --version` 核对版本。
 
 <details>
 <summary>如何校验下载的 ZIP</summary>
@@ -123,13 +123,13 @@
 把 ZIP 和 `.sha256` 放在同一目录。Windows PowerShell 用户可将下面命令的输出与校验文件中的第一串字符比对。
 
 ```powershell
-Get-FileHash .\mathagent-modeling-kit-universal-v2.0.0rc3.zip -Algorithm SHA256
+Get-FileHash .\mathagent-modeling-kit-universal-v2.0.1rc1.zip -Algorithm SHA256
 ```
 
 macOS 和 Linux 用户可以直接校验。
 
 ```bash
-shasum -a 256 -c mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256
+shasum -a 256 -c mathagent-modeling-kit-universal-v2.0.1rc1.zip.sha256
 ```
 
 </details>
