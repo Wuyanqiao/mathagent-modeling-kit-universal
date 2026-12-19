@@ -55,7 +55,7 @@
   <kbd>+ any CLI agent</kbd>
 </p>
 
-[下载 v2.0.0rc3](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip) · [SHA-256](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256) · [研究设计](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) · [完整工作流](WORKFLOW.md) · [发行说明](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
+[下载 v2.0.0rc3](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip) · [SHA-256](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases/download/v2.0.0rc3/mathagent-modeling-kit-universal-v2.0.0rc3.zip.sha256) · [研究设计](skills/pack-modeling-core/math-modeling-orchestrator/references/research.md) · [完整工作流](WORKFLOW.md) · [v2.0.0rc3 版本说明](docs/releases/v2.0.0rc3.md) · [v2.0.0rc2 历史说明](docs/releases/v2.0.0rc2.md) · [GitHub 发行页](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) · [MIT 许可](LICENSE)
 
 安装后，技能列表里只会多出一个 `math-modeling-orchestrator`。你可以把整道赛题交给它，也可以只让它分析某一问、画图或检查论文。
 
