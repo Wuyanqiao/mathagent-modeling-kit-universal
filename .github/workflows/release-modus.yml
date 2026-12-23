@@ -5,6 +5,17 @@ on:
     branches: [modus-release]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: macOS runner for building both DMGs and testing the host architecture
+        required: false
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-15
+          - macos-15-intel
+          - macos-26-intel
 
 permissions:
   contents: read
@@ -51,8 +62,8 @@ jobs:
           compression-level: 0
 
   build-macos:
-    # GitHub retired macos-14 on 2026-11-02. See https://github.com/actions/runner-images/issues/13518
-    runs-on: macos-15
+    # Pushes use macos-latest. Manual runs can switch to another Apple silicon or Intel runner.
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v7
         with:
