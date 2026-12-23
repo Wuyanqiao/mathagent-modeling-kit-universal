@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>动态规划多阶段决策图（雾蓝灰）</title>
+<!-- 模板画廊 88·动态规划多阶段决策图（dp-stage-graph）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 56px 64px 56px 64px 56px 64px 56px 64px 56px 8px;grid-template-rows:8px minmax(15px,auto) 6px minmax(17px,auto) 6px minmax(30px,auto) 0px minmax(15px,auto) 0px minmax(30px,auto) 0px minmax(15px,auto) 0px minmax(30px,auto) 0px minmax(15px,auto) 0px minmax(30px,auto) 0px minmax(15px,auto) 0px minmax(30px,auto) 0px minmax(15px,auto) 12px minmax(22px,auto) 2px minmax(15px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-minor.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:dp-stage-graph/mist" data-mh-template="dp-stage-graph">
+<div class="g">
+<div class="n key ell ac" data-id="sa" data-mh-node="true" data-mh-focus="true" data-mh-row="r13-13" style="grid-area:14/2/15/3;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐴</div>
+<div class="n ell ac" data-id="b1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐵₁</div>
+<div class="n ell ac" data-id="b2" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r13-13" style="grid-area:14/4/15/5;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐵₂</div>
+<div class="n ell ac" data-id="b3" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r21-21" style="grid-area:22/4/23/5;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐵₃</div>
+<div class="n ell ac" data-id="c1n" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐶₁</div>
+<div class="n ell ac" data-id="c2n" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r13-13" style="grid-area:14/6/15/7;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐶₂</div>
+<div class="n ell ac" data-id="c3n" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r21-21" style="grid-area:22/6/23/7;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐶₃</div>
+<div class="n ell ac" data-id="d1" data-mh-node="true" data-mh-col="c7-7" style="grid-area:10/8/11/9;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐷₁</div>
+<div class="n ell ac" data-id="d2" data-mh-node="true" data-mh-col="c7-7" style="grid-area:18/8/19/9;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐷₂</div>
+<div class="n out ell ac" data-id="se" data-mh-node="true" data-mh-row="r13-13" style="grid-area:14/10/15/11;justify-self:center;align-self:center;width:30px;height:30px;padding:0">𝐸</div>
+<div class="e s-minor bt a-l" data-edge="rve" style="grid-area:2/7/3/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<svg class="crv" style="grid-area:1/1/32/12;width:552px;height:359px" width="552" height="359" viewBox="0 0 552 359"><polyline data-edge="ab1" points="48,148 137.44,80.92" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="ab1" points="144,76 139.1,84.8 134.18,78.24" style="fill:var(--accent)"/><text class="cl" x="89.51" y="103.34">2</text><polyline data-edge="ab2" points="51,157 141,157" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="96" y="146.8">4</text><polyline data-edge="ab3" points="48,166 144,238" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="89.51" y="210.66">3</text><polyline data-edge="b1c1" points="171,67 252.8,67" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="b1c1" points="261,67 251.8,71.1 251.8,62.9" style="fill:var(--accent)"/><text class="cl" x="216" y="56.8">6</text><polyline data-edge="b1c2" points="168,76 264,148" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="203.29" y="88.94">4</text><polyline data-edge="b2c2" points="171,157 261,157" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="216" y="146.8">3</text><polyline data-edge="b2c3" points="168,166 264,238" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="203.29" y="178.94">2</text><polyline data-edge="b3c2" points="168,238 264,166" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="203.29" y="225.06">6</text><polyline data-edge="b3c3" points="171,247 261,247" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="216" y="257.2">4</text><polyline data-edge="c1d1" points="290.04,72.27 374.28,103.85" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="c1d1" points="381.96,106.73 371.9,107.34 374.78,99.66" style="fill:var(--accent)"/><text class="cl" x="339.84" y="79.25">1</text><polyline data-edge="c2d1" points="290.04,151.73 381.96,117.27" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="339.84" y="144.75">6</text><polyline data-edge="c2d2" points="290.04,162.27 381.96,196.73" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="339.84" y="169.25">3</text><polyline data-edge="c3d2" points="290.04,241.73 381.96,207.27" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="339.84" y="234.75">3</text><polyline data-edge="d1e" points="410.04,117.27 494.28,148.85" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="d1e" points="501.96,151.73 491.9,152.34 494.78,144.66" style="fill:var(--accent)"/><text class="cl" x="459.84" y="124.25">3</text><polyline data-edge="d2e" points="410.04,196.73 501.96,162.27" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="459.84" y="189.75">4</text></svg>
+<div class="tx lv-note ar vm" data-id="rvl" style="grid-area:2/4/3/7;padding:0px 6px 0px 0px">逆序递推（阶段 5 → 1）</div>
+<div class="tx lv-note al vm" data-id="rvr" style="grid-area:2/10/3/11"></div>
+<div class="tx lv-note ac vm c-text" data-id="h1" style="grid-area:4/2/5/3">阶段 1</div>
+<div class="tx lv-note ac vm c-text" data-id="h2" style="grid-area:4/4/5/5">阶段 2</div>
+<div class="tx lv-note ac vm c-text" data-id="h3" style="grid-area:4/6/5/7">阶段 3</div>
+<div class="tx lv-note ac vm c-text" data-id="h4" style="grid-area:4/8/5/9">阶段 4</div>
+<div class="tx lv-note ac vm c-text" data-id="h5" style="grid-area:4/10/5/11">阶段 5</div>
+<div class="tx lv-note ac vm" data-id="fa" style="grid-area:16/2/17/3;justify-self:center;align-self:center">12</div>
+<div class="tx lv-note ac vm" data-id="fb1" style="grid-area:8/4/9/5;justify-self:center;align-self:center">10</div>
+<div class="tx lv-note ac vm" data-id="fb2" style="grid-area:16/4/17/5;justify-self:center;align-self:center">9</div>
+<div class="tx lv-note ac vm" data-id="fb3" style="grid-area:24/4/25/5;justify-self:center;align-self:center">11</div>
+<div class="tx lv-note ac vm" data-id="fc1" style="grid-area:8/6/9/7;justify-self:center;align-self:center">4</div>
+<div class="tx lv-note ac vm" data-id="fc2" style="grid-area:16/6/17/7;justify-self:center;align-self:center">7</div>
+<div class="tx lv-note ac vm" data-id="fc3" style="grid-area:24/6/25/7;justify-self:center;align-self:center">7</div>
+<div class="tx lv-note ac vm" data-id="fd1" style="grid-area:12/8/13/9;justify-self:center;align-self:center">3</div>
+<div class="tx lv-note ac vm" data-id="fd2" style="grid-area:20/8/21/9;justify-self:center;align-self:center">4</div>
+<div class="tx lv-note ac vm" data-id="fe" style="grid-area:16/10/17/11;justify-self:center;align-self:center">0</div>
+<div class="tx lv-body ac vm" data-id="bell" style="grid-area:26/2/27/11">\(f_k(s_k) = \min_{x_k} \{ d_k(s_k, x_k) + f_{k+1}(s_{k+1}) \},\ \ f_5(s_5) = 0\)</div>
+<div class="tx lv-note ac inl" data-id="belld" style="grid-area:28/2/29/11">其中<span class="s si">\(d_k\) 为阶段 𝑘 采取决策 \(x_k\) 的费用，\(f_k\) 为从状态 \(s_k\) 走到终点的最小总费用</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:30/2/31/11">注：线上数字为阶段费用，圆下数字为该状态的 𝑓 值；粗线为由 𝐴 顺推出的决策路线（示意）</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>空间网格 / 选址覆盖示意（期刊蓝）</title>
+<!-- 模板画廊 35·空间网格 / 选址覆盖示意（spatial-grid）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 256px 22px 20px 6px 92px 8px 74px 8px;grid-template-rows:8px minmax(17px,auto) 8px minmax(16px,auto) 4px minmax(16px,auto) 4px minmax(16px,auto) 4px minmax(16px,auto) 4px minmax(16px,auto) 10px minmax(44px,auto) 2px minmax(17px,auto) 12px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:spatial-grid/blue" data-mh-template="spatial-grid">
+<div class="g">
+<svg class="mini" data-id="map" style="grid-area:2/2/17/3;justify-self:start;align-self:start;width:256px;height:194px" width="256" height="194" viewBox="0 0 256 194"><rect x="23.5" y="24" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="44.5" y="24" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="23.5" y="45" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="44.5" y="45" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="65.5" y="45" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="149.5" y="66" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="170.5" y="66" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="149.5" y="87" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="170.5" y="87" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="191.5" y="87" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="86.5" y="129" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="107.5" y="129" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="107.5" y="108" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="191.5" y="3" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="212.5" y="24" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="212.5" y="150" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="233.5" y="150" width="21" height="21" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><polyline points="23.5,2.5 23.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="44.5,2.5 44.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="65.5,2.5 65.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="86.5,2.5 86.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="107.5,2.5 107.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="128.5,2.5 128.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="149.5,2.5 149.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="170.5,2.5 170.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="191.5,2.5 191.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="212.5,2.5 212.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="233.5,2.5 233.5,191.5" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,24 254,24" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,45 254,45" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,66 254,66" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,87 254,87" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,108 254,108" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,129 254,129" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,150 254,150" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,171 254,171" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><rect x="2.5" y="3" width="252" height="189" style="fill:none;stroke:var(--node-stroke);stroke-width:1"/><rect x="213" y="150.5" width="20" height="20" style="fill:none;stroke:var(--line);stroke-width:2"/><rect x="234" y="150.5" width="20" height="20" style="fill:none;stroke:var(--line);stroke-width:2"/><circle cx="54.5" cy="55" r="32" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3"/><circle cx="180.5" cy="97" r="32" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3"/><circle cx="117.5" cy="139" r="32" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3"/><circle cx="201.5" cy="34" r="32" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3"/><circle cx="96.5" cy="34" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="138.5" cy="76" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="75.5" cy="97" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="33.5" cy="160" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="159.5" cy="160" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="222.5" cy="97" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="138.5" cy="34" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="243.5" cy="55" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><circle cx="54.5" cy="55" r="5" style="fill:var(--accent)"/><circle cx="180.5" cy="97" r="5" style="fill:var(--accent)"/><circle cx="117.5" cy="139" r="5" style="fill:var(--accent)"/><circle cx="201.5" cy="34" r="5" style="fill:var(--accent)"/></svg>
+<svg class="mini" data-id="sym1" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:20px;height:16px" width="20" height="16" viewBox="0 0 20 16"><circle cx="10" cy="8" r="3.5" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/></svg>
+<svg class="mini" data-id="sym2" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:20px;height:16px" width="20" height="16" viewBox="0 0 20 16"><circle cx="10" cy="8" r="5" style="fill:var(--accent)"/></svg>
+<svg class="mini" data-id="sym3" style="grid-area:8/4/9/5;justify-self:center;align-self:center;width:20px;height:16px" width="20" height="16" viewBox="0 0 20 16"><circle cx="10" cy="8" r="7" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3"/></svg>
+<svg class="mini" data-id="sym4" style="grid-area:10/4/11/5;justify-self:center;align-self:center;width:20px;height:16px" width="20" height="16" viewBox="0 0 20 16"><rect x="3.5" y="1.5" width="13" height="13" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/></svg>
+<svg class="mini" data-id="sym5" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:20px;height:16px" width="20" height="16" viewBox="0 0 20 16"><rect x="3.5" y="1.5" width="13" height="13" style="fill:var(--out-fill);stroke:var(--out-stroke);stroke-width:1"/><rect x="4" y="2" width="12" height="12" style="fill:none;stroke:var(--line);stroke-width:2"/></svg>
+<svg class="mini" data-id="curve" style="grid-area:14/4/15/7;justify-self:start;align-self:center;width:118px;height:40px" width="118" height="40" viewBox="0 0 118 40"><line x1="0" y1="39.5" x2="118" y2="39.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,26.5 18.3,17.8 34.6,11.8 50.9,7.6 67.1,6.2 83.4,5.5 99.7,5.1 116,4.8" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round"/></svg>
+<div class="tx lv-title al inl" data-id="title" style="grid-area:2/4/3/9">覆盖选址模型<span class="s si">（MCLP）</span></div>
+<div class="tx lv-note al vm" data-id="leg1" style="grid-area:4/6/5/9">候选点（12 个）</div>
+<div class="tx lv-note al vm" data-id="leg2" style="grid-area:6/6/7/9">选中设施（4 个）</div>
+<div class="tx lv-note al vm" data-id="leg3" style="grid-area:8/6/9/9">服务半径 600 m</div>
+<div class="tx lv-note al vm" data-id="leg4" style="grid-area:10/6/11/9">需求热点格（400 m 格网）</div>
+<div class="tx lv-note al vm" data-id="leg5" style="grid-area:12/6/13/9">未覆盖的热点格</div>
+<div class="tx lv-note al vm" data-id="curve_c" style="grid-area:16/4/17/7">覆盖率—设施数</div>
+<div class="tx lv-num al vt" data-id="kpi" style="grid-area:14/8/17/9">84%<span class="s">选 4 个时的<br>需求覆盖率<br>（示意）</span></div>
+<div class="tx lv-note al vm" data-id="foot" style="grid-area:18/2/19/9">从 12 个候选点中选 4 个，使服务半径内覆盖的需求量最多；右下两格未覆盖（示意）</div>
+</div>
+</div>
+</body>
+</html>

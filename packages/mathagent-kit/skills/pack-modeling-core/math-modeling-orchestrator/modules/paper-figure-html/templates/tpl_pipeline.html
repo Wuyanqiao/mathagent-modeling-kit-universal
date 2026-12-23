@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!-- ============================================================
+  数据流水线图模板 (pipeline) —— 横向多阶段数据流
+  ------------------------------------------------------------
+  产物文件名建议: fig_pipeline.html → fig_pipeline.pdf
+  适用: 数据处理 pipeline、方法流水线、端到端处理链
+
+  【怎么改】
+   1. ⛔ 配色不再"换主题预设"。下面 :root 的 hsl() 是示范值，实战按 SKILL《设计规范 B 节》
+      用 Step 1 算出的主色相 H0 推导（全篇共用同一 H0）。
+   2. 每个 .stage 是一个阶段: .stage-icon(可留数字/图标符)、.stage-title(阶段名)、
+      .stage-tool(该阶段方法/工具)。
+   3. 阶段间 .flow-arrow ▶ 自动生成。
+   4. 加/减阶段: 复制 .stage + 其后的 .flow-arrow。阶段多时会自动换行(wrap),
+      换行后仍靠 grid 对齐; 若想强制单行不换行, 把 .track 的 flex-wrap 改 nowrap。
+   5. ⛔ 图内不写标题。⛔ 横向过长会导致 PDF 过宽(宽高比告警), 阶段 >5 个建议换行。
+
+  【布局原理】flex 横向排列 + wrap 自动换行, 阶段等高, 无坐标错位。
+============================================================ -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+/* ⛔ 零灰改造（0.2 节）：原用 hsl 低饱和/十六进制灰做层次，已全部换成纯黑白。
+     「弱」改由线宽/虚线/纯黑底纹表达，⛔ 不靠调灰。
+     ⛔ 文字的「弱」只用字号差+字距+引导符：opacity 只能用在线/边框/底纹上——
+        黑字 opacity:.78 合成明度 56，落禁灰区间会被 --norm-check 拦（见 0.2 节）。 */
+
+  /* ⛔ 示范值：淡雅低饱和色板（示范 H0≈212 灰蓝）。实战按 SKILL B 节从 H0 用 HSL 推导。
+     ⛔ 深色只用于细边框/文字/箭头，不做大块实心填充。 */
+  :root {
+    --c-primary:   hsl(212, 38%, 54%);
+    --c-primary-d: hsl(212, 40%, 46%);
+    --c-secondary: #fff;
+    --c-accent:    hsl( 32, 34%, 52%);
+    --c-border:    hsl(212, 18%, 62%);
+    --c-node-bg:   hsl(212, 20%, 96%);
+    --c-focus-bg:  hsl(212, 28%, 84%);
+    --c-text:      #000;
+    --c-muted:     hsl(212, 14%, 34%);   /* ⛔ 原 46% 亮度在节点浅底上只有 4.29:1，过不了 4.5:1 对比度闸 */
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; width: fit-content; height: fit-content; background: transparent; }
+  body { font-family: "Microsoft YaHei","Noto Sans SC","PingFang SC",sans-serif; color: var(--c-text); }
+  /* ⛔ padding 24/28 而非 34/40：省下 24px 横向空间。配合下面 .track 的 max-width，
+     把原版 1106px（字缩到 4pt）压回 0.1 节预算内。 */
+  .fig { display: inline-block; background: transparent; padding: 24px 28px; width: fit-content; height: fit-content; }
+
+  /* ⛔ 光写 flex-wrap:wrap 不会换行：父容器是 fit-content，没有可用宽度可撑，
+     flex 会一路横铺到 1106px（字缩到 4pt 必糊）。必须给【内层 track】一个 max-width
+     逼它折行——这不违反 0 节第 1 条（那条禁的是【根容器】定宽，内层可以限宽）。
+     576px ≈ 每行 3 张卡（164px×3 + 箭头），两行排完 5 段。
+     ⛔ 原 640px/178px 卡 + 12.5px 方法字 → 总宽 696px、缩进论文后 7.1pt，过不了 8pt 字号闸；
+        现总宽 632px、最小字 13px → 宽/字号 48.6 ≤ 49。 */
+  .track { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+           gap: 8px 4px; max-width: 576px; }
+  /* 阶段卡: 浅底 + 细边（顶部略粗强调条用主色，非大块实心） */
+  .stage {
+    flex: 0 0 auto; width: 164px;
+    background: var(--c-node-bg); border: 1.25px solid var(--c-border);
+    border-top: 3px solid var(--c-primary); border-radius: 8px;
+    padding: 12px 12px 14px; text-align: center;
+  }
+  .stage-icon {
+    width: 36px; height: 36px; margin: 0 auto 8px; border-radius: 50%;
+    background: var(--c-focus-bg); color: var(--c-text);
+    border: 1.25px solid var(--c-primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700;
+  }
+  .stage-title { font-size: 15px; font-weight: 700; color: var(--c-primary-d); line-height: 1.4; }
+  .stage-tool {
+    margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--c-border);
+    font-size: 13px; color: var(--c-muted); line-height: 1.5;
+  }
+  /* 阶段间箭头 */
+  .flow-arrow { flex: 0 0 auto; color: var(--c-primary-d); font-size: 22px; line-height: 1; padding: 0 2px; }
+</style>
+</head>
+<body>
+<div class="fig">
+  <div class="track">
+
+    <!-- ▼ 阶段 1 ▼ -->
+    <div class="stage">
+      <div class="stage-icon">1</div>
+      <div class="stage-title">数据采集</div>
+      <div class="stage-tool">多源接入 · 传感器 / 数据库</div>
+    </div>
+    <div class="flow-arrow">▶</div>
+
+    <!-- ▼ 阶段 2 ▼ -->
+    <div class="stage">
+      <div class="stage-icon">2</div>
+      <div class="stage-title">数据清洗</div>
+      <div class="stage-tool">去噪 · 缺失填补 · 异常剔除</div>
+    </div>
+    <div class="flow-arrow">▶</div>
+
+    <!-- ▼ 阶段 3 ▼ -->
+    <div class="stage">
+      <div class="stage-icon">3</div>
+      <div class="stage-title">特征工程</div>
+      <div class="stage-tool">特征提取 · 降维 · 归一化</div>
+    </div>
+    <div class="flow-arrow">▶</div>
+
+    <!-- ▼ 阶段 4 ▼ -->
+    <div class="stage">
+      <div class="stage-icon">4</div>
+      <div class="stage-title">建模求解</div>
+      <div class="stage-tool">核心模型 · 训练 / 优化</div>
+    </div>
+    <div class="flow-arrow">▶</div>
+
+    <!-- ▼ 阶段 5 ▼ -->
+    <div class="stage">
+      <div class="stage-icon">5</div>
+      <div class="stage-title">结果输出</div>
+      <div class="stage-tool">预测 · 评估 · 可视化</div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

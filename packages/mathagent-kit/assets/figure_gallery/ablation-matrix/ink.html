@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>消融实验设计矩阵（模块组合 × 指标变化）（墨白）</title>
+<!-- 模板画廊 181·消融实验设计矩阵（模块组合 × 指标变化）（ablation-matrix）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 104px 18px 84px 8px 24px 10px 24px 10px 24px 14px 40px 12px 92px 8px 40px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(30px,auto) 4px minmax(32px,auto) 10px minmax(32px,auto) 10px minmax(32px,auto) 10px minmax(32px,auto) 10px minmax(32px,auto) 10px minmax(32px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.dsh,.lab.dsh{border-style:dashed}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:ablation-matrix/ink" data-mh-template="ablation-matrix">
+<div class="g">
+<div class="rule rh" data-id="r_top" style="grid-area:3/4/4/17"></div>
+<div class="rule rh" data-id="r_mid" style="grid-area:5/4/6/17"></div>
+<div class="rule rh" data-id="r_bot" style="grid-area:17/4/18/17"></div>
+<div class="n alt ac" data-id="n_in" data-mh-node="true" data-mh-col="c1-1" style="grid-area:6/2/7/3">输入图像</div>
+<div class="n ac" data-id="n_bb" data-mh-node="true" data-mh-col="c1-1" style="grid-area:8/2/9/3">骨干网络</div>
+<div class="n dsh ac" data-id="n_a" data-mh-node="true" data-mh-col="c1-1" style="grid-area:10/2/11/3">A 多尺度融合</div>
+<div class="n key dsh ac" data-id="n_b" data-mh-node="true" data-mh-focus="true" data-mh-col="c1-1" style="grid-area:12/2/13/3">B 通道注意力</div>
+<div class="n ac" data-id="n_hd" data-mh-node="true" data-mh-col="c1-1" style="grid-area:14/2/15/3">检测头</div>
+<div class="n dsh ac" data-id="n_c" data-mh-node="true" data-mh-col="c1-1" style="grid-area:16/2/17/3">C 对比损失</div>
+<svg class="mini" data-id="dbar" style="grid-area:6/14/17/15;justify-self:start;align-self:start;width:92px;height:242px" width="92" height="242" viewBox="0 0 92 242"><polyline points="6.5,0 6.5,242" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="12" y="16" text-anchor="start">基准</text><rect x="7.5" y="52.5" width="15.9" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="27.9" y="58" text-anchor="start">−2.5</text><rect x="7" y="94" width="21.6" height="12" style="fill:var(--accent)"/><text class="skl f-text" x="32.6" y="100" text-anchor="start">−3.2</text><rect x="7.5" y="136.5" width="8.5" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="20.5" y="142" text-anchor="start">−1.4</text><rect x="7.5" y="178.5" width="37.5" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="49.5" y="184" text-anchor="start">−5.7</text><rect x="7.5" y="220.5" width="55" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="67" y="226" text-anchor="start">−8.3</text></svg>
+<div class="e s-main bl a-d-l" data-edge="c1" style="grid-area:7/2/8/3;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="c2" style="grid-area:9/2/10/3;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="c3" style="grid-area:11/2/12/3;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="c4" style="grid-area:13/2/14/3;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="c5" style="grid-area:15/2/16/3;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">模型组成</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/17">b<span class="s si">消融结果（示意）</span></div>
+<div class="tx lv-note al vb" data-id="th_v" style="grid-area:4/4/5/5">模型变体</div>
+<div class="tx lv-body ac vb" data-id="th_a" style="grid-area:4/6/5/7">A</div>
+<div class="tx lv-body ac vb" data-id="th_b" style="grid-area:4/8/5/9">B</div>
+<div class="tx lv-body ac vb" data-id="th_c" style="grid-area:4/10/5/11">C</div>
+<div class="tx lv-note ar vb" data-id="th_m" style="grid-area:4/12/5/13">mAP<span class="ln">/ %</span></div>
+<div class="tx lv-note al vb" data-id="th_d" style="grid-area:4/14/5/15">与完整模型之差</div>
+<div class="tx lv-note ar vb" data-id="th_p" style="grid-area:4/16/5/17">参数量<span class="ln">/ M</span></div>
+<div class="tx lv-body al vm c-text" data-id="vn1" style="grid-area:6/4/7/5">完整模型</div>
+<div class="tx lv-body ac vm" data-id="m1a" style="grid-area:6/6/7/7">●</div>
+<div class="tx lv-body ac vm" data-id="m1b" style="grid-area:6/8/7/9">●</div>
+<div class="tx lv-body ac vm" data-id="m1c" style="grid-area:6/10/7/11">●</div>
+<div class="tx lv-body ar vm" data-id="mp1" style="grid-area:6/12/7/13">78.6</div>
+<div class="tx lv-note ar vm" data-id="pr1" style="grid-area:6/16/7/17">41.2</div>
+<div class="tx lv-body al vm" data-id="vn2" style="grid-area:8/4/9/5">去掉 A</div>
+<div class="tx lv-note ac vm" data-id="m2a" style="grid-area:8/6/9/7">○</div>
+<div class="tx lv-body ac vm" data-id="m2b" style="grid-area:8/8/9/9">●</div>
+<div class="tx lv-body ac vm" data-id="m2c" style="grid-area:8/10/9/11">●</div>
+<div class="tx lv-body ar vm" data-id="mp2" style="grid-area:8/12/9/13">76.1</div>
+<div class="tx lv-note ar vm" data-id="pr2" style="grid-area:8/16/9/17">38.9</div>
+<div class="tx lv-body al vm" data-id="vn3" style="grid-area:10/4/11/5">去掉 B</div>
+<div class="tx lv-body ac vm" data-id="m3a" style="grid-area:10/6/11/7">●</div>
+<div class="tx lv-note ac vm" data-id="m3b" style="grid-area:10/8/11/9">○</div>
+<div class="tx lv-body ac vm" data-id="m3c" style="grid-area:10/10/11/11">●</div>
+<div class="tx lv-body ar vm" data-id="mp3" style="grid-area:10/12/11/13">75.4</div>
+<div class="tx lv-note ar vm" data-id="pr3" style="grid-area:10/16/11/17">40.1</div>
+<div class="tx lv-body al vm" data-id="vn4" style="grid-area:12/4/13/5">去掉 C</div>
+<div class="tx lv-body ac vm" data-id="m4a" style="grid-area:12/6/13/7">●</div>
+<div class="tx lv-body ac vm" data-id="m4b" style="grid-area:12/8/13/9">●</div>
+<div class="tx lv-note ac vm" data-id="m4c" style="grid-area:12/10/13/11">○</div>
+<div class="tx lv-body ar vm" data-id="mp4" style="grid-area:12/12/13/13">77.2</div>
+<div class="tx lv-note ar vm" data-id="pr4" style="grid-area:12/16/13/17">41.2</div>
+<div class="tx lv-body al vm" data-id="vn5" style="grid-area:14/4/15/5">去掉 A、B</div>
+<div class="tx lv-note ac vm" data-id="m5a" style="grid-area:14/6/15/7">○</div>
+<div class="tx lv-note ac vm" data-id="m5b" style="grid-area:14/8/15/9">○</div>
+<div class="tx lv-body ac vm" data-id="m5c" style="grid-area:14/10/15/11">●</div>
+<div class="tx lv-body ar vm" data-id="mp5" style="grid-area:14/12/15/13">72.9</div>
+<div class="tx lv-note ar vm" data-id="pr5" style="grid-area:14/16/15/17">37.8</div>
+<div class="tx lv-body al vm" data-id="vn6" style="grid-area:16/4/17/5">仅骨干网络</div>
+<div class="tx lv-note ac vm" data-id="m6a" style="grid-area:16/6/17/7">○</div>
+<div class="tx lv-note ac vm" data-id="m6b" style="grid-area:16/8/17/9">○</div>
+<div class="tx lv-note ac vm" data-id="m6c" style="grid-area:16/10/17/11">○</div>
+<div class="tx lv-body ar vm" data-id="mp6" style="grid-area:16/12/17/13">70.3</div>
+<div class="tx lv-note ar vm" data-id="pr6" style="grid-area:16/16/17/17">36.5</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:18/2/19/17">虚线框为可拆模块；● 保留、○ 去掉，条长为与完整模型的 mAP 差；数据为示意</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>传染病仓室模型（SIR / SEIR）（黑白打印）</title>
+<!-- 模板画廊 52·传染病仓室模型（SIR / SEIR）（sir-compartment）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 44px 24px 72px 44px 72px 44px 72px 44px 72px 8px;grid-template-rows:8px minmax(15px,auto) 0px minmax(14px,auto) 6px minmax(42px,auto) 18px minmax(15px,auto) 14px minmax(17px,auto) 6px minmax(22px,auto) 0px minmax(22px,auto) 0px minmax(22px,auto) 0px minmax(22px,auto) 0px minmax(15px,auto) 4px minmax(14.5px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:sir-compartment/print" data-mh-template="sir-compartment">
+<div class="g">
+<div class="n ac" data-id="S" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/4/7/5">𝑆<span class="s">易感者</span></div>
+<div class="n ac" data-id="E" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/6/7/7">𝐸<span class="s">潜伏者</span></div>
+<div class="n key ac" data-id="I" data-mh-node="true" data-mh-focus="true" data-mh-row="r5-5" style="grid-area:6/8/7/9">𝐼<span class="s">感染者</span></div>
+<div class="n ac" data-id="R" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/10/7/11">𝑅<span class="s">康复者</span></div>
+<svg class="mini" data-id="cv" style="grid-area:12/7/19/11;justify-self:start;align-self:start;width:232px;height:88px" width="232" height="88" viewBox="0 0 232 88"><polyline points="30,86.5 221.4,86.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="228,86.5 220.4,90.05 220.4,82.95" style="fill:var(--axis)"/><polyline points="30.5,87 30.5,8.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="30.5,2 34.05,9.6 26.95,9.6" style="fill:var(--axis)"/><polyline points="88,51 88,86" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="32,8 52,9 66,13 78,22 88,34 100,46 116,55 136,60 168,62 208,63" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="32,85 50,80 64,72 76,66 88,67 102,73 122,79 156,82 208,83" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="32,85.5 52,80 66,70 78,57 88,51 98,55 112,65 132,75 164,80 208,82" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="32,85.5 60,84 78,78 92,68 108,58 128,50 156,44 184,41 208,40" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><circle cx="88" cy="51" r="3" style="fill:var(--point)"/></svg>
+<svg class="mini" data-id="lg" style="grid-area:22/7/23/11;justify-self:start;align-self:start;width:232px;height:14px" width="232" height="14" viewBox="0 0 232 14"><polyline points="10,7.5 26,7.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="66,7.5 82,7.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="126,7 142,7" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="182,7.5 198,7.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/></svg>
+<div class="e s-main bt a-r" data-edge="e_b" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e_se" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e_ei" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e_ir" style="grid-area:6/9/7/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-minor br bt rtr" data-edge="e_rs" style="grid-area:4/10/5/11;align-self:end;height:calc(50% + 0.5px);margin-left:32px;margin-right:35.5px"></div>
+<div class="e s-minor bl" data-edge="e_rs" style="grid-area:5/10/6/11;margin-left:35.5px;margin-right:35.5px"></div>
+<div class="e s-minor bt" data-edge="e_rs" style="grid-area:4/4/5/11;align-self:center;height:0;margin-left:40px;margin-right:40px"></div>
+<div class="e s-minor bl bt rtl" data-edge="e_rs" style="grid-area:4/4/5/5;align-self:end;height:calc(50% + 0.5px);margin-left:35.5px;margin-right:32px"></div>
+<div class="e s-minor bl a-d-l" data-edge="e_rs" style="grid-area:5/4/6/5;margin-left:35.5px;margin-right:35.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="e_dS" style="grid-area:7/4/8/5;margin-left:35.5px;margin-right:35.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="e_dE" style="grid-area:7/6/8/7;margin-left:35.5px;margin-right:35.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="e_dI" style="grid-area:7/8/8/9;margin-left:35.5px;margin-right:35.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="e_dR" style="grid-area:7/10/8/11;margin-left:35.5px;margin-right:35.5px"></div>
+<div class="tx lv-note ar vm" data-id="birth" style="grid-area:6/2/7/3;padding:0px 4px 0px 0px">出生</div>
+<div class="tx lv-note ac vt" data-id="l_b" style="grid-area:6/3/7/4">Λ</div>
+<div class="tx lv-note ac vt" data-id="l_se" style="grid-area:6/5/7/6">𝛽 𝑆𝐼/𝑁</div>
+<div class="tx lv-note ac vt" data-id="l_ei" style="grid-area:6/7/7/8">𝜎 𝐸</div>
+<div class="tx lv-note ac vt" data-id="l_ir" style="grid-area:6/9/7/10">𝛾 𝐼</div>
+<div class="tx lv-note ac vm" data-id="l_rs" style="grid-area:2/6/3/9">免疫失效 𝜉 𝑅</div>
+<div class="tx lv-note ar vm" data-id="d_lab" style="grid-area:7/2/8/3;padding:0px 4px 0px 0px">死亡</div>
+<div class="tx lv-note al vm" data-id="dS" style="grid-area:8/4/9/5"></div>
+<div class="tx lv-note al vm" data-id="dE" style="grid-area:8/6/9/7"></div>
+<div class="tx lv-note al vm" data-id="dI" style="grid-area:8/8/9/9"></div>
+<div class="tx lv-note al vm" data-id="dR" style="grid-area:8/10/9/11"></div>
+<div class="tx lv-note al vm" data-id="l_dS" style="grid-area:7/4/8/5;padding:0px 0px 0px 41px">𝜇 𝑆</div>
+<div class="tx lv-note al vm" data-id="l_dE" style="grid-area:7/6/8/7;padding:0px 0px 0px 41px">𝜇 𝐸</div>
+<div class="tx lv-note al vm" data-id="l_dI" style="grid-area:7/8/8/9;padding:0px 0px 0px 41px">𝜇 𝐼</div>
+<div class="tx lv-note al vm" data-id="l_dR" style="grid-area:7/10/8/11;padding:0px 0px 0px 41px">𝜇 𝑅</div>
+<div class="tx lv-title al inl" data-id="h_eq" style="grid-area:10/2/11/7">动力学方程<span class="s si">𝑁 = 𝑆 + 𝐸 + 𝐼 + 𝑅</span></div>
+<div class="tx lv-body al vt" data-id="eq" style="grid-area:12/2/19/7;padding:4px 0px 0px 0px">𝑑𝑆/𝑑𝑡 = Λ − 𝛽 𝑆𝐼/𝑁 + 𝜉 𝑅 − 𝜇 𝑆<span class="ln">𝑑𝐸/𝑑𝑡 = 𝛽 𝑆𝐼/𝑁 − 𝜎 𝐸 − 𝜇 𝐸</span><span class="ln">𝑑𝐼/𝑑𝑡 = 𝜎 𝐸 − 𝛾 𝐼 − 𝜇 𝐼</span><span class="ln">𝑑𝑅/𝑑𝑡 = 𝛾 𝐼 − 𝜉 𝑅 − 𝜇 𝑅</span></div>
+<div class="tx lv-note ac vm" data-id="h_cv" style="grid-area:10/7/11/11">各仓室人数随时间变化（示意）</div>
+<div class="tx lv-note ar vt" data-id="y_lab" style="grid-area:12/7/13/8;padding:0px 19px 0px 0px;justify-self:end;align-self:start">人数</div>
+<div class="tx lv-num al vt" data-id="pk" style="grid-area:12/9/15/11;padding:0px 0px 0px 4px;justify-self:start;align-self:start">第 38 天<span class="s">𝐼 达到峰值（示意）</span></div>
+<div class="tx lv-note ar vt" data-id="x_lab" style="grid-area:20/10/21/11;padding:0px 4px 0px 0px;justify-self:end;align-self:start">时间 𝑡</div>
+<div class="tx lv-note al vm" data-id="lg_S" style="grid-area:22/7/23/8;padding:0px 0px 0px 30px;justify-self:start;align-self:center">𝑆</div>
+<div class="tx lv-note al vm" data-id="lg_E" style="grid-area:22/8/23/9;padding:0px 0px 0px 42px;justify-self:start;align-self:center">𝐸</div>
+<div class="tx lv-note al vm" data-id="lg_I" style="grid-area:22/9/23/10;padding:0px 0px 0px 30px;justify-self:start;align-self:center">𝐼</div>
+<div class="tx lv-note al vm" data-id="lg_R" style="grid-area:22/10/23/11;padding:0px 0px 0px 42px;justify-self:start;align-self:center">𝑅</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>迁移学习（源域预训练—目标域微调）（雾蓝灰）</title>
+<!-- 模板画廊 161·迁移学习（源域预训练—目标域微调）（transfer-learning）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 42px 4px 80px 14px 70px 10px 70px 10px 70px 10px 70px 18px 66px 8px;grid-template-rows:8px minmax(57px,auto) 10px minmax(34px,auto) 10px minmax(57px,auto) 10px minmax(15px,auto) 18px minmax(15px,auto) 4px minmax(56px,auto) 4px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.n.cyl{position:relative;border-radius:50% / 5px;padding-top:15px;padding-bottom:10px}
+.n.cyl::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:10px;box-sizing:border-box;border:1px solid;border-color:inherit;border-radius:50%}
+.n.dsh,.lab.dsh{border-style:dashed}
+.grp.key{border:2px solid var(--accent);background:var(--accent-fill)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:transfer-learning/mist" data-mh-template="transfer-learning">
+<div class="g">
+<div class="grp key" data-id="gft" data-mh-focus="true" style="grid-area:6/10/7/13;margin:-8px"></div>
+<div class="n cyl ac" data-id="ds" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r1-1" style="grid-area:2/4/3/5">ImageNet<span class="s">128 万张</span></div>
+<div class="n ac" data-id="s1" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r1-1" style="grid-area:2/6/3/7">卷积块 1<span class="s">边缘</span></div>
+<div class="n ac" data-id="s2" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r1-1" style="grid-area:2/8/3/9">卷积块 2<span class="s">纹理</span></div>
+<div class="n ac" data-id="s3" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r1-1" style="grid-area:2/10/3/11">卷积块 3<span class="s">部件</span></div>
+<div class="n ac" data-id="s4" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r1-1" style="grid-area:2/12/3/13">卷积块 4<span class="s">语义</span></div>
+<div class="n dsh ac" data-id="sh" data-mh-node="true" data-mh-col="c13-13" data-mh-row="r1-1" style="grid-area:2/14/3/15">分类头<span class="s">1000 类</span></div>
+<div class="n cyl ac" data-id="dt" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5">病理切片<span class="s">2000 张</span></div>
+<div class="n alt ac" data-id="t1" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7">卷积块 1<span class="s">冻结</span></div>
+<div class="n alt ac" data-id="t2" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">卷积块 2<span class="s">冻结</span></div>
+<div class="n ac" data-id="t3" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r5-5" style="grid-area:6/10/7/11">卷积块 3<span class="s">微调</span></div>
+<div class="n ac" data-id="t4" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r5-5" style="grid-area:6/12/7/13">卷积块 4<span class="s">微调</span></div>
+<div class="n out ac" data-id="th" data-mh-node="true" data-mh-col="c13-13" data-mh-row="r5-5" style="grid-area:6/14/7/15">新的头<span class="s">3 类</span></div>
+<svg class="mini" data-id="cv" style="grid-area:12/4/13/9;justify-self:start;align-self:center;width:210px;height:54px" width="210" height="54" viewBox="0 0 210 54"><line x1="0" y1="53.5" x2="210" y2="53.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,45.1 43.2,38.3 84.4,31.4 125.6,25.5 166.8,21.6 208,18.7" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="2,25.5 43.2,18.7 84.4,14.2 125.6,11.3 166.8,9.4 208,8.4" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round"/></svg>
+<div class="e s-main bt a-r" data-edge="se0" style="grid-area:2/5/3/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="se1" style="grid-area:2/7/3/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="se2" style="grid-area:2/9/3/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="se3" style="grid-area:2/11/3/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="se4" style="grid-area:2/13/3/14;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-minor bl a-d-l" data-edge="c1" style="grid-area:3/6/6/7;margin-left:34.5px;margin-right:34.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="c2" style="grid-area:3/8/6/9;margin-left:34.5px;margin-right:34.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="c3" style="grid-area:3/10/6/11;margin-left:34.5px;margin-right:34.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="c4" style="grid-area:3/12/6/13;margin-left:34.5px;margin-right:34.5px"></div>
+<div class="e s-main bt a-r" data-edge="te0" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="te1" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="te2" style="grid-area:6/9/7/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="te3" style="grid-area:6/11/7/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="te4" style="grid-area:6/13/7/14;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-body al vm c-text" data-id="l_src" style="grid-area:2/2/3/3">源域</div>
+<div class="tx lv-body al vm c-text" data-id="l_tgt" style="grid-area:6/2/7/3">目标域</div>
+<div class="tx lv-note ar vm" data-id="l_copy" style="grid-area:4/4/5/5;padding:0px 4px 0px 0px">预训练参数<span class="ln">整体复制</span></div>
+<div class="tx lv-note ac vm" data-id="l_head" style="grid-area:4/14/5/15">不要旧头，<span class="ln">换成新头</span></div>
+<div class="tx lv-note ac vm" data-id="l_fz" style="grid-area:8/6/9/9">学习率 0，参数不动</div>
+<div class="tx lv-note ac vm" data-id="l_ft" style="grid-area:8/10/9/13">学习率 1e-4，小步调整</div>
+<div class="tx lv-note ac vm" data-id="l_nh" style="grid-area:8/14/9/15">从头训练</div>
+<div class="tx lv-note al vm c-text" data-id="h_cv" style="grid-area:10/4/11/9">目标域准确率随样本量变化（示意）</div>
+<div class="tx lv-note ac vm" data-id="cx" style="grid-area:14/4/15/9">目标域样本 100 → 2000 张</div>
+<div class="tx lv-note al vm c-text" data-id="lg" style="grid-area:12/10/13/15;padding:0px 0px 0px 8px">深色：迁移后微调<span class="s">浅色：从头训练<br>样本越少，差距越大</span></div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>神经网络结构图（墨白）</title>
+<!-- 模板画廊 7·神经网络结构图（neural-network）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 72px 0px 72px 0px 72px 0px 72px 0px 72px 0px 72px 0px 72px 8px;grid-template-rows:8px minmax(15px,auto) 2px minmax(10px,auto) 6px minmax(96px,auto) 8px minmax(29px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:neural-network/ink" data-mh-template="neural-network">
+<div class="g">
+<div class="n alt al" data-id="b_e1" data-mh-row="r5-5" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:14px;height:96px;padding:0"></div>
+<div class="n alt al" data-id="b_e2" data-mh-row="r5-5" style="grid-area:6/6/7/7;justify-self:center;align-self:center;width:20px;height:64px;padding:0"></div>
+<div class="n key al" data-id="b_bt" data-mh-focus="true" data-mh-row="r5-5" style="grid-area:6/8/7/9;justify-self:center;align-self:center;width:20px;height:64px;padding:0"></div>
+<div class="n alt al" data-id="b_d2" data-mh-row="r5-5" style="grid-area:6/10/7/11;justify-self:center;align-self:center;width:28px;height:40px;padding:0"></div>
+<div class="n out al" data-id="b_d1" data-mh-row="r5-5" style="grid-area:6/12/7/13;justify-self:center;align-self:center;width:8px;height:72px;padding:0"></div>
+<div class="mini msq" data-id="x" style="grid-area:6/2/7/3;justify-self:center;align-self:center;width:47px;height:47px;grid-template-columns:repeat(6,7px);grid-auto-rows:7px;gap:1px"><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div><div style="background:var(--bar-base)"></div></div>
+<div class="mini mbars" data-id="y" style="grid-area:6/14/7/15;justify-self:center;align-self:center;width:51px;height:48px;gap:4px"><div style="width:7px;height:5.6px;background:var(--bar-base)"></div><div style="width:7px;height:34.8px;background:var(--accent)"></div><div style="width:7px;height:3.8px;background:var(--bar-base)"></div><div style="width:7px;height:2.4px;background:var(--bar-base)"></div><div style="width:7px;height:1.4px;background:var(--bar-base)"></div></div>
+<div class="e s-main bt a-r" data-edge="f0" style="grid-area:6/2/7/5;align-self:center;height:0;margin-left:59.5px;margin-right:43px"></div>
+<div class="e s-main bt a-r" data-edge="f1" style="grid-area:6/4/7/7;align-self:center;height:0;margin-left:43px;margin-right:46px"></div>
+<div class="e s-main bt a-r" data-edge="f2" style="grid-area:6/6/7/9;align-self:center;height:0;margin-left:46px;margin-right:46px"></div>
+<div class="e s-main bt a-r" data-edge="f3" style="grid-area:6/8/7/11;align-self:center;height:0;margin-left:46px;margin-right:50px"></div>
+<div class="e s-main bt a-r" data-edge="f4" style="grid-area:6/10/7/13;align-self:center;height:0;margin-left:50px;margin-right:40px"></div>
+<div class="e s-main bt a-r" data-edge="f5" style="grid-area:6/12/7/15;align-self:center;height:0;margin-left:40px;margin-right:61.5px"></div>
+<div class="e s-minor bl bt rtl" data-edge="s2" style="grid-area:4/6/5/7;align-self:end;height:calc(50% + 0.5px);margin-left:35.5px;margin-right:32px"></div>
+<div class="e s-minor bl" data-edge="s2" style="grid-area:5/6/7/7;margin-left:35.5px;margin-right:35.5px;margin-bottom:80px"></div>
+<div class="e s-minor bt" data-edge="s2" style="grid-area:4/6/5/11;align-self:center;height:0;margin-left:40px;margin-right:40px"></div>
+<div class="e s-minor br bt rtr" data-edge="s2" style="grid-area:4/10/5/11;align-self:end;height:calc(50% + 0.5px);margin-left:32px;margin-right:35.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="s2" style="grid-area:5/10/7/11;margin-left:35.5px;margin-right:35.5px;margin-bottom:68px"></div>
+<div class="tx lv-note ac vm" data-id="l_s" style="grid-area:2/6/3/11">残差连接：与注意力输出逐元素相加</div>
+<div class="tx lv-note ac vt" data-id="t_in" style="grid-area:8/2/9/3">输入图像<span class="ln">64×64×3</span></div>
+<div class="tx lv-note ac vt" data-id="t_e1" style="grid-area:8/4/9/5">卷积 ×2<span class="ln">64×64×32</span></div>
+<div class="tx lv-note ac vt" data-id="t_e2" style="grid-area:8/6/9/7">池化、卷积<span class="ln">32×32×64</span></div>
+<div class="tx lv-note ac vt" data-id="t_bt" style="grid-area:8/8/9/9">注意力模块<span class="ln">32×32×64</span></div>
+<div class="tx lv-note ac vt" data-id="t_d2" style="grid-area:8/10/9/11">池化、卷积<span class="ln">16×16×128</span></div>
+<div class="tx lv-note ac vt" data-id="t_d1" style="grid-area:8/12/9/13">全局池化<span class="ln">全连接 128</span></div>
+<div class="tx lv-note ac vt" data-id="t_out" style="grid-area:8/14/9/15">Softmax<span class="ln">5 类概率</span></div>
+</div>
+</div>
+</body>
+</html>

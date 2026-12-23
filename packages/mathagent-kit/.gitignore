@@ -1,0 +1,34 @@
+# Bundled portable binaries & temporary caches
+runtime/
+vendor/archive/
+
+# Python build & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+dist/
+# Word export loads the vendored runtime distributions directly.
+!vendor/tools/docx-cn-engine/node_modules/**/dist/
+build/
+*.egg-info/
+
+# User backups & OS metadata
+*.before-mathagent-*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Research overlays, delegated workspaces and derived private material
+.mh/
+external_kb/
+local_kb/
+private_kb/
+**/support/private/
+engineering-archive/
+*.local-kb.*
+.env
+.env.*
+config.toml

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>博弈模型（博弈树 + 收益矩阵）（雾蓝灰）</title>
+<!-- 模板画廊 89·博弈模型（博弈树 + 收益矩阵）（game-tree-payoff）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 38px 0px 38px 0px 38px 0px 38px 0px 38px 0px 38px 0px 38px 0px 38px 0px 38px 28px 44px 6px 54px 6px 54px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(16px,auto) 4px minmax(30px,auto) 5px minmax(28px,auto) 0px minmax(28px,auto) 5px minmax(30px,auto) 0px minmax(46px,auto) 0px minmax(18px,auto) 10px minmax(15px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:game-tree-payoff/mist" data-mh-template="game-tree-payoff">
+<div class="g">
+<div class="rule rh" data-id="r0" style="grid-area:5/20/6/25"></div>
+<div class="rule rh" data-id="r1" style="grid-area:7/20/8/25"></div>
+<div class="rule rh" data-id="r2" style="grid-area:11/20/12/25"></div>
+<div class="n ell ac" data-id="na" data-mh-node="true" style="grid-area:6/8/7/13;justify-self:center;align-self:center;width:68px;height:30px;padding:0">企业 A</div>
+<div class="n alt ell ac" data-id="nb1" data-mh-node="true" data-mh-row="r11-11" style="grid-area:12/4/13/7;justify-self:center;align-self:center;width:68px;height:30px;padding:0">企业 B</div>
+<div class="n alt ell ac" data-id="nb2" data-mh-node="true" data-mh-row="r11-11" style="grid-area:12/14/13/17;justify-self:center;align-self:center;width:68px;height:30px;padding:0">企业 B</div>
+<div class="n key ac" data-id="ne" data-mh-node="true" data-mh-focus="true" style="grid-area:8/22/9/23;justify-self:center;align-self:center;width:52px;height:24px;padding:0">(3, 3)</div>
+<svg class="crv" style="grid-area:1/1/22/26;width:550px;height:299.5px" width="550" height="299.5" viewBox="0 0 550 299.5"><polyline data-edge="g1" points="165.4,82.25 97.6,150.75" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="cl" x="119.52" y="104.65">进入</text><polyline data-edge="g2" points="192.6,82.25 260.4,150.75" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="241.6" y="101.56">不进入</text><polyline data-edge="g3" points="72.5,178.62 36.12,223.3" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="cl" x="41.03" y="190.14">维持</text><polyline data-edge="g4" points="95.5,178.62 131.88,223.3" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="126.97" y="190.14">降价</text><polyline data-edge="g5" points="262.5,178.62 226.12,223.3" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="cl" x="231.03" y="190.14">维持</text><polyline data-edge="g6" points="285.5,178.62 321.88,223.3" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="316.97" y="190.14">降价</text></svg>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/19">a<span class="s si">序贯博弈：博弈树与逆向归纳</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/20/3/25">b<span class="s si">同时博弈：收益矩阵</span></div>
+<div class="tx lv-note ac vm c-accent" data-id="l1" style="grid-area:16/2/17/3;justify-self:center;align-self:center">(3, 3)</div>
+<div class="tx lv-note ac vm c-text" data-id="l2" style="grid-area:16/8/17/9;justify-self:center;align-self:center">(−1, 1)</div>
+<div class="tx lv-note ac vm c-text" data-id="l3" style="grid-area:16/12/17/13;justify-self:center;align-self:center">(0, 6)</div>
+<div class="tx lv-note ac vm c-text" data-id="l4" style="grid-area:16/18/17/19;justify-self:center;align-self:center">(0, 4)</div>
+<div class="tx lv-note ac vm" data-id="bi" style="grid-area:18/2/19/19">逆向归纳：先定 B 在两个节点的选择（粗线），再回到 A</div>
+<div class="tx lv-note ac vm c-text" data-id="cb" style="grid-area:4/22/5/25">企业 B</div>
+<div class="tx lv-note al vm c-text" data-id="c0" style="grid-area:6/20/7/21">企业 A</div>
+<div class="tx lv-note ac vm c-text" data-id="c1" style="grid-area:6/22/7/23">维持</div>
+<div class="tx lv-note ac vm c-text" data-id="c2" style="grid-area:6/24/7/25">降价</div>
+<div class="tx lv-note al vm c-text" data-id="w1" style="grid-area:8/20/9/21">进入</div>
+<div class="tx lv-body ac vm" data-id="v12" style="grid-area:8/24/9/25">(−1, 1)</div>
+<div class="tx lv-note al vm c-text" data-id="w2" style="grid-area:10/20/11/21">不进入</div>
+<div class="tx lv-body ac vm" data-id="v21" style="grid-area:10/22/11/23">(0, 6)</div>
+<div class="tx lv-body ac vm" data-id="v22" style="grid-area:10/24/11/25">(0, 4)</div>
+<div class="tx lv-note al vt c-text" data-id="nash" style="grid-area:12/20/17/25;padding:4px 0px 0px 0px">纳什均衡：（进入，维持）<span class="s">粗框格里双方都是对方策略的<br>最优反应：B 维持占优，<br>A 在 B 维持时选进入</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:20/2/21/25">注：收益为（A，B）；若 B 看不到 A 的选择，两个 B 节点属同一信息集，即 b 的情形（示意）</div>
+</div>
+</div>
+</body>
+</html>

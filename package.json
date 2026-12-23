@@ -1,0 +1,35 @@
+{
+  "name": "modus-math-modeling-harness",
+  "private": true,
+  "version": "0.0.1-rc.1",
+  "displayVersion": "v0.0.1rc1",
+  "description": "MODUS — Math Modeling Harness",
+  "license": "MIT",
+  "repository": "github:Wuyanqiao/mathagent-modeling-kit-universal",
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "sync:kit": "node scripts/sync-kit.mjs",
+    "build:companion": "node scripts/build-companion-zip.mjs",
+    "build:manifest": "node scripts/build-release-manifest.mjs",
+    "package:win": "pnpm --filter @modus/desktop package:win",
+    "package:win:dir": "pnpm --filter @modus/desktop package:win:dir",
+    "package:mac": "pnpm --filter @modus/desktop package:mac",
+    "package:mac:arm64": "pnpm --filter @modus/desktop package:mac:arm64",
+    "package:mac:x64": "pnpm --filter @modus/desktop package:mac:x64",
+    "verify:packaged": "pnpm --filter @modus/desktop verify:packaged",
+    "generate:icons": "python scripts/generate-icons.py",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:kit": "python -B -m pytest -q packages/mathagent-kit/tests",
+    "test:assets": "python -B -m pytest -q scripts/tests"
+  },
+  "devDependencies": {
+    "@types/node": "24.12.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11"
+  }
+}

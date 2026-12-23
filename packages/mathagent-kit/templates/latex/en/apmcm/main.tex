@@ -1,0 +1,53 @@
+\documentclass[bwprint]{apmcmthesis}
+
+% === Extra packages ===
+\usepackage{algorithm2e}
+
+% === TikZ ===
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+
+% === Competition info ===
+\tihao{A}
+\baominghao{PRACTICE}
+\title{[Paper Title]}
+
+\begin{document}
+
+% A signed control sheet is a separate submission. Never merge it here.
+\pagestyle{mainmatterstyle}
+
+\begin{abstract}
+
+[Identify the question, approach, strongest quantitative finding, uncertainty and decision limits. Fit the actual first page.]
+
+\keywords{[Keyword1]; [Keyword2]; [Keyword3]}
+\end{abstract}
+
+\clearpage
+{\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
+
+% Replace the provisional outline with sections organized around evidence.
+% Include the requested audience document before references when applicable.
+\input{sections/1_introduction}
+\input{sections/2_assumptions}
+\input{sections/3_model_design}
+\input{sections/4_solution}
+\input{sections/5_sensitivity}
+\input{sections/6_strengths_weaknesses}
+\input{sections/7_conclusions}
+
+% === References ===
+\begin{thebibliography}{99}
+% \bibitem{ref1} Author. Title[J]. Journal, Year.
+\end{thebibliography}
+
+% === Appendix ===
+\clearpage
+\begin{appendices}
+\section*{Appendix}\addcontentsline{toc}{section}{Appendix}
+\input{sections/A_code}
+\end{appendices}
+
+\end{document}

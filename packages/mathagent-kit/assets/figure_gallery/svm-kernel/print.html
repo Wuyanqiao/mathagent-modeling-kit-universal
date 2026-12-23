@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>支持向量机：最大间隔与核映射（黑白打印）</title>
+<!-- 模板画廊 156·支持向量机：最大间隔与核映射（svm-kernel）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:"Times New Roman", "Noto Serif SC", "Source Han Serif SC", SimSun, "Songti SC", serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 236px 22px 96px 64px 118px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(170px,auto) 6px minmax(30px,auto) 12px minmax(22px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:svm-kernel/print" data-mh-template="svm-kernel">
+<div class="g">
+<svg class="mini" data-id="plane" style="grid-area:4/2/5/3;justify-self:start;align-self:start;width:236px;height:170px" width="236" height="170" viewBox="0 0 236 170"><polyline points="6,160.5 225.4,160.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="232,160.5 224.4,164.05 224.4,156.95" style="fill:var(--axis)"/><polyline points="14.5,168 14.5,10.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="14.5,4 18.05,11.6 10.95,11.6" style="fill:var(--axis)"/><polyline points="18,54 120,156" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="28,24 160,156" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="58,14 200,156" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><circle cx="32" cy="130" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="48" cy="146" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="24" cy="98" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="60" cy="120" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="78" cy="142" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="40" cy="94" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="96" cy="152" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="54" cy="104" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="54" cy="90" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="98" cy="134" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="164" cy="76" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="138" cy="42" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="186" cy="98" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="200" cy="64" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="210" cy="120" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="168" cy="32" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="152" cy="10" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="122" cy="78" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="164" cy="120" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="54" cy="90" r="8" style="fill:none;stroke:var(--line);stroke-width:1"/><circle cx="98" cy="134" r="8" style="fill:none;stroke:var(--line);stroke-width:1"/><circle cx="122" cy="78" r="8" style="fill:none;stroke:var(--line);stroke-width:1"/><circle cx="164" cy="120" r="8" style="fill:none;stroke:var(--line);stroke-width:1"/><polyline points="118.67,145.33 149.33,114.67" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="154,110 151.14,117.88 146.12,112.86" style="fill:var(--line)"/><polygon points="114,150 116.86,142.12 121.88,147.14" style="fill:var(--line)"/><text class="skl f-text2" x="228" y="150" text-anchor="end">𝑥₁</text><text class="skl f-text2" x="20" y="8" text-anchor="start">𝑥₂</text></svg>
+<svg class="mini" data-id="line1" style="grid-area:4/4/5/5;justify-self:start;align-self:start;width:96px;height:170px" width="96" height="170" viewBox="0 0 96 170"><polyline points="2,112.5 87.4,112.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="94,112.5 86.4,116.05 86.4,108.95" style="fill:var(--axis)"/><circle cx="8" cy="112.5" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="18" cy="112.5" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="80" cy="112.5" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="90" cy="112.5" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="33" cy="112.5" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="43" cy="112.5" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="55" cy="112.5" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="65" cy="112.5" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><text class="skl f-text2" x="94" y="126" text-anchor="end">𝑥</text></svg>
+<svg class="mini" data-id="para" style="grid-area:4/6/5/7;justify-self:start;align-self:start;width:118px;height:170px" width="118" height="170" viewBox="0 0 118 170"><polyline points="2,150.5 109.4,150.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="116,150.5 108.4,154.05 108.4,146.95" style="fill:var(--axis)"/><polyline points="59.5,166 59.5,10.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="59.5,4 63.05,11.6 55.95,11.6" style="fill:var(--axis)"/><polyline points="11,24.8 11.61,27.52 12.22,30.25 12.83,33 13.43,35.75 14.04,38.51 14.64,41.26 15.25,44 15.86,46.73 16.48,49.44 17.1,52.13 17.72,54.79 18.36,57.41 19,60 19.77,63.02 20.54,66.02 21.32,68.99 22.1,71.93 22.89,74.84 23.69,77.71 24.5,80.54 25.32,83.34 26.16,86.09 27,88.8 27.95,91.78 28.91,94.72 29.88,97.61 30.87,100.46 31.87,103.25 32.89,105.97 33.93,108.62 35,111.2 36.26,114.11 37.53,116.95 38.83,119.71 40.17,122.35 41.56,124.85 43,127.2 44.49,129.44 46.03,131.59 47.61,133.58 49.27,135.34 51,136.8 53.58,138.42 56.29,139.57 59,140 61.71,139.57 64.42,138.42 67,136.8 68.73,135.34 70.39,133.58 71.97,131.59 73.51,129.44 75,127.2 76.44,124.85 77.83,122.35 79.17,119.71 80.47,116.95 81.74,114.11 83,111.2 84.07,108.62 85.11,105.97 86.13,103.25 87.13,100.46 88.12,97.61 89.09,94.72 90.05,91.78 91,88.8 91.84,86.09 92.68,83.34 93.5,80.54 94.31,77.71 95.11,74.84 95.9,71.93 96.68,68.99 97.46,66.02 98.23,63.02 99,60 99.64,57.41 100.28,54.79 100.9,52.13 101.52,49.44 102.14,46.73 102.75,44 103.36,41.26 103.96,38.51 104.57,35.75 105.17,33 105.78,30.25 106.39,27.52 107,24.8" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="6,112.5 112,112.5" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 6;stroke-linejoin:round"/><circle cx="17" cy="51.8" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="27" cy="88.8" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="91" cy="88.8" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="101" cy="51.8" r="4" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="43" cy="127.2" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="53" cy="138.2" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="65" cy="138.2" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><circle cx="75" cy="127.2" r="4" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><text class="skl f-text2" x="64" y="8" text-anchor="start">𝑥²</text><text class="skl f-text2" x="116" y="162" text-anchor="end">𝑥</text></svg>
+<div class="e s-main bt a-r" data-edge="phi" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">线性可分：最大间隔</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/7">b<span class="s si">核映射：升维后线性可分（示意）</span></div>
+<div class="tx lv-note al vm" data-id="t_a" style="grid-area:6/2/7/3">粗线为分隔超平面 𝑤 · 𝑥 + 𝑏 = 0，虚线为<span class="ln">间隔边界（相距 2/‖𝑤‖），圈出支持向量</span></div>
+<div class="tx lv-note ac vt" data-id="l_phi" style="grid-area:4/5/5/6;padding:60px 0px 0px 0px">升维 𝜑</div>
+<div class="tx lv-note al vm" data-id="t_b1" style="grid-area:6/4/7/5">原空间：一个<span class="ln">阈值分不开</span></div>
+<div class="tx lv-note al vm" data-id="t_b2" style="grid-area:6/6/7/7">映到抛物线后<span class="ln">一条直线可分</span></div>
+<div class="tx lv-body ac vm" data-id="fm_a" style="grid-area:8/2/9/3">\(\min\ ‖w‖^{2}/2,\ \ y_{i}(w · x_{i} + b) \ge 1\)</div>
+<div class="tx lv-body ac vm" data-id="fm_b" style="grid-area:8/4/9/7">\(K(x, x') = \exp(-γ‖x - x'‖^{2})\)</div>
+</div>
+</div>
+</body>
+</html>

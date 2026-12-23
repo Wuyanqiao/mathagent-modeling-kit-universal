@@ -1,0 +1,63 @@
+import afterPack from './scripts/after-pack.mjs'
+
+/** @type {import('electron-builder').Configuration} */
+export default {
+  appId: 'io.github.wuyanqiao.modus',
+  productName: 'Modus',
+  executableName: 'Modus',
+  copyright: 'Copyright (c) 2026 Wu Yanqiao',
+  directories: { output: '../../dist/release' },
+  forceCodeSigning: false,
+  publish: null,
+  asar: true,
+  // esbuild and Vite own all JS dependencies. Returning false also disables
+  // electron-builder's separate production node_modules collection pass.
+  beforeBuild: async () => false,
+  files: [
+    'dist/main.mjs', 'dist/preload.cjs', 'dist/renderer/**',
+    'resources/branding/**', 'package.json', '!**/node_modules/**',
+  ],
+  extraResources: [
+    {
+      from: '../../packages/mathagent-kit',
+      to: 'mathagent-kit',
+      filter: [
+        'src/**', 'bin/**', 'assets/**', 'templates/**', 'skills/**', 'vendor/**',
+        'pyproject.toml', 'requirements.txt', 'config.example.toml', 'CAPABILITIES.md',
+        'WORKFLOW.md', 'README.md', 'LICENSE', 'mma.*', 'setup.*', 'mathagent-mcp.cmd',
+        '!**/{__pycache__,.pytest_cache,.playwright-cli,.mh}{,/**}', '!**/*.py[co]',
+        '!tests/**', '!benchmarks/**', '!runtime/**', '!vendor/archive/**',
+      ],
+    },
+    { from: '../../packages/mcp-server/bin', to: 'mcp-server/bin' },
+    { from: '../../packages/mcp-server/dist', to: 'mcp-server/dist' },
+  ],
+  win: {
+    target: [{ target: 'nsis', arch: ['x64'] }, { target: 'zip', arch: ['x64'] }],
+    icon: 'build/icon.ico',
+    signExecutable: false,
+    // ZIP inherits the platform pattern. NSIS has its own override below.
+    artifactName: 'Modus-${version}-win-${arch}-portable.${ext}',
+  },
+  nsis: {
+    artifactName: 'Modus-Setup-${version}-win-${arch}.${ext}',
+    oneClick: false,
+    allowToChangeInstallationDirectory: true,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    shortcutName: 'Modus',
+    perMachine: false,
+    uninstallDisplayName: 'Modus',
+  },
+  mac: {
+    target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+    icon: 'build/icon.icns',
+    identity: null,
+    hardenedRuntime: false,
+    gatekeeperAssess: false,
+    notarize: false,
+    category: 'public.app-category.developer-tools',
+  },
+  dmg: { artifactName: 'Modus-${version}-mac-${arch}.${ext}' },
+  afterPack,
+}

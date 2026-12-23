@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>交通流模型（路段—交叉口—信号控制）（雾蓝灰）</title>
+<!-- 模板画廊 174·交通流模型（路段—交叉口—信号控制）（traffic-flow）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 160px 20px 160px 20px 160px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(150px,auto) 14px minmax(56.5px,auto) 4px minmax(15px,auto) 0px minmax(8px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-u-l::after{content:"";position:absolute;width:0;height:0;top:0;left:-4.05px;border-bottom:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:traffic-flow/mist" data-mh-template="traffic-flow">
+<div class="g">
+<div class="n al" data-id="n1" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/2/7/3">路段：元胞传输模型<span class="s">供给与需求取小<br>\(q_i = \min(D_i, S_{i+1})\)</span></div>
+<div class="n al" data-id="n2" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/4/7/5">交叉口：排队与延误<span class="s">累计到达减驶离为排队<br>延误 \(d_i\)、排队长度 \(L_i\)</span></div>
+<div class="n key al" data-id="n3" data-mh-node="true" data-mh-focus="true" data-mh-row="r5-5" style="grid-area:6/6/7/7">信号配时优化<span class="s">\(\min \sum_i q_i d_i\)<br>约束：\(\sum_i g_i + L = C\)</span></div>
+<svg class="mini" data-id="fd" style="grid-area:4/2/5/3;justify-self:start;align-self:start;width:160px;height:150px" width="160" height="150" viewBox="0 0 160 150"><polyline points="16.5,132 16.5,10.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="16.5,4 20.05,11.6 12.95,11.6" style="fill:var(--axis)"/><polyline points="16,131.5 149.4,131.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="156,131.5 148.4,135.05 148.4,127.95" style="fill:var(--axis)"/><polyline points="17,30.5 62,30.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="62.5,31 62.5,131" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><circle cx="26" cy="108" r="1.8" style="fill:var(--line2)"/><circle cx="33" cy="96" r="1.8" style="fill:var(--line2)"/><circle cx="38" cy="80" r="1.8" style="fill:var(--line2)"/><circle cx="45" cy="72" r="1.8" style="fill:var(--line2)"/><circle cx="52" cy="52" r="1.8" style="fill:var(--line2)"/><circle cx="57" cy="44" r="1.8" style="fill:var(--line2)"/><circle cx="70" cy="36" r="1.8" style="fill:var(--line2)"/><circle cx="80" cy="56" r="1.8" style="fill:var(--line2)"/><circle cx="92" cy="62" r="1.8" style="fill:var(--line2)"/><circle cx="104" cy="86" r="1.8" style="fill:var(--line2)"/><circle cx="118" cy="92" r="1.8" style="fill:var(--line2)"/><circle cx="130" cy="114" r="1.8" style="fill:var(--line2)"/><polyline points="17,131 62,30 146,131" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="skl f-text2" x="22" y="8" text-anchor="start">流量 𝑞</text><text class="skl f-text2" x="68" y="24" text-anchor="start">通行能力</text><text class="skl f-text2" x="40" y="104" text-anchor="start">自由流</text><text class="skl f-text2" x="114" y="72" text-anchor="start">拥堵</text><text class="skl f-text2" x="62" y="142" text-anchor="middle">临界</text><text class="skl f-text2" x="100" y="142" text-anchor="middle">密度 𝑘</text><text class="skl f-text2" x="146" y="142" text-anchor="middle">阻塞</text></svg>
+<svg class="mini" data-id="ix" style="grid-area:4/4/5/5;justify-self:start;align-self:start;width:160px;height:150px" width="160" height="150" viewBox="0 0 160 150"><polyline points="0,62.5 65,62.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="95,62.5 160,62.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="0,92.5 65,92.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="95,92.5 160,92.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="65.5,0 65.5,62" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="95.5,0 95.5,62" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="65.5,93 65.5,150" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="95.5,93 95.5,150" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="0,77.5 60,77.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="100,77.5 160,77.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="80.5,0 80.5,57" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="80.5,98 80.5,150" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="63,79 63,91" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="98,64 98,76" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="67,60 79,60" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="82,95 94,95" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><rect x="48" y="81" width="12" height="7" style="fill:var(--accent)"/><rect x="34" y="81" width="12" height="7" style="fill:var(--accent)"/><rect x="20" y="81" width="12" height="7" style="fill:var(--accent)"/><rect x="6" y="81" width="12" height="7" style="fill:var(--accent)"/><rect x="101" y="67" width="12" height="7" style="fill:var(--accent)"/><rect x="115" y="67" width="12" height="7" style="fill:var(--accent)"/><rect x="69.5" y="68.5" width="7" height="12" style="fill:var(--alt-fill);stroke:var(--line);stroke-width:1"/><rect x="69.5" y="30.5" width="7" height="12" style="fill:var(--alt-fill);stroke:var(--line);stroke-width:1"/><polyline points="73,46 73,57.4" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="73,64 69.45,56.4 76.55,56.4" style="fill:var(--line)"/><polyline points="12.6,101 53.4,101" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polygon points="60,101 52.4,104.55 52.4,97.45" style="fill:var(--dep)"/><polygon points="6,101 13.6,97.45 13.6,104.55" style="fill:var(--dep)"/><text class="skl f-text2" x="33" y="111" text-anchor="middle">排队长度</text><text class="skl f-text2" x="30" y="52" text-anchor="middle">进口道</text><text class="skl f-text2" x="128" y="106" text-anchor="middle">南北放行</text><text class="skl f-text2" x="128" y="122" text-anchor="middle">东西等待</text></svg>
+<svg class="mini" data-id="tm" style="grid-area:4/6/5/7;justify-self:start;align-self:start;width:160px;height:150px" width="160" height="150" viewBox="0 0 160 150"><polyline points="46.6,18.5 149.4,18.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polygon points="156,18.5 148.4,22.05 148.4,14.95" style="fill:var(--dep)"/><polygon points="40,18.5 47.6,14.95 47.6,22.05" style="fill:var(--dep)"/><text class="skl f-text2" x="98" y="8" text-anchor="middle">周期 𝐶 = 90 s</text><text class="skl f-text" x="0" y="36" text-anchor="start">东西向</text><text class="skl f-text" x="0" y="68" text-anchor="start">南北向</text><rect x="40" y="30" width="54.1" height="12" style="fill:var(--accent)"/><rect x="94.6" y="30.5" width="60.9" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="40.5" y="62.5" width="57.5" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="98" y="62" width="54.1" height="12" style="fill:var(--accent)"/><rect x="152.6" y="62.5" width="2.9" height="11" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><polyline points="117.5,24 117.5,80" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><text class="skl f-text2" x="122" y="52" text-anchor="start">此刻</text><polyline points="40,88.5 158,88.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="40" y="98" text-anchor="middle">0</text><text class="skl f-text2" x="98" y="98" text-anchor="middle">45</text><text class="skl f-text2" x="156" y="98" text-anchor="end">90 s</text><rect x="0" y="116" width="12" height="8" style="fill:var(--accent)"/><text class="skl f-text2" x="16" y="120" text-anchor="start">绿灯</text><rect x="54.5" y="116.5" width="11" height="7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="70" y="120" text-anchor="start">红灯（含黄灯）</text></svg>
+<div class="e s-main bt a-r" data-edge="e12" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e23" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-minor br bb rbr" data-edge="fb" style="grid-area:10/6/11/7;align-self:start;height:calc(50% + 0.5px);margin-left:76px;margin-right:79.5px"></div>
+<div class="e s-minor bl" data-edge="fb" style="grid-area:7/6/10/7;margin-left:79.5px;margin-right:79.5px"></div>
+<div class="e s-minor bt" data-edge="fb" style="grid-area:10/4/11/7;align-self:center;height:0;margin-left:84px;margin-right:84px"></div>
+<div class="e s-minor bl bb rbl" data-edge="fb" style="grid-area:10/4/11/5;align-self:start;height:calc(50% + 0.5px);margin-left:79.5px;margin-right:76px"></div>
+<div class="e s-minor bl a-u-l" data-edge="fb" style="grid-area:7/4/10/5;margin-left:79.5px;margin-right:79.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">路段基本图</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/5">b<span class="s si">交叉口排队</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:2/6/3/7">c<span class="s si">两相位配时</span></div>
+<div class="tx lv-note ac vm" data-id="l_fb" style="grid-area:8/4/9/7">各相位绿灯时长</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:12/2/13/7">路段送来到达流，交叉口形成排队，配时决定各方向何时放行；周期、时长与数据点均为示意</div>
+</div>
+</div>
+</body>
+</html>

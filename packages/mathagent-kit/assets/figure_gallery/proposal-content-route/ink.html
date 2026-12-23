@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>开题：研究内容与技术路线对应图（墨白）</title>
+<!-- 模板画廊 120·开题：研究内容与技术路线对应图（proposal-content-route）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent;--seq1:#EFEFEF;--seq2:#BFBFBF;--seq3:#8C8C8C;--seq4:#595959;--seq5:#333333}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 140px 40px 150px 18px 112px 12px 64px 8px;grid-template-rows:8px minmax(42px,auto) 14px minmax(17px,auto) 6px minmax(42px,auto) 16px minmax(42px,auto) 16px minmax(42px,auto) 16px minmax(42px,auto) 16px minmax(42px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:proposal-content-route/ink" data-mh-template="proposal-content-route" data-mh-quality="roadmap-v2">
+<div class="g">
+<div class="n alt ac" data-id="goal" data-mh-node="true" style="grid-area:2/2/3/9">研究目标：建立城市内涝风险的动态评估方法<span class="s">为排涝设施布局与应急调度提供依据</span></div>
+<div class="n al" data-id="c1" data-mh-node="true" data-mh-col="c1-1" style="grid-area:6/2/9/3">内容一：致灾机理<span class="s">降雨、地形、管网<br>三类因子如何起作用</span></div>
+<div class="n al" data-id="c2" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r9-9" style="grid-area:10/2/11/3">内容二：风险评估<span class="s">致灾、暴露与脆弱性</span></div>
+<div class="n al" data-id="c3" data-mh-node="true" data-mh-col="c1-1" style="grid-area:12/2/15/3">内容三：情景与对策<span class="s">不同重现期降雨情景<br>排涝设施布局建议</span></div>
+<div class="n ac" data-id="r1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5">多源数据采集<span class="s">雨量、DEM、管网</span></div>
+<div class="n ac" data-id="r2" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-7" style="grid-area:8/4/9/5">致灾因子识别<span class="s">相关分析与重要性排序</span></div>
+<div class="n key ac" data-id="r3" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5">风险评估模型<span class="s">指标体系 + 组合赋权</span></div>
+<div class="n ac" data-id="r4" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r11-11" style="grid-area:12/4/13/5">情景模拟与验证<span class="s">历史积水点对照</span></div>
+<div class="n out ac" data-id="r5" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r13-13" style="grid-area:14/4/15/5">防控对策<span class="s">排涝设施分期布局</span></div>
+<div class="n soft ac lv-note" data-id="m1" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7">GIS 空间插值<span class="ln">缺失值填补</span></div>
+<div class="n soft ac lv-note" data-id="m2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7">随机森林<span class="ln">SHAP 解释</span></div>
+<div class="n soft ac lv-note" data-id="m3" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r9-9" style="grid-area:10/6/11/7">AHP–熵权<span class="ln">TOPSIS 分级</span></div>
+<div class="n soft ac lv-note" data-id="m4" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r11-11" style="grid-area:12/6/13/7">SWMM 水文模型<span class="ln">50 年一遇情景</span></div>
+<div class="n soft ac lv-note" data-id="m5" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r13-13" style="grid-area:14/6/15/7">情景对比<span class="ln">成本效益分析</span></div>
+<div class="mini mtab" data-id="v1" style="grid-area:6/8/7/9;justify-self:center;align-self:center;width:62px;height:35.4px;grid-template-columns:repeat(2,31px);grid-template-rows:17.4px 6px repeat(1,7px)"><div class="th">站点</div><div class="th">雨量</div><div class="sk"><div style="width:16px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:9px;height:3px"></div></div><div class="sk"><div style="width:9px;height:3px"></div></div></div>
+<svg class="mini" data-id="v2" style="grid-area:8/8/9/9;justify-self:center;align-self:center;width:60px;height:32px" width="60" height="32" viewBox="0 0 60 32"><rect x="1" y="0" width="54.3" height="5" style="fill:var(--accent)"/><rect x="1" y="8" width="41.3" height="5" style="fill:var(--bar-base)"/><rect x="1" y="16" width="30.7" height="5" style="fill:var(--bar-base)"/><rect x="1" y="24" width="20.1" height="5" style="fill:var(--bar-base)"/><rect x="0" y="0" width="1" height="32" style="fill:var(--axis)"/></svg>
+<svg class="mini" data-id="v3" style="grid-area:10/8/11/9;justify-self:center;align-self:center;width:49px;height:33px" width="49" height="33" viewBox="0 0 49 33"><rect x="0.5" y="0.5" width="8" height="8" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="8.5" y="0.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="16.5" y="0.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="24.5" y="0.5" width="8" height="8" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="32.5" y="0.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="40.5" y="0.5" width="8" height="8" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="8.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="8.5" y="8.5" width="8" height="8" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="16.5" y="8.5" width="8" height="8" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="24.5" y="8.5" width="8" height="8" style="fill:var(--seq5);stroke:var(--sep);stroke-width:1"/><rect x="32.5" y="8.5" width="8" height="8" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="40.5" y="8.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="16.5" width="8" height="8" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="8.5" y="16.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="16.5" y="16.5" width="8" height="8" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="24.5" y="16.5" width="8" height="8" style="fill:var(--seq4);stroke:var(--sep);stroke-width:1"/><rect x="32.5" y="16.5" width="8" height="8" style="fill:var(--seq3);stroke:var(--sep);stroke-width:1"/><rect x="40.5" y="16.5" width="8" height="8" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="0.5" y="24.5" width="8" height="8" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="8.5" y="24.5" width="8" height="8" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/><rect x="16.5" y="24.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="24.5" y="24.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="32.5" y="24.5" width="8" height="8" style="fill:var(--seq2);stroke:var(--sep);stroke-width:1"/><rect x="40.5" y="24.5" width="8" height="8" style="fill:var(--seq1);stroke:var(--sep);stroke-width:1"/></svg>
+<svg class="mini" data-id="v4" style="grid-area:12/8/13/9;justify-self:center;align-self:center;width:60px;height:30px" width="60" height="30" viewBox="0 0 60 30"><line x1="0" y1="29.5" x2="60" y2="29.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,24.5 13.2,19.5 24.4,8.2 35.6,12 46.8,18.2 58,22" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="2,24 13.2,17.5 24.4,6.5 35.6,10.5 46.8,17 58,21.5" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round"/></svg>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:7/4/8/5;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:9/4/10/5;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:11/4/12/5;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e4" style="grid-area:13/4/14/5;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-dep bt" data-edge="k1" style="grid-area:6/3/9/4;align-self:center;height:0;margin-left:0px;margin-right:19.5px"></div>
+<div class="e s-dep bl" data-edge="k1" style="grid-area:6/3/7/4;align-self:end;height:calc(50% + -6px);margin-bottom:6.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bl" data-edge="k1" style="grid-area:6/3/9/4;align-self:start;height:calc(50% + -35px);margin-top:35.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bt" data-edge="k1" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:19.5px;margin-right:0px"></div>
+<div class="e s-dep bl" data-edge="k1" style="grid-area:6/3/9/4;align-self:end;height:calc(50% + -35px);margin-bottom:35.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bl" data-edge="k1" style="grid-area:8/3/9/4;align-self:start;height:calc(50% + -6px);margin-top:6.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bt" data-edge="k1" style="grid-area:8/3/9/4;align-self:center;height:0;margin-left:19.5px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="k2" style="grid-area:10/3/11/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="k3" style="grid-area:12/3/15/4;align-self:center;height:0;margin-left:0px;margin-right:19.5px"></div>
+<div class="e s-dep bl" data-edge="k3" style="grid-area:12/3/13/4;align-self:end;height:calc(50% + -6px);margin-bottom:6.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bl" data-edge="k3" style="grid-area:12/3/15/4;align-self:start;height:calc(50% + -35px);margin-top:35.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bt" data-edge="k3" style="grid-area:12/3/13/4;align-self:center;height:0;margin-left:19.5px;margin-right:0px"></div>
+<div class="e s-dep bl" data-edge="k3" style="grid-area:12/3/15/4;align-self:end;height:calc(50% + -35px);margin-bottom:35.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bl" data-edge="k3" style="grid-area:14/3/15/4;align-self:start;height:calc(50% + -6px);margin-top:6.5px;margin-left:19.5px;margin-right:19.5px"></div>
+<div class="e s-dep bt" data-edge="k3" style="grid-area:14/3/15/4;align-self:center;height:0;margin-left:19.5px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="h1" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="h2" style="grid-area:8/5/9/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="h3" style="grid-area:10/5/11/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="h4" style="grid-area:12/5/13/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="h5" style="grid-area:14/5/15/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-title ac vm" data-id="h_ct" style="grid-area:4/2/5/3">研究内容</div>
+<div class="tx lv-title ac vm" data-id="h_rt" style="grid-area:4/4/5/5">技术路线</div>
+<div class="tx lv-title ac vm" data-id="h_md" style="grid-area:4/6/5/9">方法与工具</div>
+<div class="tx lv-note ar vm" data-id="foot" style="grid-area:16/2/17/9">左侧括号线表示每项研究内容由哪几步完成；右侧小图为示意</div>
+</div>
+</div>
+</body>
+</html>

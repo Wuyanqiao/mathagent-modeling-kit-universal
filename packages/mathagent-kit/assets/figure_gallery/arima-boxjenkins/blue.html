@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>ARIMA 时间序列建模（Box–Jenkins）（期刊蓝）</title>
+<!-- 模板画廊 46·ARIMA 时间序列建模（Box–Jenkins）（arima-boxjenkins）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 60px 0px 12px 14px 150px 40px 84px 24px 104px 8px 40px 8px;grid-template-rows:8px minmax(42px,auto) 16px minmax(21px,auto) 0px minmax(21px,auto) 15px minmax(30px,auto) 6px minmax(30px,auto) 14px minmax(42.5px,auto) 14px minmax(42px,auto) 15px minmax(42px,auto) 10px minmax(16px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-loop.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-5.1px;border-left:9.2px solid var(--c);border-top:4.1px solid transparent;border-bottom:4.1px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-l::after{content:"";position:absolute;width:0;height:0;left:0;top:-4.05px;border-right:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:arima-boxjenkins/blue" data-mh-template="arima-boxjenkins">
+<div class="g">
+<div class="n ac" data-id="n1" data-mh-node="true" data-mh-col="c5-5" style="grid-area:2/6/3/7">序列与预处理<span class="s">缺失插补、对数变换</span></div>
+<div class="n ac" data-id="n2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r3-5" style="grid-area:4/6/7/7">ADF 平稳性检验<span class="s">单位根检验</span></div>
+<div class="n key ac" data-id="n3" data-mh-node="true" data-mh-focus="true" data-mh-col="c5-5" style="grid-area:8/6/11/7">ACF/PACF 定阶<span class="s">截尾、拖尾判断 𝑝、𝑞</span></div>
+<div class="n ac" data-id="n4" data-mh-node="true" data-mh-col="c5-5" style="grid-area:12/6/13/7">参数估计<span class="s">按 AIC、BIC 选模型</span></div>
+<div class="n ac" data-id="n5" data-mh-node="true" data-mh-col="c5-5" style="grid-area:14/6/15/7">残差白噪声检验<span class="s">Ljung–Box 检验</span></div>
+<div class="n out ac" data-id="n6" data-mh-node="true" data-mh-col="c5-5" style="grid-area:16/6/17/7">预测与区间<span class="s">点预测与 95% 区间</span></div>
+<div class="n alt ac" data-id="dif" data-mh-node="true" data-mh-row="r3-5" style="grid-area:4/8/7/9">𝑑 阶差分<span class="s">𝑑 = 1 或 2</span></div>
+<svg class="mini" data-id="m1" style="grid-area:2/10/3/11;justify-self:center;align-self:center;width:104px;height:30px" width="104" height="30" viewBox="0 0 104 30"><line x1="0" y1="29.5" x2="104" y2="29.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,25 13.1,19.5 24.2,22 35.3,16.5 46.4,18 57.6,12.5 68.7,14.5 79.8,9 90.9,10.5 102,4" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="m2" style="grid-area:4/10/7/11;justify-self:center;align-self:center;width:104px;height:30px" width="104" height="30" viewBox="0 0 104 30"><line x1="0" y1="29.5" x2="104" y2="29.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,14.5 13.1,7.5 24.2,19 35.3,9.5 46.4,17 57.6,8.5 68.7,18.5 79.8,10.5 90.9,16 102,12" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="acf" style="grid-area:8/10/9/11;justify-self:center;align-self:center;width:104px;height:30px" width="104" height="30" viewBox="0 0 104 30"><polyline points="0,9 104,9" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="0,21 104,21" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="0,15 104,15" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="8,15 8,2" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="18,15 18,4" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="28,15 28,7" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="38,15 38,10" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="48,15 48,12" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="58,15 58,13" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="68,15 68,17" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="78,15 78,13" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="88,15 88,18" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="98,15 98,14" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="pacf" style="grid-area:10/10/11/11;justify-self:center;align-self:center;width:104px;height:30px" width="104" height="30" viewBox="0 0 104 30"><polyline points="0,9 104,9" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="0,21 104,21" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="0,15 104,15" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="8,15 8,2" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="18,15 18,25" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="28,15 28,13" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="38,15 38,17" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="48,15 48,14" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="58,15 58,17" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="68,15 68,13" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="78,15 78,16" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="88,15 88,13" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="98,15 98,16" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/></svg>
+<div class="mini mtab" data-id="m4" style="grid-area:12/10/13/11;justify-self:center;align-self:center;width:104px;height:42.4px;grid-template-columns:repeat(3,34.67px);grid-template-rows:17.4px 6px repeat(2,7px)"><div class="th">阶数</div><div class="th">AIC</div><div class="th">BIC</div><div class="sk"><div style="width:19px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:15px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:9px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:17px;height:3px"></div></div></div>
+<svg class="mini" data-id="m5" style="grid-area:14/10/15/11;justify-self:center;align-self:center;width:104px;height:30px" width="104" height="30" viewBox="0 0 104 30"><line x1="0" y1="29.5" x2="104" y2="29.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,14.5 13.1,11.5 24.2,17 35.3,13 46.4,15.5 57.6,12 68.7,17.5 79.8,13.5 90.9,15 102,12.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="m6" style="grid-area:16/10/17/11;justify-self:center;align-self:center;width:104px;height:30px" width="104" height="30" viewBox="0 0 104 30"><polyline points="0,29.5 104,29.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polyline points="60,1 60,29" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="2,24 12,20 22,25 32,17 42,21 52,14 60,17" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="60,17 71,9 82,6 93,4 102,2" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="60,17 71,21 82,23 93,25 102,26" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="60,17 71,15 82,14.5 93,14 102,13.5" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/></svg>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:3/6/4/7;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="yes" style="grid-area:7/6/8/7;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:11/6/12/7;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e4" style="grid-area:13/6/14/7;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="pass" style="grid-area:15/6/16/7;margin-left:74.5px;margin-right:74.5px"></div>
+<div class="e s-minor bt a-r" data-edge="no" style="grid-area:4/7/5/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-minor bt a-l" data-edge="again" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-loop bt" data-edge="reid" style="grid-area:14/4/15/6;align-self:center;height:0;margin-left:10px;margin-right:0px"></div>
+<div class="e s-loop bl bt rtl" data-edge="reid" style="grid-area:8/4/11/5;align-self:end;height:calc(50% + 1px);margin-left:5px;margin-right:2px"></div>
+<div class="e s-loop bl bb rbl" data-edge="reid" style="grid-area:14/4/15/5;align-self:start;height:calc(50% + 1px);margin-left:5px;margin-right:2px"></div>
+<div class="e s-loop bl" data-edge="reid" style="grid-area:11/4/14/5;margin-left:5px;margin-right:5px"></div>
+<div class="e s-loop bt a-r" data-edge="reid" style="grid-area:8/4/11/6;align-self:center;height:0;margin-left:10px;margin-right:0px"></div>
+<div class="tx lv-note ac vb" data-id="l_no" style="grid-area:3/7/4/8">否</div>
+<div class="tx lv-note ac vt" data-id="l_again" style="grid-area:7/7/8/8">再检验</div>
+<div class="tx lv-note al vm" data-id="l_yes" style="grid-area:7/6/8/7;padding:0px 0px 0px 80px">是</div>
+<div class="tx lv-note al vm" data-id="l_pass" style="grid-area:15/6/16/7;padding:0px 0px 0px 80px">通过</div>
+<div class="tx lv-note ac vm c-accent" data-id="l_reid" style="grid-area:12/2/13/3">不通过：<span class="ln">重新定阶</span></div>
+<div class="tx lv-note al vm" data-id="b1" style="grid-area:2/12/3/13">原序列</div>
+<div class="tx lv-note al vm" data-id="b2" style="grid-area:4/12/7/13">差分后</div>
+<div class="tx lv-note al vm" data-id="b3a" style="grid-area:8/12/9/13">ACF</div>
+<div class="tx lv-note al vm" data-id="b3b" style="grid-area:10/12/11/13">PACF</div>
+<div class="tx lv-note al vm" data-id="b5" style="grid-area:14/12/15/13">残差</div>
+<div class="tx lv-note al vm" data-id="b6" style="grid-area:16/12/17/13">预测</div>
+<div class="tx lv-body ac vm" data-id="cap_a" style="grid-area:18/2/19/9">(a) 建模流程</div>
+<div class="tx lv-body al vm" data-id="cap_b" style="grid-area:18/10/19/13">(b) 诊断图（示意）</div>
+</div>
+</div>
+</body>
+</html>

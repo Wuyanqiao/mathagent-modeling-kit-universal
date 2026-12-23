@@ -1,0 +1,33 @@
+{
+  "id": "fig_roadmap",
+  "kind": "architecture",
+  "target_aspect": "2:1",
+  "palette": ["#A35E43", "#F7F0ED"],
+  "layout": "TOPO=3 tree: root on the left, shared model core, four branches to the right",
+  "description": "Overview of our approach for a mathematical modeling paper on smartphone battery drain. Landscape tree layout reading from left to right. On the far left a root region titled \"Inputs\" with a tiny flat illustration of a smartphone with a battery cell inside, and three stacked boxes: \"5 Ah NMC811/SiOx cell\", \"Seven rail loads\", \"Usage mode chain\". One arrow points right from the root region into a central white region outlined in the accent colour titled \"Shared Core\" which holds the box \"Model I: Electro-thermal cell\" containing the formula \"v · i = P_b\" and below it the box \"Model II: Shutdown event\" containing the formula \"v = V_cut\"; a short arrow points from Model I down to Model II. From the right edge of the central region the tree splits into four branches, each a short arrow pointing into one box on the right, stacked top to bottom: \"Q1  Drain trajectories: z(t), v(t), T(t)\", \"Q2  Time-to-empty grid: T_TE\", \"Q3  Sensitivity: S_1, S_T\", \"Q4  Usage policy: λ*\". Next to the Q4 box a small box \"Model III: Ageing fade\" has a short arrow pointing into the Q4 box. Next to the Q3 box a small box \"Morris → Sobol\" sits beside it. Next to the Q2 box a small capsule \"Monte Carlo paths\" sits beside it. A tiny line glyph of a thermometer sits next to Model I. No other text.",
+  "strings": [
+    "Inputs",
+    "5 Ah NMC811/SiOx cell",
+    "Seven rail loads",
+    "Usage mode chain",
+    "Shared Core",
+    "Model I: Electro-thermal cell",
+    "v · i = P_b",
+    "Model II: Shutdown event",
+    "v = V_cut",
+    "Q1  Drain trajectories: z(t), v(t), T(t)",
+    "Q2  Time-to-empty grid: T_TE",
+    "Q3  Sensitivity: S_1, S_T",
+    "Q4  Usage policy: λ*",
+    "Model III: Ageing fade",
+    "Morris → Sobol",
+    "Monte Carlo paths"
+  ],
+  "relations": [
+    "an arrow points from the \"Inputs\" region into the \"Shared Core\" region",
+    "an arrow from \"Model I: Electro-thermal cell\" points into \"Model II: Shutdown event\"",
+    "an arrow from the \"Shared Core\" region points into the box \"Q2  Time-to-empty grid: T_TE\"",
+    "an arrow from \"Model III: Ageing fade\" points into the box \"Q4  Usage policy: λ*\"",
+    "the four Q boxes are stacked top to bottom in the order Q1, Q2, Q3, Q4"
+  ]
+}

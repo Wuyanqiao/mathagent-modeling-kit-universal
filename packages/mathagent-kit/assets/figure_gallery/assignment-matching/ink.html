@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>指派问题 / 二分图匹配（墨白）</title>
+<!-- 模板画廊 169·指派问题 / 二分图匹配（assignment-matching）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:"Times New Roman", "Noto Serif SC", "Source Han Serif SC", SimSun, "Songti SC", serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 44px 80px 44px 26px 26px 2px 30px 2px 30px 2px 30px 2px 30px 26px 140px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(17px,auto) 4px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42px,auto) 12px minmax(24px,auto) 6px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:assignment-matching/ink" data-mh-template="assignment-matching">
+<div class="g">
+<div class="rule rh" data-id="ru0" style="grid-area:3/6/4/15"></div>
+<div class="rule rh" data-id="ru1" style="grid-area:5/6/6/15"></div>
+<div class="rule rh" data-id="ru2" style="grid-area:13/6/14/15"></div>
+<div class="n ell ac" data-id="w1" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r5-5" style="grid-area:6/2/7/3;justify-self:center;align-self:center;width:40px;height:26px;padding:0">甲</div>
+<div class="n ell ac" data-id="w2" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r7-7" style="grid-area:8/2/9/3;justify-self:center;align-self:center;width:40px;height:26px;padding:0">乙</div>
+<div class="n ell ac" data-id="w3" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r9-9" style="grid-area:10/2/11/3;justify-self:center;align-self:center;width:40px;height:26px;padding:0">丙</div>
+<div class="n ell ac" data-id="w4" data-mh-node="true" data-mh-col="c1-1" data-mh-row="r11-11" style="grid-area:12/2/13/3;justify-self:center;align-self:center;width:40px;height:26px;padding:0">丁</div>
+<div class="n alt ac" data-id="t1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:40px;height:26px;padding:0">A</div>
+<div class="n alt ac" data-id="t2" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-7" style="grid-area:8/4/9/5;justify-self:center;align-self:center;width:40px;height:26px;padding:0">B</div>
+<div class="n alt ac" data-id="t3" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5;justify-self:center;align-self:center;width:40px;height:26px;padding:0">C</div>
+<div class="n alt ac" data-id="t4" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r11-11" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:40px;height:26px;padding:0">D</div>
+<div class="n out ac" data-id="c12" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/10/7/11;justify-self:center;align-self:center;width:26px;height:22px;padding:0">2</div>
+<div class="n out ac" data-id="c21" data-mh-node="true" data-mh-row="r7-7" style="grid-area:8/8/9/9;justify-self:center;align-self:center;width:26px;height:22px;padding:0">6</div>
+<div class="n out ac" data-id="c33" data-mh-node="true" data-mh-row="r9-9" style="grid-area:10/12/11/13;justify-self:center;align-self:center;width:26px;height:22px;padding:0">1</div>
+<div class="n out ac" data-id="c44" data-mh-node="true" data-mh-row="r11-11" style="grid-area:12/14/13/15;justify-self:center;align-self:center;width:26px;height:22px;padding:0">4</div>
+<div class="n ac" data-id="s2" data-mh-node="true" data-mh-col="c15-15" data-mh-row="r5-5" style="grid-area:6/16/7/17">行列归约<span class="s">各行各列减最小值</span></div>
+<div class="n ac" data-id="s3" data-mh-node="true" data-mh-col="c15-15" data-mh-row="r7-7" style="grid-area:8/16/9/17">覆盖零元素<span class="s">用最少的直线</span></div>
+<div class="n ac" data-id="s4" data-mh-node="true" data-mh-col="c15-15" data-mh-row="r9-9" style="grid-area:10/16/11/17">直线数 = 4？<span class="s">不够就调整后重画</span></div>
+<div class="n key ac" data-id="s5" data-mh-node="true" data-mh-focus="true" data-mh-col="c15-15" data-mh-row="r11-11" style="grid-area:12/16/13/17">在零元素处指派<span class="s">每行每列各取一个</span></div>
+<div class="e s-main bl a-d-l" data-edge="se2" style="grid-area:7/16/8/17;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="se3" style="grid-area:9/16/10/17;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="se4" style="grid-area:11/16/12/17;margin-left:69.5px;margin-right:69.5px"></div>
+<svg class="crv" style="grid-area:1/1/18/18;width:530px;height:329.5px" width="530" height="329.5" viewBox="0 0 530 329.5"><polyline data-edge="g11" points="50,75.5 134,75.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g12" points="46.42,82.92 134,122.47" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="g13" points="41.68,86.05 139.61,174.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g14" points="38.65,87.22 144.4,230.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g21" points="46.42,124.08 134,84.53" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="g22" points="50,131.5 134,131.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g23" points="46.42,138.92 134,178.47" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g24" points="41.68,142.05 139.61,230.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g31" points="41.68,176.95 139.61,88.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g32" points="46.42,180.08 134,140.53" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g33" points="50,187.5 134,187.5" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="g34" points="46.42,194.92 134,234.47" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g41" points="38.65,231.78 144.4,88.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g42" points="41.68,232.95 139.61,144.5" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g43" points="46.42,236.08 134,196.53" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="g44" points="50,243.5 134,243.5" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/></svg>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/5">a<span class="s si">二分图与指派</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/6/3/15">b<span class="s si">成本矩阵</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:2/16/3/17">c<span class="s si">匈牙利算法</span></div>
+<div class="tx lv-note ac vm c-text" data-id="hw" style="grid-area:4/2/5/3">人员</div>
+<div class="tx lv-note ac vm c-text" data-id="ht" style="grid-area:4/4/5/5">任务</div>
+<div class="tx lv-note ac vm c-text" data-id="ch1" style="grid-area:4/8/5/9">A</div>
+<div class="tx lv-note ac vm c-text" data-id="ch2" style="grid-area:4/10/5/11">B</div>
+<div class="tx lv-note ac vm c-text" data-id="ch3" style="grid-area:4/12/5/13">C</div>
+<div class="tx lv-note ac vm c-text" data-id="ch4" style="grid-area:4/14/5/15">D</div>
+<div class="tx lv-note ac vm c-text" data-id="rh1" style="grid-area:6/6/7/7">甲</div>
+<div class="tx lv-body ac vm" data-id="c11" style="grid-area:6/8/7/9">9</div>
+<div class="tx lv-body ac vm" data-id="c13" style="grid-area:6/12/7/13">7</div>
+<div class="tx lv-body ac vm" data-id="c14" style="grid-area:6/14/7/15">8</div>
+<div class="tx lv-note ac vm c-text" data-id="rh2" style="grid-area:8/6/9/7">乙</div>
+<div class="tx lv-body ac vm" data-id="c22" style="grid-area:8/10/9/11">4</div>
+<div class="tx lv-body ac vm" data-id="c23" style="grid-area:8/12/9/13">3</div>
+<div class="tx lv-body ac vm" data-id="c24" style="grid-area:8/14/9/15">7</div>
+<div class="tx lv-note ac vm c-text" data-id="rh3" style="grid-area:10/6/11/7">丙</div>
+<div class="tx lv-body ac vm" data-id="c31" style="grid-area:10/8/11/9">5</div>
+<div class="tx lv-body ac vm" data-id="c32" style="grid-area:10/10/11/11">8</div>
+<div class="tx lv-body ac vm" data-id="c34" style="grid-area:10/14/11/15">8</div>
+<div class="tx lv-note ac vm c-text" data-id="rh4" style="grid-area:12/6/13/7">丁</div>
+<div class="tx lv-body ac vm" data-id="c41" style="grid-area:12/8/13/9">7</div>
+<div class="tx lv-body ac vm" data-id="c42" style="grid-area:12/10/13/11">6</div>
+<div class="tx lv-body ac vm" data-id="c43" style="grid-area:12/12/13/13">9</div>
+<div class="tx lv-body ac vm" data-id="fm" style="grid-area:14/2/15/17">\(\min \sum_{i, j} c_{ij} x_{ij},\ \ \sum_{j} x_{ij} = 1,\ \ \sum_{i} x_{ij} = 1,\ \ x_{ij} ∈ \{0, 1\}\)</div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:16/2/17/17">粗线与框出的格子是所得指派：甲—B、乙—A、丙—C、丁—D（示意）</div>
+</div>
+</div>
+</body>
+</html>

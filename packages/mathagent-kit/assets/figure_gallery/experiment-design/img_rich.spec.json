@@ -1,0 +1,44 @@
+{
+ "id": "fig_framework_exposure",
+ "kind": "method",
+ "grammar": "matrix_grid",
+ "candidates": [
+  "matrix_grid",
+  "decomposition",
+  "fan_out_in",
+  "tree_branch"
+ ],
+ "intent": "Each career's task bundle splits into automatable, augmented and human-core parts, which give its exposure score.",
+ "description": "Method figure, one connected grid read as careers by task classes. Three column headers run across the top: \"Automatable tasks\" in the accent colour, \"Augmented tasks\" in the secondary colour, \"Human-core tasks\" in the third colour. Three row headers run down the left, each with a small flat illustration: \"Software engineer\" with a laptop, \"Electrician\" with a coil of wire and a plug, \"Illustrator\" with a brush and palette. Each of the nine cells holds one small task chip outlined in its column colour with a short example task. Row \"Software engineer\": \"boilerplate code\", \"debugging\", \"system design\". Row \"Electrician\": \"permit paperwork\", \"fault diagnosis\", \"on-site wiring\". Row \"Illustrator\": \"asset variants\", \"concept sketches\", \"art direction\". At the right end of each row a small tag names that row's score: \"E_1\", \"E_2\", \"E_3\" from top to bottom; a bracket joins the three tags to a box \"E_c = Σ_k w_k e_k\" outlined in the highlight colour.",
+ "strings": [
+  "Automatable tasks",
+  "Augmented tasks",
+  "Human-core tasks",
+  "Software engineer",
+  "Electrician",
+  "Illustrator",
+  "boilerplate code",
+  "debugging",
+  "system design",
+  "permit paperwork",
+  "fault diagnosis",
+  "on-site wiring",
+  "asset variants",
+  "concept sketches",
+  "art direction",
+  "E_1",
+  "E_2",
+  "E_3",
+  "E_c = Σ_k w_k e_k"
+ ],
+ "relations": [
+  "the column headers read \"Automatable tasks\", \"Augmented tasks\" and \"Human-core tasks\" from left to right",
+  "the row headers read \"Software engineer\", \"Electrician\" and \"Illustrator\" from top to bottom",
+  "the chip \"on-site wiring\" is in the \"Electrician\" row",
+  "the tag \"E_2\" is at the right end of the \"Electrician\" row"
+ ],
+ "palette": [
+  "#4388A3",
+  "#EDF4F7"
+ ]
+}

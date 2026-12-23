@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.0",
+  "name": "ModelingBench-Mini",
+  "description": "6-domain lightweight competition modeling regression benchmark for deterministic workspace evaluation.",
+  "cases": [
+    {
+      "id": "bench_opt_coldchain",
+      "contest": "CUMCM",
+      "domain": "optimization",
+      "title": "多温区冷链车辆路径与碳排放双目标调度优化",
+      "prompt_summary": "给定 28 个冷链客户点的时间窗、载重、制冷油耗与碳排放系数，建立双目标路径优化模型，给出帕累托前沿与膝点方案，并对油价/需求波动做 ±15% 灵敏度检验。",
+      "expected_baseline": "opt_tsp_aco",
+      "expected_improved": ["opt_eps_constraint", "opt_nsga2", "opt_vrptw"],
+      "required_checks": ["baseline_arena", "math_sanity", "triplet_figures", "claim_trace"]
+    },
+    {
+      "id": "bench_fc_gridload",
+      "contest": "CUMCM",
+      "domain": "forecasting",
+      "title": "多气象因素驱动的城市电力负荷多步预测与区间校准",
+      "prompt_summary": "基于 36 个月电力负荷、气温与节假日数据，先用线性/ARIMA 基线做滚动时间窗交叉验证，再构建 LightGBM+残差融合模型并输出 95% 保形预测区间与残差白噪声诊断。",
+      "expected_baseline": "fc_arima",
+      "expected_improved": ["fc_gbdt_ts", "fc_ensemble", "fc_conformal"],
+      "required_checks": ["baseline_arena", "triplet_figures", "claim_trace"]
+    },
+    {
+      "id": "bench_eval_green",
+      "contest": "Stats",
+      "domain": "evaluation",
+      "title": "区域绿色低碳发展多维指标体系评价与分档",
+      "prompt_summary": "针对 30 个省市 12 项正负向绿色发展指标，构建熵权/CRITIC/AHP 博弈论组合赋权 TOPSIS 评价模型，使用 RSR 与 GRA 做跨方法 Spearman 排名一致性验证，并检验空间集聚 Moran's I。",
+      "expected_baseline": "eval_ewm",
+      "expected_improved": ["eval_game_weight", "eval_topsis", "gs_moran"],
+      "required_checks": ["baseline_arena", "math_sanity", "triplet_figures", "claim_trace"]
+    },
+    {
+      "id": "bench_mech_ghg",
+      "contest": "MCM",
+      "domain": "mechanism",
+      "title": "农田碳氮循环与温室气体通量耦合动力学仿真",
+      "prompt_summary": "建立稻田/旱地 CH4 与 N2O 排放常微分动力学模型，基于观测通量校准速率参数与 Jacobian 标准误，开展 N=500 蒙特卡洛参数不确定性传播，并绘制分层可编辑 3D 机制图。",
+      "expected_baseline": "fc_linear_ridge",
+      "expected_improved": ["mech_ode_fit", "mech_biogeochem", "game_sobol"],
+      "required_checks": ["baseline_arena", "math_sanity", "triplet_figures", "claim_trace"]
+    },
+    {
+      "id": "bench_open_emergency",
+      "contest": "ICM",
+      "domain": "game_uncertainty",
+      "title": "开放式城市极端洪涝应急物资储备与鲁棒调拨决策",
+      "prompt_summary": "在缺乏完整附件参数的开放情境下，建立 L1–L4 分级参数来源库，以确定性 MILP 为基线，升级至 Bertsimas-Sim 鲁棒/两阶段随机规划，对全部 L4 假设参数做 Sobol 全局灵敏度与压力测试。",
+      "expected_baseline": "opt_milp",
+      "expected_improved": ["opt_robust", "opt_stochastic", "game_sobol"],
+      "required_checks": ["model_risk_probe", "baseline_arena", "claim_trace"]
+    },
+    {
+      "id": "bench_causal_ets",
+      "contest": "Stats",
+      "domain": "causal_stats",
+      "title": "碳排放权交易试点政策减排效应的准自然实验评估",
+      "prompt_summary": "基于 2008–2023 年省市面板数据，以混合 OLS 为基线，建立双向固定效应 DID 与 PSM-DID 模型，完成事件研究平行趋势检验与 200 次随机安慰剂置换检验。",
+      "expected_baseline": "cs_ols_baseline",
+      "expected_improved": ["cs_did", "cs_psm_did"],
+      "required_checks": ["baseline_arena", "triplet_figures", "claim_trace"]
+    }
+  ]
+}

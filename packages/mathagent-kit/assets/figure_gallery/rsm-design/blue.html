@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>响应面法实验设计与优化流程（Box–Behnken）（期刊蓝）</title>
+<!-- 模板画廊 183·响应面法实验设计与优化流程（Box–Behnken）（rsm-design）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 132px 20px 166px 18px 180px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(42px,auto) 12px minmax(42px,auto) 12px minmax(42px,auto) 12px minmax(42px,auto) 12px minmax(42px,auto) 12px minmax(42px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:rsm-design/blue" data-mh-template="rsm-design">
+<div class="g">
+<div class="n al" data-id="s1" data-mh-node="true" data-mh-col="c1-1" style="grid-area:4/2/5/3">单因素试验<span class="s">确定各因素范围</span></div>
+<div class="n al" data-id="s2" data-mh-node="true" data-mh-col="c1-1" style="grid-area:6/2/7/3">PB 设计筛选<span class="s">找出显著因素</span></div>
+<div class="n al" data-id="s3" data-mh-node="true" data-mh-col="c1-1" style="grid-area:8/2/9/3">最陡爬坡<span class="s">逼近最优区域</span></div>
+<div class="n key al" data-id="s4" data-mh-node="true" data-mh-focus="true" data-mh-col="c1-1" style="grid-area:10/2/11/3">Box–Behnken 设计<span class="s">3 因素 3 水平</span></div>
+<div class="n al" data-id="s5" data-mh-node="true" data-mh-col="c1-1" style="grid-area:12/2/13/3">二次回归拟合<span class="s">方差分析检验</span></div>
+<div class="n out al" data-id="s6" data-mh-node="true" data-mh-col="c1-1" style="grid-area:14/2/15/3">响应面寻优<span class="s">预测并验证</span></div>
+<svg class="mini" data-id="cube" style="grid-area:4/4/9/5;justify-self:start;align-self:start;width:166px;height:132px" width="166" height="132" viewBox="0 0 166 132"><polyline points="66,4 66,84" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="66,84 146,84" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="30,114 66,84" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="30,34 110,34 110,114 30,114 30,34" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="66,4 146,4 146,84" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="30,34 66,4" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="110,34 146,4" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="110,114 146,84" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="70" cy="34" r="3.5" style="fill:var(--accent)"/><circle cx="110" cy="74" r="3.5" style="fill:var(--accent)"/><circle cx="70" cy="114" r="3.5" style="fill:var(--accent)"/><circle cx="30" cy="74" r="3.5" style="fill:var(--accent)"/><circle cx="106" cy="4" r="3.5" style="fill:var(--accent)"/><circle cx="146" cy="44" r="3.5" style="fill:var(--accent)"/><circle cx="106" cy="84" r="3.5" style="fill:var(--accent)"/><circle cx="66" cy="44" r="3.5" style="fill:var(--accent)"/><circle cx="48" cy="19" r="3.5" style="fill:var(--accent)"/><circle cx="128" cy="19" r="3.5" style="fill:var(--accent)"/><circle cx="128" cy="99" r="3.5" style="fill:var(--accent)"/><circle cx="48" cy="99" r="3.5" style="fill:var(--accent)"/><circle cx="88" cy="59" r="4.5" style="fill:var(--point)"/><text class="skl f-text" x="70" y="125" text-anchor="middle">𝐴</text><text class="skl f-text" x="22" y="74" text-anchor="end">𝐵</text><text class="skl f-text" x="142" y="108" text-anchor="start">𝐶</text></svg>
+<svg class="mini" data-id="ctr" style="grid-area:4/6/9/7;justify-self:start;align-self:start;width:180px;height:132px" width="180" height="132" viewBox="0 0 180 132"><polyline points="20.5,117 20.5,8.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="20.5,2 24.05,9.6 16.95,9.6" style="fill:var(--axis)"/><polyline points="20,116.5 171.4,116.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="178,116.5 170.4,120.05 170.4,112.95" style="fill:var(--axis)"/><polyline points="167.1,26.3 168.04,28.51 168.67,30.98 169.02,33.64 169.1,36.45 168.95,39.37 168.57,42.35 167.99,45.34 167.24,48.29 166.34,51.16 165.3,53.9 164.25,56.21 163,58.53 161.56,60.86 159.97,63.18 158.22,65.49 156.34,67.79 154.35,70.06 152.26,72.29 150.09,74.49 147.85,76.64 145.57,78.73 143.25,80.76 140.92,82.72 138.6,84.6 136.37,86.32 134.06,88.01 131.67,89.68 129.2,91.3 126.68,92.89 124.1,94.44 121.47,95.94 118.8,97.39 116.11,98.78 113.39,100.11 110.66,101.38 107.92,102.58 105.19,103.7 102.47,104.75 99.77,105.72 97.1,106.6 94.24,107.47 91.31,108.31 88.33,109.09 85.31,109.82 82.28,110.47 79.24,111.05 76.22,111.53 73.22,111.92 70.27,112.2 67.37,112.36 64.56,112.39 61.83,112.28 59.2,112.02 56.7,111.6 53.86,110.93 50.99,110.08 48.13,109.06 45.34,107.87 42.67,106.52 40.17,105.02 37.89,103.38 35.89,101.61 34.21,99.72 32.9,97.7 31.96,95.49 31.33,93.02 30.98,90.36 30.9,87.55 31.05,84.63 31.43,81.65 32.01,78.66 32.76,75.71 33.66,72.84 34.7,70.1 35.75,67.79 37,65.47 38.44,63.14 40.03,60.82 41.78,58.51 43.66,56.21 45.65,53.94 47.74,51.71 49.91,49.51 52.15,47.36 54.43,45.27 56.75,43.24 59.08,41.28 61.4,39.4 63.63,37.68 65.94,35.99 68.33,34.32 70.8,32.7 73.32,31.11 75.9,29.56 78.53,28.06 81.2,26.61 83.89,25.22 86.61,23.89 89.34,22.62 92.08,21.42 94.81,20.3 97.53,19.25 100.23,18.28 102.9,17.4 105.76,16.53 108.69,15.69 111.67,14.91 114.69,14.18 117.72,13.53 120.76,12.95 123.78,12.47 126.78,12.08 129.73,11.8 132.63,11.64 135.44,11.61 138.17,11.72 140.8,11.98 143.3,12.4 146.14,13.07 149.01,13.92 151.87,14.94 154.66,16.13 157.33,17.48 159.83,18.98 162.11,20.62 164.11,22.39 165.79,24.28 167.1,26.3" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><polyline points="151.2,34.8 152.13,37.23 152.59,40.01 152.64,43.03 152.33,46.19 151.7,49.39 150.81,52.53 149.7,55.5 148.64,57.73 147.34,59.97 145.82,62.21 144.12,64.45 142.26,66.66 140.26,68.83 138.15,70.96 135.97,73.04 133.73,75.04 131.46,76.97 129.2,78.8 126.92,80.54 124.53,82.24 122.03,83.9 119.46,85.51 116.81,87.06 114.12,88.54 111.38,89.95 108.61,91.27 105.84,92.51 103.07,93.65 100.32,94.68 97.6,95.6 94.81,96.45 91.95,97.26 89.03,98 86.09,98.66 83.14,99.21 80.22,99.66 77.34,99.97 74.54,100.14 71.83,100.14 69.24,99.97 66.8,99.6 63.72,98.85 60.62,97.83 57.61,96.55 54.81,95.03 52.33,93.28 50.29,91.33 48.8,89.2 47.87,86.77 47.41,83.99 47.36,80.97 47.67,77.81 48.3,74.61 49.19,71.47 50.3,68.5 51.36,66.27 52.66,64.03 54.18,61.79 55.88,59.55 57.74,57.34 59.74,55.17 61.85,53.04 64.03,50.96 66.27,48.96 68.54,47.03 70.8,45.2 73.08,43.46 75.47,41.76 77.97,40.1 80.54,38.49 83.19,36.94 85.88,35.46 88.62,34.05 91.39,32.73 94.16,31.49 96.93,30.35 99.68,29.32 102.4,28.4 105.19,27.55 108.05,26.74 110.97,26 113.91,25.34 116.86,24.79 119.78,24.34 122.66,24.03 125.46,23.86 128.17,23.86 130.76,24.03 133.2,24.4 136.28,25.15 139.38,26.17 142.39,27.45 145.19,28.97 147.67,30.72 149.71,32.67 151.2,34.8" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="133.6,44.2 134.32,46.43 134.46,49.04 134.12,51.86 133.4,54.71 132.4,57.4 131.22,59.66 129.67,61.92 127.83,64.17 125.77,66.36 123.55,68.49 121.23,70.51 118.9,72.4 116.61,74.1 114.17,75.75 111.61,77.32 108.96,78.81 106.25,80.19 103.51,81.44 100.78,82.55 98.1,83.5 95.23,84.38 92.26,85.17 89.25,85.83 86.28,86.31 83.38,86.58 80.64,86.59 78.1,86.3 75.29,85.61 72.5,84.59 69.95,83.27 67.85,81.66 66.4,79.8 65.68,77.57 65.54,74.96 65.88,72.14 66.6,69.29 67.6,66.6 68.78,64.34 70.33,62.08 72.17,59.83 74.23,57.64 76.45,55.51 78.77,53.49 81.1,51.6 83.39,49.9 85.83,48.25 88.39,46.68 91.04,45.19 93.75,43.81 96.49,42.56 99.22,41.45 101.9,40.5 104.77,39.62 107.74,38.83 110.75,38.17 113.72,37.69 116.62,37.42 119.36,37.41 121.9,37.7 124.71,38.39 127.5,39.41 130.05,40.73 132.15,42.34 133.6,44.2" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="115.9,53.5 116.31,55.37 116.03,57.61 115.3,59.8 114.2,61.67 112.65,63.53 110.83,65.29 108.9,66.9 106.67,68.49 104.22,69.96 101.65,71.22 99.1,72.2 96.68,72.9 94.19,73.41 91.77,73.65 89.6,73.5 87.4,72.89 85.41,71.88 84.1,70.5 83.69,68.63 83.97,66.39 84.7,64.2 85.8,62.33 87.35,60.47 89.17,58.71 91.1,57.1 93.33,55.51 95.78,54.04 98.35,52.78 100.9,51.8 103.32,51.1 105.81,50.59 108.23,50.35 110.4,50.5 112.6,51.11 114.59,52.12 115.9,53.5" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><circle cx="100" cy="62" r="3.5" style="fill:var(--point)"/><text class="skl f-text" x="100" y="125" text-anchor="middle">𝐴</text><text class="skl f-text" x="12" y="60" text-anchor="middle">𝐵</text></svg>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:5/2/6/3;margin-left:65.5px;margin-right:65.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:7/2/8/3;margin-left:65.5px;margin-right:65.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:9/2/10/3;margin-left:65.5px;margin-right:65.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e4" style="grid-area:11/2/12/3;margin-left:65.5px;margin-right:65.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e5" style="grid-area:13/2/14/3;margin-left:65.5px;margin-right:65.5px"></div>
+<div class="e s-dep bt" data-edge="l4" style="grid-area:10/3/11/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="l5" style="grid-area:12/3/13/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="l6" style="grid-area:14/3/15/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="tx lv-note al vm" data-id="h_ch" style="grid-area:2/2/3/3">优化流程</div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/4/3/5">a<span class="s si">Box–Behnken 设计点</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/6/3/7">b<span class="s si">响应面等高线</span></div>
+<div class="tx lv-note al vm" data-id="cap_a" style="grid-area:10/4/11/5">12 个棱中点 + 5 个中心点<span class="s">共 17 次试验</span></div>
+<div class="tx lv-note al vm" data-id="cap_b" style="grid-area:10/6/11/7">等值线由外向内升高，<span class="s">中心点为预测最优（示意）</span></div>
+<div class="tx lv-body al vm" data-id="mdl" style="grid-area:12/4/13/7">\(Y = \beta_0 + \sum \beta_i X_i + \sum \beta_{ii} X_i^2 + \sum \beta_{ij} X_i X_j\)<span class="s">二次多项式模型，\(X_i\) 为编码值（−1、0、1）</span></div>
+<div class="tx lv-note al vm" data-id="anv" style="grid-area:14/4/15/7">方差分析<span class="s">模型 𝑃 &lt; 0.001，失拟项 𝑃 = 0.21，\(R^2 = 0.97\)（示意）</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:16/2/17/7">a 中实心点为设计点、虚线为被遮住的棱；因素水平、模型系数与统计量均为示意</div>
+</div>
+</div>
+</body>
+</html>

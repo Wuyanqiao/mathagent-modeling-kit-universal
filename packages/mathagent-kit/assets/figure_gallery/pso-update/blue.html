@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>粒子群算法（速度—位置更新示意）（期刊蓝）</title>
+<!-- 模板画廊 57·粒子群算法（速度—位置更新示意）（pso-update）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:"Times New Roman", "Noto Serif SC", "Source Han Serif SC", SimSun, "Songti SC", serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 56px 0px 12px 12px 140px 24px 66px 0px 66px 0px 66px 0px 66px 8px;grid-template-rows:8px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42.5px,auto) 14px minmax(42px,auto) 14px minmax(30px,auto) 16px minmax(22px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-loop.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-5.1px;border-left:9.2px solid var(--c);border-top:4.1px solid transparent;border-bottom:4.1px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:pso-update/blue" data-mh-template="pso-update">
+<div class="g">
+<div class="n ac" data-id="n1" data-mh-node="true" data-mh-col="c5-5" style="grid-area:2/6/3/7">初始化粒子群<span class="s">随机位置 𝑥 与速度 𝑣</span></div>
+<div class="n ac" data-id="n2" data-mh-node="true" data-mh-col="c5-5" style="grid-area:4/6/5/7">计算适应度<span class="s">𝑓(𝑥)</span></div>
+<div class="n ac" data-id="n3" data-mh-node="true" data-mh-col="c5-5" style="grid-area:6/6/7/7">更新个体与全局最优<span class="s">𝑝 与 𝑔</span></div>
+<div class="n key ac" data-id="n4" data-mh-node="true" data-mh-focus="true" data-mh-col="c5-5" style="grid-area:8/6/9/7">更新速度 𝑣<span class="s">惯性、个体、群体</span></div>
+<div class="n ac" data-id="n5" data-mh-node="true" data-mh-col="c5-5" style="grid-area:10/6/11/7">更新位置<span class="s">𝑥 ← 𝑥 + 𝑣</span></div>
+<div class="n ac" data-id="n6" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r11-11" style="grid-area:12/6/13/7">满足终止条件？</div>
+<div class="n out ac" data-id="out" data-mh-node="true" data-mh-row="r11-11" style="grid-area:12/8/13/11">输出全局最优 𝑔</div>
+<svg class="mini" data-id="vec" style="grid-area:2/8/11/15;justify-self:start;align-self:start;width:264px;height:266px" width="264" height="266" viewBox="0 0 264 266"><polyline points="40,236 80,30" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="40,236 236,96" style="fill:none;stroke:var(--sep);stroke-width:1;stroke-dasharray:1 2;stroke-linejoin:round"/><polyline points="45,234.3 97.76,216.15" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polygon points="104,214 97.97,219.83 95.66,213.12" style="fill:var(--line2)"/><polyline points="104,214 186.83,154.84" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="192.2,151 188.08,158.31 183.95,152.53" style="fill:var(--line)"/><polyline points="192.2,151 199.95,110.88" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="201.2,104.4 203.24,112.54 196.27,111.19" style="fill:var(--line)"/><polyline points="43.9,232.7 192.23,107.88" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon points="198.5,102.6 194.1,111.66 188.82,105.39" style="fill:var(--accent)"/><circle cx="40" cy="236" r="5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="80" cy="30" r="5" style="fill:var(--alt-fill);stroke:var(--line);stroke-width:1"/><circle cx="236" cy="96" r="6" style="fill:var(--out-fill);stroke:var(--line);stroke-width:1"/><circle cx="202.2" cy="99.5" r="5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3"/></svg>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:3/6/4/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:5/6/6/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:7/6/8/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e4" style="grid-area:9/6/10/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e5" style="grid-area:11/6/12/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bt a-r" data-edge="e_out" style="grid-area:12/7/13/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-loop bt" data-edge="loop" style="grid-area:12/4/13/6;align-self:center;height:0;margin-left:10px;margin-right:0px"></div>
+<div class="e s-loop bl bt rtl" data-edge="loop" style="grid-area:4/4/5/5;align-self:end;height:calc(50% + 1px);margin-left:5px;margin-right:2px"></div>
+<div class="e s-loop bl bb rbl" data-edge="loop" style="grid-area:12/4/13/5;align-self:start;height:calc(50% + 1px);margin-left:5px;margin-right:2px"></div>
+<div class="e s-loop bl" data-edge="loop" style="grid-area:5/4/12/5;margin-left:5px;margin-right:5px"></div>
+<div class="e s-loop bt a-r" data-edge="loop" style="grid-area:4/4/5/6;align-self:center;height:0;margin-left:10px;margin-right:0px"></div>
+<div class="tx lv-note ac vm c-accent" data-id="l_loop" style="grid-area:6/2/9/3">否<span class="ln">𝑡 ← 𝑡 + 1</span></div>
+<div class="tx lv-note ac vt" data-id="l_out" style="grid-area:12/7/13/8">是</div>
+<div class="tx lv-note ar vt" data-id="t_hd" style="grid-area:2/10/3/15">速度更新的向量合成（示意）</div>
+<div class="tx lv-note al vt" data-id="t_x" style="grid-area:10/8/11/9;padding:5px 0px 0px 22px;justify-self:start;align-self:start">𝑥</div>
+<div class="tx lv-note ar vt" data-id="t_p" style="grid-area:2/8/3/9;padding:23px 0px 0px 0px;justify-self:end;align-self:start">个体最优 𝑝</div>
+<div class="tx lv-note ac vb" data-id="t_g" style="grid-area:4/14/5/15;padding:0px 0px 12px 0px;justify-self:center;align-self:end">全局最优 𝑔</div>
+<div class="tx lv-note al vt" data-id="t_w" style="grid-area:10/10/11/11;padding:8px 0px 0px 4px;justify-self:start;align-self:start">惯性 𝑤𝑣</div>
+<div class="tx lv-note al vt" data-id="t_s" style="grid-area:8/12/9/13;padding:28px 0px 0px 14px;justify-self:start;align-self:start">群体分量</div>
+<div class="tx lv-note al vt" data-id="t_c" style="grid-area:6/14/7/15;padding:6px 0px 0px 10px;justify-self:start;align-self:start">个体分量</div>
+<div class="tx lv-note ar vb" data-id="t_xn" style="grid-area:4/12/5/13;padding:0px 2px 0px 0px;justify-self:end;align-self:end">𝑥′</div>
+<div class="tx lv-body ar vb c-accent" data-id="t_v" style="grid-area:6/10/7/11;padding:0px 6px 0px 0px;justify-self:end;align-self:end">𝑣′</div>
+<div class="tx lv-body ar vm" data-id="fm_v" style="grid-area:14/2/15/9">\(v^{t+1} = wv^{t} + c_{1}r_{1}(p - x^{t}) + c_{2}r_{2}(g - x^{t})\)</div>
+<div class="tx lv-body al vm" data-id="fm_x" style="grid-area:14/10/15/15;padding:0px 0px 0px 24px">\(x^{t+1} = x^{t} + v^{t+1}\)</div>
+</div>
+</div>
+</body>
+</html>

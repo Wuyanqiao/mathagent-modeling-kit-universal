@@ -1,0 +1,54 @@
+{
+  "name": "@modus/desktop",
+  "version": "0.0.1-rc.1",
+  "description": "MODUS — Math Modeling Harness",
+  "author": "Wu Yanqiao",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.mjs",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "build": "pnpm --dir ../../packages/mcp-server build && node build-main.mjs && vite build",
+    "start": "electron .",
+    "dev": "pnpm build && electron .",
+    "smoke": "electron . --smoke-test",
+    "package:win": "pnpm build && electron-builder --config electron-builder.config.mjs --win nsis zip --x64 --publish never",
+    "package:win:dir": "pnpm build && electron-builder --config electron-builder.config.mjs --win dir --x64 --publish never",
+    "package:mac": "pnpm build && electron-builder --config electron-builder.config.mjs --mac dmg --arm64 --x64 --publish never",
+    "package:mac:arm64": "pnpm build && electron-builder --config electron-builder.config.mjs --mac dmg --arm64 --publish never",
+    "package:mac:x64": "pnpm build && electron-builder --config electron-builder.config.mjs --mac dmg --x64 --publish never",
+    "verify:packaged": "node scripts/verify-packaged.mjs",
+    "test:bundle": "node test-bundle.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modus/harness-core": "workspace:*",
+    "@modus/mcp-server": "workspace:*",
+    "@modus/shared": "workspace:*",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/katex": "^0.16.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.5"
+  }
+}
+

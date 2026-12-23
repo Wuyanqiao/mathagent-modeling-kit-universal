@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "note": "大纲骨架的唯一来源（论证逻辑与文理分型 第 3 期，2026-10-11）。后台按写作档案取对应文体，生成工作区 _guide/OUTLINE_SKELETON.md。spine_block（英文文体用 spine_block_en）是规划后自动核对（论证主线五栏，tools/academic_writing_check.py）读的固定格式：表头和'要素'列不要改，'本文'列由规划步填写；第一行的研究类型由后台按档案预填，'让 AI 判断'时由规划步填写。里面不要出现'无图表''无需图表'这类词：后台靠它们判断规划是否声明了无图（workflow_engine._plan_says_no_figures）。",
+  "spine_block": "## 论证主线\n\n研究类型：待判断（理由：待填）\n\n| 要素 | 怎么写 | 本文 |\n|---|---|---|\n| 问题 | 在什么对象、什么条件下，想弄清什么，写成一句话 | 待填 |\n| 缺口 | 哪类研究、在什么条件下、还没解决什么，点名代表性文献 | 待填 |\n| 贡献 | 做了什么；相对谁；在哪个维度（问题、数据、方法、解释、理论）；凭什么证据（指向章节或结果） | 待填 |\n| 证据 | 主要证据来自哪里：结果文件、图表、文献、用户材料 | 待填 |\n| 边界 | 结论在什么范围内成立，推不出什么 | 待填 |",
+  "matrix_block": "## 论点—证据表（Claims-Evidence Matrix）\n\n| 论点（Claim） | 证据（结果文件、图表编号、文献或材料） | 所在章节 | 状态（已有证据 / 待补） |\n|---|---|---|---|",
+  "open_questions_block": "## 待确认问题\n\n用户材料里没有、又不能编的内容（研究问题与创新点的最终表述、引文页码、伦理批号与注册号、数据来源细节、研究类型拿不准时的候选），逐条写进工作区的 `OPEN_QUESTIONS.md`，正文先用保守的说法。没有需要确认的，就写“无”。",
+  "spine_block_en": "## Argument spine\n\nResearch type: to be decided (reason: to fill)\n\n| Element | How to write | This paper |\n|---|---|---|\n| Problem | For which object, under which conditions, what we want to find out; one sentence | to fill |\n| Gap | Which line of work, under which conditions, leaves what unsolved; name representative papers | to fill |\n| Contribution | What was done; relative to whom; along which dimension (problem, data, method, explanation, theory); with which evidence (point to a section or result) | to fill |\n| Evidence | Where the main evidence comes from: result files, figures and tables, literature, user material | to fill |\n| Scope | Where the conclusions hold and what they do not show | to fill |",
+  "matrix_block_en": "## Claims–evidence matrix\n\n| Claim | Evidence (result file, figure or table number, literature or material) | Section | Status (evidence in hand / to add) |\n|---|---|---|---|",
+  "open_questions_block_en": "## Open questions\n\nWhatever the user's material does not contain and must not be invented (the final wording of the research question and contributions, page numbers of quotations, ethics approval and registration numbers, data provenance details, candidate research types when unsure) goes into `OPEN_QUESTIONS.md` in the workspace, one item per line; the outline and the paper use conservative wording until the author confirms. Write \"none\" if there is nothing to confirm.",
+  "results_by_type_common": {
+    "econometric": ["描述统计", "基准回归", "内生性处理", "稳健性检验", "机制分析", "异质性分析"],
+    "experimental": ["主要结果", "对比验证", "误差与不确定度分析"],
+    "computational": ["主结果", "与基线对比（同等调参预算）", "消融实验", "失败案例与适用边界"],
+    "simulation": ["模型验证（网格收敛、与实验或解析解对比）", "主要结果", "参数研究"],
+    "clinical": ["受试者流程", "基线特征", "主要结局", "次要结局与安全性"],
+    "survey": ["样本描述", "信度与效度", "共同方法偏差", "假设检验"],
+    "qualitative": ["按主题组织的发现（每个主题配引语，标受访者编号）", "例外与反例"],
+    "theoretical": ["分层推进的论证", "反驳与回应"],
+    "mixed": ["各部分按所属类型组织", "两类证据的整合与冲突处理"]
+  },
+  "results_by_type_common_en": {
+    "econometric": ["descriptive statistics", "baseline regressions", "endogeneity", "robustness checks", "mechanism analysis", "heterogeneity analysis"],
+    "experimental": ["main results", "comparative validation", "error and uncertainty analysis"],
+    "computational": ["main results", "baselines under the same tuning budget", "ablations", "failure cases and limits of applicability"],
+    "simulation": ["model validation (mesh or step convergence, comparison with experiments or analytic solutions)", "main results", "parametric study"],
+    "clinical": ["participant flow", "baseline characteristics", "primary outcome", "secondary outcomes and safety"],
+    "survey": ["sample description", "reliability and validity", "common-method bias", "hypothesis tests"],
+    "qualitative": ["findings organized by theme (each theme with quotations and participant ids)", "exceptions and negative cases"],
+    "theoretical": ["argument developed step by step", "objections and replies"],
+    "mixed": ["each strand organized by its own research type", "integration of the strands and how conflicts are handled"]
+  },
+  "genres": {
+    "journal_cn": {
+      "chapters": [
+        {"name": "题名（工作题名）", "points": ["研究对象 + 关键方法或视角 + 主要发现或问题；结果出来后再定稿"]},
+        {"name": "摘要与关键词（最后写）", "points": ["目的—方法—结果—结论，单段，给关键数值，不评论"]},
+        {"name": "1 引言", "points": ["背景与问题的重要性：只引直接相关的文献", "已有研究与缺口：和“论证主线”的缺口一致", "本文目的、问题或假设，以及 2–4 条可核验的贡献", "不报告本研究的结论和数字；不写“本文结构安排”"]},
+        {"name": "2 理论分析与研究假设（实证研究）或研究设计", "points": ["实证研究：先推导机制，再写 H1、H2……", "实验或方法研究：写清研究设计和问题定义"]},
+        {"name": "3 数据与方法", "points": ["数据或材料的来源与筛选、变量定义、模型或方法、为什么选这个方法", "写到同行能复现；统计方法写清检验和软件版本"]},
+        {"name": "4 结果", "points": ["按研究问题或假设组织，先主后次，只报事实和数值"], "results_slot": true},
+        {"name": "5 讨论（可以与结果合并为“结果与讨论”）", "points": ["概括发现 → 可能机制（标明推断）→ 与已有研究比较 → 局限（具体到哪条结论）→ 意义"]},
+        {"name": "6 结论", "points": ["总体结论与含义，不重复摘要", "建议由具体发现推出"]},
+        {"name": "参考文献", "points": ["只用检索工具真实返回或用户提供的文献"]}
+      ]
+    },
+    "bachelor": {
+      "chapters": [
+        {"name": "摘要与关键词（最后写）", "points": ["目的—方法—结果—结论，可以分段"]},
+        {"name": "第 1 章 绪论", "points": ["研究背景与问题提出", "国内外研究现状与述评：按主题写，每个主题都有“评”", "研究内容与方法、技术路线", "主要工作（本科可以不写“创新点”）", "论文结构安排"]},
+        {"name": "第 2 章 理论基础或相关技术", "points": ["只写后文真的用到的理论、方法、工具"]},
+        {"name": "第 3–4 章 方案、实现或实证", "points": ["每章开头说明回答哪个问题，结尾小结并引出下一章"], "results_slot": true},
+        {"name": "结果分析与讨论", "points": ["讨论五步；分清统计显著和实际意义"]},
+        {"name": "总结与展望", "points": ["主要结论、不足（具体到哪条结论）、改进方向；不是各章小结的重复"]},
+        {"name": "参考文献、附录、致谢", "points": ["致谢按学校模板放置"]}
+      ]
+    },
+    "master": {
+      "chapters": [
+        {"name": "摘要与关键词（最后写）", "points": ["目的—方法—结果—结论，可以分段，写清创新点"]},
+        {"name": "第 1 章 绪论", "points": ["背景与问题提出", "国内外研究现状与述评：按主题，不按国别或年份机械分块", "研究问题、研究内容与技术路线", "创新点：以用户确认的为准；没有就写进待确认问题", "论文结构安排"]},
+        {"name": "第 2 章 相关研究与理论基础", "points": ["按主题述评，引出本文切入点", "核心概念界定，本文要用的理论或技术"]},
+        {"name": "第 3–5 章 研究工作（2–3 章，递进或互补）", "points": ["每章开头说明回答哪个研究问题，结尾小结并引出下一章"], "results_slot": true},
+        {"name": "讨论（放在各研究章末尾，或在结论前单独成章）", "points": ["讨论五步"]},
+        {"name": "结论与展望", "points": ["核心结论、创新点、局限、未来工作；不是各章小结的重复"]},
+        {"name": "参考文献、附录、致谢、攻读学位期间成果", "points": ["按学校模板"]}
+      ]
+    },
+    "doctor": {
+      "chapters": [
+        {"name": "摘要与关键词（最后写）", "points": ["写清研究问题、方法、主要结论和创新点"]},
+        {"name": "第 1 章 绪论", "points": ["研究问题在学科中的位置：回应哪组争论或推进哪条研究脉络", "研究现状与述评", "研究问题、研究框架与技术路线", "创新点（以用户确认的为准）", "论文结构"]},
+        {"name": "第 2 章 理论基础与相关研究", "points": ["按主题述评，引出研究框架"]},
+        {"name": "研究工作（3–4 章，构成完整框架）", "points": ["每章回答框架里的一个问题，章与章之间的关系写清楚"], "results_slot": true},
+        {"name": "综合讨论", "points": ["各研究工作的总体发现、与已有研究的关系、局限"]},
+        {"name": "结论与展望", "points": ["分条写创新点，每条注明对应章节和关键证据；局限与未来工作"]},
+        {"name": "参考文献、附录、致谢、成果", "points": ["按学校模板"]}
+      ]
+    },
+    "proposal": {
+      "chapters": [
+        {"name": "一、选题依据与研究意义", "alt": {"level": {"bachelor": "一、选题背景和意义"}, "family": {"humanities": "一、引言与选题缘由"}}, "points": [
+          "课题来源：项目名称和编号，或自选课题；用户没给的写“［待作者填写：课题来源］”",
+          "研究背景：现实问题或理论争议，落到本课题要回答的问题",
+          "研究目的与意义：理论意义和实践意义，具体到能回答谁的什么问题",
+          {"text": "实践来源：哪个行业、企业、工程项目或管理实践里的什么实际问题；写明论文形式（产品研发、工程设计、应用研究、工程或项目管理、案例分析、调研报告等）", "when": {"degree_type": ["professional"]}},
+          {"text": "研究主题、问题意识，以及对本领域的学术价值", "when": {"family": ["humanities"]}}]},
+        {"name": "二、国内外研究现状及述评", "alt": {"family": {"humanities": "二、研究综述（学术史）"}}, "points": [
+          "按主题述评，配一张对比表（研究、方法、数据或材料、结论、不足）；最后由不足引出本课题的切入点",
+          {"text": "二手研究分几条线索评述；一手史料或文本的整理、刊布、译注状况也写清", "when": {"family": ["humanities"]}},
+          {"text": "同类产品、工程、案例或政策的现状", "when": {"degree_type": ["professional"]}},
+          {"text": "文献检索与查新说明：用了哪些库、检索词、时间范围、各得几篇（照检索记录写）", "when": {"level": ["doctor"]}}]},
+        {"name": "三、研究目标、研究内容与拟解决的关键问题", "alt": {"level": {"bachelor": "三、研究内容与关键问题（难点）"}, "family": {"humanities": "三、研究问题、论点与研究内容"}}, "points": [
+          {"text": "目标可检验，研究内容与目标一一对应；关键问题写具体难点和为什么难，不重复研究内容", "when": {"family": ["stem", "social"]}},
+          {"text": "研究内容按论证的环节展开；难点写材料、论证或理论上真正难在哪里", "when": {"family": ["humanities"]}},
+          {"text": "关键科学问题：比研究内容高一层，说清它在学科前沿的位置", "when": {"level": ["doctor"]}},
+          {"text": "每项内容对应要验证的假设或技术指标", "when": {"family": ["stem"]}},
+          {"text": "需要时写理论框架和研究假设（可以单列一节）", "when": {"family": ["social"]}},
+          {"text": "明确的研究问题和打算论证的论点（可列分论点），说清独创性", "when": {"family": ["humanities"]}}]},
+        {"name": "四、研究方法、技术路线与可行性分析", "alt": {"level": {"bachelor": "四、研究方案论证（方法、技术路线、可行性）"}, "family": {"humanities": "四、研究思路、方法与可行性"}}, "points": [
+          "每项研究内容用什么方法、需要什么数据或材料",
+          "可行性从理论、方法、数据或材料、条件、时间几方面写",
+          {"text": "模型、算法、实验或仿真方案：数据或样本来源、对比方法、评价指标、实验条件", "when": {"family": ["stem"]}},
+          {"text": "研究设计：数据来源、样本与抽样、变量测量、分析方法；计量实证写识别思路，质性研究写案例选择与编码思路；有问卷、访谈的写伦理与知情同意", "when": {"family": ["social"]}},
+          {"text": "研究立场和方法论（学派、传统、借鉴的理论或范例），结合材料特点写具体手段，不空写“文献研究法”；用文字写论证推进的思路", "when": {"family": ["humanities"]}},
+          {"text": "按论文形式写实践方案：设计方案、研发流程、案例选择与资料来源或调研方案", "when": {"degree_type": ["professional"]}}]},
+        {"name": "五、预期创新点", "alt": {"level": {"bachelor": "五、特色与主要工作"}}, "points": [
+          {"text": "相对谁、在哪个维度、拟用什么证据说明；以用户确认的为准，没有材料支撑的写待确认", "when": {"level": ["master", "doctor"]}},
+          {"text": "写本课题的主要工作和特色，不要求理论创新；有新意的写清相对谁", "when": {"level": ["bachelor"]}},
+          {"text": "分条写，每条写拟用什么证据（实验、理论证明、对比）说明", "when": {"level": ["doctor"]}}]},
+        {"name": "六、研究基础与工作条件", "alt": {"level": {"doctor": "六、前期研究基础与工作条件"}}, "points": [
+          "已有的数据、设备、软件、合作单位、前期工作、经费；不知道的写“［待作者填写：……］”，不编",
+          {"text": "按学校要求取舍；不写时把已具备的条件并进研究方案", "when": {"level": ["bachelor"]}},
+          {"text": "前期的理论研究、预实验或调研结果，有没有发现新现象、新规律；只写真做过的", "when": {"level": ["doctor"]}},
+          {"text": "已具备和所需的条件、外协计划及经费", "when": {"level": ["doctor"]}},
+          {"text": "实践基地、合作单位、校外导师（行业导师）", "when": {"degree_type": ["professional"]}}]},
+        {"name": "七、预期困难与解决措施", "points": ["具体到哪一步可能卡住、准备怎么办（备选方案）"]},
+        {"name": "八、研究进度安排与预期成果", "points": [
+          "进度表：阶段、起止时间、主要工作、阶段成果，按学校的开题、中期、答辩节点排",
+          "预期成果写成果形式和预期目标，不承诺发表在哪个刊物",
+          {"text": "预期成果写实践成果的形式和预期的应用价值、效益", "when": {"degree_type": ["professional"]}},
+          {"text": "时间表有明确的完成日期，含材料收集和各章写作", "when": {"family": ["humanities"]}}]},
+        {"name": "九、论文结构框架", "alt": {"family": {"humanities": "九、论文大纲"}}, "points": [
+          "拟定的各章，每章回答哪个研究问题，与研究内容对应",
+          {"text": "列到章、节两级标题，写每章拟写的内容", "when": {"family": ["humanities"]}},
+          {"text": "按学校要求取舍", "when": {"level": ["bachelor"]}}]},
+        {"name": "参考文献", "points": [
+          "只用真实检索到、核实过的文献；教材、技术标准、产品样本一般不列",
+          {"text": "一手史料和二手研究、中文和西文文献可以分开列，编号连续", "when": {"family": ["humanities"]}}]}
+      ],
+      "plan_blocks": [
+        "## 交付要求\n\n学校、导师对篇幅、文献、结构有要求的，“要求”写数字，“依据”用引号照抄原句（后台按原句在用户材料里核对，找得到才按它核对）；没有要求的两栏都写“默认”。\n\n| 项目 | 要求 | 依据 |\n|---|---|---|\n| 正文字数 | 默认 | 默认 |\n| 参考文献篇数 | 默认 | 默认 |\n| 外文文献 | 默认 | 默认 |\n| 近五年文献 | 默认 | 默认 |\n| 结构 | 默认 | 默认 |"
+      ],
+      "notes": [
+        "通篇用计划语气（拟、将、预期、计划），不能写成已经得到的结果",
+        "学校模板的结构优先：模板有的部分按模板写，模板没有的按这份骨架补",
+        "课题编号、前期成果、经费、导师、合作单位这类不能编的，写“［待作者填写：……］”"
+      ]
+    },
+    "review": {
+      "chapters": [
+        {"name": "摘要与关键词", "points": ["目的、检索范围与方法（只写真实做过的）、主要发现、结论与展望"]},
+        {"name": "1 引言", "points": ["综述的目的、范围和要回答的问题"]},
+        {"name": "2 文献检索与筛选", "points": ["数据库、检索词、时间范围、纳入与排除标准、各环节篇数——以工具的检索记录为准"]},
+        {"name": "3–5 按主题述评", "points": ["每个主题：已有共识 → 局限或分歧 → 与本综述问题的关系；配对比表"]},
+        {"name": "6 争议与分歧", "points": ["不回避与主流结论相左的重要研究"]},
+        {"name": "7 研究空白与展望", "points": ["由前文的不足推出，写成可执行的研究方向"]},
+        {"name": "8 结论", "points": ["不重复各主题小结"]}
+      ],
+      "notes": ["用作学位论文的综述章时：不写摘要，最后用“本章小结”引出本文研究问题", "趋势与热点只按纳入文献的真实年份和主题统计，不写“基于引用网络”"]
+    },
+    "course_paper": {
+      "chapters": [
+        {"name": "引言", "points": ["明确的问题句：在什么对象上，用课程里的什么方法或理论，想弄清什么"]},
+        {"name": "文献与理论", "points": ["按问题归类，述评结合"]},
+        {"name": "方法与材料", "points": ["方法为什么适用，材料或数据从哪来"]},
+        {"name": "分析", "points": ["按问题组织"], "results_slot": true},
+        {"name": "结论与局限", "points": ["结论由分析推出；局限具体"]}
+      ],
+      "notes": ["以老师的要求文档为准；不写成“问题一、问题二”式的答卷"]
+    },
+    "course_report_project": {
+      "chapters": [
+        {"name": "项目概述", "points": ["目标、范围、成果形式"]},
+        {"name": "需求分析", "points": ["功能需求与非功能需求"]},
+        {"name": "总体设计", "points": ["架构、模块划分、技术选型理由"]},
+        {"name": "详细设计与实现", "points": ["照用户的源码和材料写，不编功能"]},
+        {"name": "测试与结果", "points": ["测试方法、用例、结果数据"]},
+        {"name": "总结", "points": ["收获、不足、改进方向"]}
+      ]
+    },
+    "course_report_experiment": {
+      "chapters": [
+        {"name": "实验目的", "points": []},
+        {"name": "实验原理", "points": []},
+        {"name": "器材与步骤", "points": []},
+        {"name": "数据记录与处理", "points": ["只用用户实测或给出的数据"]},
+        {"name": "结果与误差分析", "points": ["误差来源与大小"]},
+        {"name": "结论与思考", "points": []}
+      ]
+    },
+    "course_report_survey": {
+      "chapters": [
+        {"name": "背景与调研目的", "points": []},
+        {"name": "调研设计", "points": ["对象、方法、样本、时间"]},
+        {"name": "主要发现", "points": ["没有真实调研数据就不写“调查显示”"]},
+        {"name": "结论与建议", "points": ["建议由发现推出"]}
+      ]
+    },
+    "course_report_reading": {
+      "chapters": [
+        {"name": "内容概述", "points": ["简明"]},
+        {"name": "评析", "points": ["论点是否成立、证据是否充分、与其他文献比较"]},
+        {"name": "启示与思考", "points": []}
+      ]
+    },
+    "course_report": {
+      "chapters": [
+        {"name": "先判断报告类型", "points": ["按老师的要求文档和材料，从“项目或设计、实验、调研、读书或文献报告”四类中选一类，写在大纲第一行：`报告类型：××（理由：……）`"]},
+        {"name": "项目或设计类", "points": ["项目概述 → 需求分析 → 总体设计 → 详细设计与实现 → 测试与结果 → 总结"]},
+        {"name": "实验类", "points": ["实验目的 → 实验原理 → 器材与步骤 → 数据记录与处理 → 结果与误差分析 → 结论与思考"]},
+        {"name": "调研类", "points": ["背景与调研目的 → 调研设计 → 主要发现 → 结论与建议"]},
+        {"name": "读书或文献报告类", "points": ["内容概述 → 评析 → 启示与思考"]}
+      ]
+    },
+    "humanities_course": {
+      "chapters": [
+        {"name": "引言", "points": ["一个明确、可争辩的问题；开头方式按写作指南里的学科一节"]},
+        {"name": "分析（2–3 节，递进）", "points": ["每节接住上一节留下的问题，分论点都有“材料 + 分析”"]},
+        {"name": "结语", "points": ["收拢核心洞见，回应引言的问题"]}
+      ]
+    },
+    "humanities_thesis": {
+      "chapters": [
+        {"name": "绪论", "points": ["问题提出", "学术史回顾与述评：按论争或路径归类，由不足引出本文问题", "研究思路与方法、材料说明（材料的来源、性质、局限）"]},
+        {"name": "第 2–4 章（递进论证）", "points": ["各章标题连起来读要能读出完整的论证线", "每个分论点都有“材料 + 分析”双重支撑"]},
+        {"name": "结语", "points": ["回应绪论的问题、收拢核心论点、局限、可以继续推进的方向"]},
+        {"name": "参考文献与注释", "points": ["注释体例按学科和学校要求"]}
+      ]
+    },
+    "humanities_journal": {
+      "chapters": [
+        {"name": "引言", "points": ["问题与精炼的学术史定位"]},
+        {"name": "正文（2–4 部分，递进）", "points": ["按学科的论证方式推进"]},
+        {"name": "结语", "points": ["收拢论点、回应开头的问题，可以简要说明局限"]}
+      ]
+    },
+    "ml_conf": {
+      "chapters": [
+        {"name": "Abstract (write last)", "points": ["what was achieved, why it matters and is hard, how, evidence, the number to remember"]},
+        {"name": "1 Introduction", "points": ["problem and why now", "gap in prior work", "key insight and approach", "contributions (i)(ii)(iii), specific and falsifiable; the headline result may be previewed and must match Section 4"]},
+        {"name": "2 Related Work", "points": ["by method family or question; position against the closest work explicitly"]},
+        {"name": "3 Method", "points": ["formal problem definition, notation, algorithm, design choices and why"]},
+        {"name": "4 Experiments", "points": ["setup: datasets and splits, metrics, baselines tuned with the same budget, hyperparameter selection, runs and variance source, compute"], "results_slot": true},
+        {"name": "5 Limitations", "points": ["which assumption or data constraint limits which claim"]},
+        {"name": "6 Conclusion", "points": ["the overall conclusion and its implication; not a restated abstract"]},
+        {"name": "Required statements and appendix", "points": ["per venue: checklist, impact statement, ethics, reproducibility, LLM-use disclosure (author-provided)"]}
+      ]
+    },
+    "conf_en": {
+      "chapters": [
+        {"name": "Abstract (write last)", "points": ["objective, approach, key results, conclusion; follow the venue limit"]},
+        {"name": "1 Introduction", "points": ["problem, gap, approach, contributions (i)(ii)(iii)"]},
+        {"name": "2 Related Work", "points": ["by method family; position against the closest work"]},
+        {"name": "3 Method or System Design", "points": ["definitions, design choices and why"]},
+        {"name": "4 Evaluation", "points": ["setup, baselines, repeated runs"], "results_slot": true},
+        {"name": "5 Discussion and Limitations", "points": ["main finding, comparison with prior work, limitations tied to claims"]},
+        {"name": "6 Conclusion", "points": ["not a restated abstract"]}
+      ]
+    },
+    "journal_en": {
+      "chapters": [
+        {"name": "Abstract and keywords (write last)", "points": ["follow the journal format (structured or not) and limit"]},
+        {"name": "1 Introduction", "points": ["establish the problem, show the gap, state the objective or hypotheses; journals in medicine and most social sciences do not report results here"]},
+        {"name": "2 Methods (or Materials and Methods)", "points": ["reproducible detail per research type"]},
+        {"name": "3 Results", "points": ["main finding first; exact statistics, effect sizes, intervals"], "results_slot": true},
+        {"name": "4 Discussion", "points": ["summary, mechanism (inference), comparison with prior work, limitations, implications"]},
+        {"name": "5 Conclusion", "points": ["overall conclusion; not a restated abstract"]},
+        {"name": "Declarations", "points": ["data and code availability, funding, competing interests, CRediT, ethics, generative-AI use — author-provided"]}
+      ]
+    },
+    "nature": {
+      "chapters": [
+        {"name": "Summary paragraph (about 200 words, referenced)", "points": ["basic introduction → background → 'Here we show' → implications"]},
+        {"name": "Main text: Results under subheadings", "points": ["past tense; usually one figure per subsection; the main claims follow the user-confirmed claims"], "results_slot": true},
+        {"name": "Discussion", "points": ["widen back to the field; boundaries of the claims"]},
+        {"name": "Methods (after the main text)", "points": ["reproducible detail; up to about 3,000 words"]},
+        {"name": "Statements", "points": ["data and code availability, author contributions, competing interests, Reporting Summary where required — author-provided"]}
+      ]
+    }
+  }
+}

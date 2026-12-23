@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多面板总图骨架（黑白打印）</title>
+<!-- 模板画廊 19·多面板总图骨架（multi-panel）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 176px 28px 148px 20px 78px 8px 72px 8px;grid-template-rows:8px minmax(20px,auto) 4px minmax(42px,auto) 36px minmax(42px,auto) 12px minmax(20px,auto) 4px minmax(42px,auto) 36px minmax(42px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:multi-panel/print" data-mh-template="multi-panel">
+<div class="g">
+<div class="n alt ac" data-id="n1" data-mh-node="true" data-mh-col="c1-1" style="grid-area:4/2/5/3">多源数据<span class="s">站点、天气、日历</span></div>
+<div class="n ac" data-id="n2" data-mh-node="true" data-mh-col="c1-1" style="grid-area:6/2/7/3">时空特征构建<span class="s">滞后项、周期项</span></div>
+<div class="n key ac" data-id="n3" data-mh-node="true" data-mh-focus="true" data-mh-col="c1-1" style="grid-area:10/2/11/3">模型 A：需求预测<span class="s">时空回归</span></div>
+<div class="n ac" data-id="n4" data-mh-node="true" data-mh-col="c1-1" style="grid-area:12/2/13/3">模型 B：调度优化<span class="s">整数规划</span></div>
+<svg class="mini" data-id="pl_b" style="grid-area:4/4/7/5;justify-self:center;align-self:start;width:148px;height:106px" width="148" height="106" viewBox="0 0 148 106"><line x1="0" y1="105.5" x2="148" y2="105.5" style="stroke:var(--axis);stroke-width:1"/><polyline points="2,90.9 22.6,42.4 43.1,66.6 63.7,72.7 84.3,10.1 104.9,52.5 125.4,84.8 146,30.3" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round;stroke-dasharray:3 2"/><polyline points="2,82.8 22.6,50.5 43.1,58.6 63.7,78.8 84.3,18.2 104.9,45.4 125.4,76.7 146,38.4" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round"/></svg>
+<div class="mini mbars" data-id="pl_c" style="grid-area:4/6/7/7;justify-self:start;align-self:start;width:72px;height:96px;gap:8px"><div style="width:12px;height:90.2px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:12px;height:79.8px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:12px;height:74.1px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:12px;height:58.9px;background:var(--accent)"></div></div>
+<div class="mini mtab" data-id="pl_d" style="grid-area:10/4/13/5;justify-self:center;align-self:start;width:148px;height:84.4px;grid-template-columns:repeat(3,49.33px);grid-template-rows:17.4px 6px repeat(8,7px)"><div class="th">参数</div><div class="th">取值</div><div class="th">依据</div><div class="sk"><div style="width:31px;height:1px"></div></div><div class="sk"><div style="width:22px;height:1px"></div></div><div class="sk"><div style="width:17px;height:1px"></div></div><div class="sk"><div style="width:17px;height:1px"></div></div><div class="sk"><div style="width:24px;height:1px"></div></div><div class="sk"><div style="width:20px;height:1px"></div></div><div class="sk"><div style="width:14px;height:1px"></div></div><div class="sk"><div style="width:19px;height:1px"></div></div><div class="sk"><div style="width:28px;height:1px"></div></div><div class="sk"><div style="width:23px;height:1px"></div></div><div class="sk"><div style="width:16px;height:1px"></div></div><div class="sk"><div style="width:12px;height:1px"></div></div><div class="sk"><div style="width:31px;height:1px"></div></div><div class="sk"><div style="width:22px;height:1px"></div></div><div class="sk"><div style="width:17px;height:1px"></div></div><div class="sk"><div style="width:17px;height:1px"></div></div><div class="sk"><div style="width:24px;height:1px"></div></div><div class="sk"><div style="width:20px;height:1px"></div></div><div class="sk"><div style="width:14px;height:1px"></div></div><div class="sk"><div style="width:19px;height:1px"></div></div><div class="sk"><div style="width:28px;height:1px"></div></div><div class="sk"><div style="width:23px;height:1px"></div></div><div class="sk"><div style="width:16px;height:1px"></div></div><div class="sk"><div style="width:12px;height:1px"></div></div><div class="sk"><div style="width:31px;height:1px"></div></div><div class="sk"><div style="width:22px;height:1px"></div></div><div class="sk"><div style="width:17px;height:1px"></div></div></div>
+<div class="mini msq" data-id="pl_e" style="grid-area:10/6/13/9;justify-self:start;align-self:start;width:136px;height:94px;grid-template-columns:repeat(10,10px);grid-auto-rows:10px;gap:4px"><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--accent)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div></div>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:5/2/6/3;margin-left:87.5px;margin-right:87.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:7/2/10/3;margin-left:87.5px;margin-right:87.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:11/2/12/3;margin-left:87.5px;margin-right:87.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">研究框架</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/5">b<span class="s si">预测与实测（示意）</span></div>
+<div class="tx lv-num al inl c-text" data-id="pc" style="grid-area:2/6/3/9">c<span class="s si">方法对比（示意）</span></div>
+<div class="tx lv-num al inl c-text" data-id="pd" style="grid-area:8/4/9/5">d<span class="s si">参数设置</span></div>
+<div class="tx lv-num al inl c-text" data-id="pe" style="grid-area:8/6/9/9">e<span class="s si">选址方案（示意）</span></div>
+<div class="tx lv-num al vt" data-id="num_c" style="grid-area:4/8/7/9;padding:44px 0px 0px 0px">−18%<span class="s">调度成本</span></div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多目标转单目标（加权和 / ε 约束）（雾蓝灰）</title>
+<!-- 模板画廊 167·多目标转单目标（加权和 / ε 约束）（multiobj-scalarize）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:"Times New Roman", "Noto Serif SC", "Source Han Serif SC", SimSun, "Songti SC", serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 128px 24px 118px 12px 118px 22px 114px 8px;grid-template-rows:8px minmax(17px,auto) 10px minmax(52px,auto) 16px minmax(52px,auto) 16px minmax(52px,auto) 16px minmax(52px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-accent{fill:var(--accent-text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:multiobj-scalarize/mist" data-mh-template="multiobj-scalarize">
+<div class="g">
+<div class="grp" data-id="gL" style="grid-area:4/2/11/3;margin:-8px"></div>
+<div class="n ac" data-id="f1" data-mh-node="true" data-mh-col="c1-1" style="grid-area:4/2/5/3">min 𝑓₁(𝑥)<span class="s">总成本</span></div>
+<div class="n ac" data-id="f2" data-mh-node="true" data-mh-col="c1-1" style="grid-area:6/2/7/3">min 𝑓₂(𝑥)<span class="s">碳排放</span></div>
+<div class="n alt ac" data-id="cons" data-mh-node="true" data-mh-col="c1-1" style="grid-area:8/2/9/3">𝑥 ∈ 𝑋<span class="s">产能、需求约束</span></div>
+<div class="n key ac" data-id="mw" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" style="grid-area:4/4/7/5;justify-self:center;align-self:center;width:118px;height:66px;padding:0">加权和法<span class="s">min 𝑤𝑓₁ + (1 − 𝑤)𝑓₂<br>𝑤 从 0 取到 1</span></div>
+<div class="n ac" data-id="me" data-mh-node="true" data-mh-col="c3-3" style="grid-area:8/4/11/5;justify-self:center;align-self:center;width:118px;height:66px;padding:0">ε 约束法<span class="s">min 𝑓₁，𝑓₂ ≤ 𝜀<br>𝜀 从小到大取</span></div>
+<svg class="mini" data-id="sw" style="grid-area:4/6/7/7;justify-self:start;align-self:start;width:118px;height:120px" width="118" height="120" viewBox="0 0 118 120"><polyline points="8,102.5 109.4,102.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="116,102.5 108.4,106.05 108.4,98.95" style="fill:var(--axis)"/><polyline points="12.5,108 12.5,10.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="12.5,4 16.05,11.6 8.95,11.6" style="fill:var(--axis)"/><polyline points="20,18.4 20.57,21.12 21.09,23.87 21.58,26.63 22.07,29.4 22.57,32.17 23.1,34.91 23.69,37.61 24.36,40.27 25.12,42.87 26,45.4 27.03,48 28.12,50.59 29.29,53.13 30.54,55.63 31.87,58.08 33.27,60.45 34.76,62.73 36.34,64.92 38,67 39.92,69.14 41.95,71.18 44.09,73.12 46.32,74.95 48.63,76.7 51.03,78.35 53.49,79.92 56,81.4 58.43,82.7 60.94,83.92 63.52,85.04 66.17,86.09 68.88,87.06 71.62,87.98 74.4,88.83 77.19,89.64 80,90.4 82.69,91.06 85.42,91.63 88.19,92.12 91,92.57 93.82,92.97 96.66,93.34 99.51,93.71 102.35,94.08 105.19,94.47 108,94.9" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="16,41.3 63,96.2" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><circle cx="38" cy="67" r="4" style="fill:var(--point)"/><text class="skl f-accent" x="70" y="74.2" text-anchor="start">等值线</text><text class="skl f-text2" x="112" y="112" text-anchor="end">𝑓₁</text><text class="skl f-text2" x="18" y="8" text-anchor="start">𝑓₂</text></svg>
+<svg class="mini" data-id="se" style="grid-area:8/6/11/7;justify-self:start;align-self:start;width:118px;height:120px" width="118" height="120" viewBox="0 0 118 120"><polyline points="8,102.5 109.4,102.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="116,102.5 108.4,106.05 108.4,98.95" style="fill:var(--axis)"/><polyline points="12.5,108 12.5,10.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="12.5,4 16.05,11.6 8.95,11.6" style="fill:var(--axis)"/><polyline points="20,18.4 20.57,21.12 21.09,23.87 21.58,26.63 22.07,29.4 22.57,32.17 23.1,34.91 23.69,37.61 24.36,40.27 25.12,42.87 26,45.4 27.03,48 28.12,50.59 29.29,53.13 30.54,55.63 31.87,58.08 33.27,60.45 34.76,62.73 36.34,64.92 38,67 39.92,69.14 41.95,71.18 44.09,73.12 46.32,74.95 48.63,76.7 51.03,78.35 53.49,79.92 56,81.4 58.43,82.7 60.94,83.92 63.52,85.04 66.17,86.09 68.88,87.06 71.62,87.98 74.4,88.83 77.19,89.64 80,90.4 82.69,91.06 85.42,91.63 88.19,92.12 91,92.57 93.82,92.97 96.66,93.34 99.51,93.71 102.35,94.08 105.19,94.47 108,94.9" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="13,60.5 112,60.5" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><circle cx="34" cy="60.5" r="4" style="fill:var(--point)"/><text class="skl f-accent" x="112" y="52" text-anchor="end">𝑓₂ = 𝜀</text><text class="skl f-text2" x="112" y="112" text-anchor="end">𝑓₁</text><text class="skl f-text2" x="18" y="8" text-anchor="start">𝑓₂</text></svg>
+<svg class="mini" data-id="front" style="grid-area:4/8/11/9;justify-self:start;align-self:start;width:114px;height:256px" width="114" height="256" viewBox="0 0 114 256"><polyline points="6,200.5 105.4,200.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="112,200.5 104.4,204.05 104.4,196.95" style="fill:var(--axis)"/><polyline points="10.5,206 10.5,36.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="10.5,30 14.05,37.6 6.95,37.6" style="fill:var(--axis)"/><polyline points="18,46 18.31,48.78 18.59,51.56 18.86,54.35 19.12,57.13 19.4,59.91 19.71,62.69 20.07,65.47 20.5,68.24 21,71 21.57,73.81 22.19,76.63 22.84,79.46 23.55,82.28 24.31,85.09 25.13,87.88 26.01,90.63 26.97,93.34 28,96 29.09,98.6 30.27,101.22 31.52,103.82 32.83,106.4 34.19,108.92 35.6,111.36 37.05,113.71 38.51,115.93 40,118 41.88,120.36 43.82,122.54 45.81,124.56 47.85,126.46 49.92,128.26 52,130 54.36,131.74 56.78,133.27 59.22,134.73 61.64,136.26 64,138 66.09,139.75 68.18,141.59 70.24,143.53 72.25,145.57 74.17,147.72 76,150 77.6,152.32 79.09,154.82 80.5,157.43 81.86,160.11 83.21,162.81 84.58,165.45 86,168 87.39,170.41 88.76,172.86 90.13,175.3 91.53,177.69 92.96,179.97 94.44,182.09 96,184 97.9,185.9 99.89,187.54 101.92,189.02 103.97,190.47 106,192" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><ellipse cx="64" cy="138" rx="20" ry="16" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3"/><circle cx="18" cy="46" r="3.5" style="fill:var(--accent)"/><circle cx="21" cy="71" r="3.5" style="fill:var(--accent)"/><circle cx="28" cy="96" r="3.5" style="fill:var(--accent)"/><circle cx="40" cy="118" r="3.5" style="fill:var(--accent)"/><circle cx="86" cy="168" r="3.5" style="fill:var(--accent)"/><circle cx="96" cy="184" r="3.5" style="fill:var(--accent)"/><circle cx="106" cy="192" r="3.5" style="fill:var(--accent)"/><circle cx="52" cy="130" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="64" cy="138" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><circle cx="76" cy="150" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><text class="skl f-text2" x="112" y="112" text-anchor="end">非凸段</text><text class="skl f-text2" x="110" y="210" text-anchor="end">𝑓₁</text><text class="skl f-text2" x="16" y="34" text-anchor="start">𝑓₂</text><circle cx="6" cy="228" r="3.5" style="fill:var(--accent)"/><text class="skl f-text2" x="14" y="228" text-anchor="start">两种办法都能取到</text><circle cx="6" cy="246" r="3.5" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><text class="skl f-text2" x="14" y="246" text-anchor="start">只有 ε 约束能取到</text></svg>
+<div class="e s-main bt" data-edge="split" style="grid-area:4/3/11/4;align-self:center;height:0;margin-left:8px;margin-right:11.5px"></div>
+<div class="e s-main bl" data-edge="split" style="grid-area:4/3/7/4;align-self:end;height:calc(50% + -25.5px);margin-bottom:26px;margin-left:11.5px;margin-right:11.5px"></div>
+<div class="e s-main bl" data-edge="split" style="grid-area:4/3/11/4;align-self:start;height:calc(50% + -93.5px);margin-top:94px;margin-left:11.5px;margin-right:11.5px"></div>
+<div class="e s-main bt a-r" data-edge="split" style="grid-area:4/3/7/4;align-self:center;height:0;margin-left:11.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="split" style="grid-area:4/3/11/4;align-self:end;height:calc(50% + -93.5px);margin-bottom:94px;margin-left:11.5px;margin-right:11.5px"></div>
+<div class="e s-main bl" data-edge="split" style="grid-area:8/3/11/4;align-self:start;height:calc(50% + -25.5px);margin-top:26px;margin-left:11.5px;margin-right:11.5px"></div>
+<div class="e s-main bt a-r" data-edge="split" style="grid-area:8/3/11/4;align-self:center;height:0;margin-left:11.5px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e_w" style="grid-area:4/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="e_e" style="grid-area:8/5/11/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="merge" style="grid-area:4/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="merge" style="grid-area:4/7/7/8;align-self:end;height:calc(50% + -25.5px);margin-bottom:26px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="merge" style="grid-area:4/7/11/8;align-self:start;height:calc(50% + -93.5px);margin-top:94px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt a-r" data-edge="merge" style="grid-area:4/7/11/8;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="merge" style="grid-area:8/7/11/8;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="merge" style="grid-area:4/7/11/8;align-self:end;height:calc(50% + -93.5px);margin-bottom:94px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="merge" style="grid-area:8/7/11/8;align-self:start;height:calc(50% + -25.5px);margin-top:26px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="tx lv-note ac vm c-text" data-id="pa" style="grid-area:2/2/3/3">原模型</div>
+<div class="tx lv-note ac vm c-text" data-id="pb" style="grid-area:2/4/3/7">两种转成单目标的办法</div>
+<div class="tx lv-note ac vm c-text" data-id="pc" style="grid-area:2/8/3/9">反复求解拼出前沿</div>
+<div class="tx lv-note ac vm" data-id="conf" style="grid-area:10/2/11/3">两个目标此消彼长，<span class="ln">没有同时最好的解</span></div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:12/2/13/9">圆点为该权重或 ε 下求得的解；加权和法取不到前沿的非凸段，此时改用 ε 约束法（示意）</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>案例研究设计（多案例对比—编码—命题）（期刊蓝）</title>
+<!-- 模板画廊 186·案例研究设计（多案例对比—编码—命题）（case-study-design）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 88px 22px 120px 22px 104px 22px 104px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(42px,auto) 8px minmax(42px,auto) 8px minmax(42px,auto) 8px minmax(42px,auto) 24px minmax(19.5px,auto) 6px minmax(18px,auto) 2px minmax(18px,auto) 8px minmax(18px,auto) 2px minmax(18px,auto) 8px minmax(18px,auto) 2px minmax(18px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-minor.a-u-l::after{content:"";position:absolute;width:0;height:0;top:0;left:-4.05px;border-bottom:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:case-study-design/blue" data-mh-template="case-study-design">
+<div class="g">
+<div class="n ac" data-id="rq" data-mh-node="true" data-mh-row="r5-7" style="grid-area:6/2/9/3">研究问题<span class="s">转型为何<br>成败不同</span></div>
+<div class="n al" data-id="cA" data-mh-node="true" data-mh-col="c3-3" style="grid-area:4/4/5/5">案例 A<span class="s">成功组，访谈 9 人</span></div>
+<div class="n al" data-id="cB" data-mh-node="true" data-mh-col="c3-3" style="grid-area:6/4/7/5">案例 B<span class="s">成功组，访谈 8 人</span></div>
+<div class="n al" data-id="cC" data-mh-node="true" data-mh-col="c3-3" style="grid-area:8/4/9/5">案例 C<span class="s">受挫组，访谈 7 人</span></div>
+<div class="n al" data-id="cD" data-mh-node="true" data-mh-col="c3-3" style="grid-area:10/4/11/5">案例 D<span class="s">受挫组，访谈 8 人</span></div>
+<div class="n key ac" data-id="xc" data-mh-node="true" data-mh-focus="true" data-mh-col="c5-5" data-mh-row="r5-7" style="grid-area:6/6/9/7">跨案例比较<span class="s">组内逐项复制<br>组间差别复制</span></div>
+<div class="n out ac" data-id="pp" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-7" style="grid-area:6/8/9/9">理论命题<span class="s">P1 高管推动<br>P2 试错学习<br>P3 外部联结</span></div>
+<div class="n ac" data-id="t1" data-mh-node="true" data-mh-col="c5-5" style="grid-area:14/6/17/7">领导者推动</div>
+<div class="n ac" data-id="t2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r17-19" style="grid-area:18/6/21/7">试错式学习</div>
+<div class="n ac" data-id="t3" data-mh-node="true" data-mh-col="c5-5" style="grid-area:22/6/25/7">外部资源联结</div>
+<div class="n alt ac" data-id="ag" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r17-19" style="grid-area:18/8/21/9">组织数字能力</div>
+<div class="e s-main bt" data-edge="smp" style="grid-area:6/3/9/4;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:4/3/5/4;align-self:end;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:6/3/9/4;align-self:start;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:5/3/6/4;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt a-r" data-edge="smp" style="grid-area:4/3/5/4;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:6/3/7/4;align-self:end;height:calc(50% + -8px);margin-bottom:8.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:6/3/9/4;align-self:start;height:calc(50% + -33px);margin-top:33.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt a-r" data-edge="smp" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:6/3/9/4;align-self:end;height:calc(50% + -33px);margin-bottom:33.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:8/3/9/4;align-self:start;height:calc(50% + -8px);margin-top:8.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt a-r" data-edge="smp" style="grid-area:8/3/9/4;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:6/3/9/4;align-self:end;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:10/3/11/4;align-self:start;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="smp" style="grid-area:9/3/10/4;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt a-r" data-edge="smp" style="grid-area:10/3/11/4;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="cmp" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:4/5/5/6;align-self:end;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:6/5/9/6;align-self:start;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:5/5/6/6;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt a-r" data-edge="cmp" style="grid-area:6/5/9/6;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="cmp" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:6/5/7/6;align-self:end;height:calc(50% + -8px);margin-bottom:8.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:6/5/9/6;align-self:start;height:calc(50% + -33px);margin-top:33.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt" data-edge="cmp" style="grid-area:8/5/9/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:6/5/9/6;align-self:end;height:calc(50% + -33px);margin-bottom:33.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:8/5/9/6;align-self:start;height:calc(50% + -8px);margin-top:8.5px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt" data-edge="cmp" style="grid-area:10/5/11/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:6/5/9/6;align-self:end;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:10/5/11/6;align-self:start;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="cmp" style="grid-area:9/5/10/6;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt a-r" data-edge="e_pp" style="grid-area:6/7/9/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="b1" style="grid-area:14/5/15/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b1" style="grid-area:14/5/15/6;align-self:end;height:calc(50% + -3.5px);margin-bottom:4px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b1" style="grid-area:14/5/17/6;align-self:start;height:calc(50% + -13.5px);margin-top:14px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bt" data-edge="b1" style="grid-area:14/5/17/6;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="b1" style="grid-area:16/5/17/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b1" style="grid-area:14/5/17/6;align-self:end;height:calc(50% + -13.5px);margin-bottom:14px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b1" style="grid-area:16/5/17/6;align-self:start;height:calc(50% + -3.5px);margin-top:4px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bt" data-edge="b2" style="grid-area:18/5/19/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b2" style="grid-area:18/5/19/6;align-self:end;height:calc(50% + -3.5px);margin-bottom:4px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b2" style="grid-area:18/5/21/6;align-self:start;height:calc(50% + -13.5px);margin-top:14px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bt" data-edge="b2" style="grid-area:18/5/21/6;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="b2" style="grid-area:20/5/21/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b2" style="grid-area:18/5/21/6;align-self:end;height:calc(50% + -13.5px);margin-bottom:14px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b2" style="grid-area:20/5/21/6;align-self:start;height:calc(50% + -3.5px);margin-top:4px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bt" data-edge="b3" style="grid-area:22/5/23/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b3" style="grid-area:22/5/23/6;align-self:end;height:calc(50% + -3.5px);margin-bottom:4px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b3" style="grid-area:22/5/25/6;align-self:start;height:calc(50% + -13.5px);margin-top:14px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bt" data-edge="b3" style="grid-area:22/5/25/6;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-dep bt" data-edge="b3" style="grid-area:24/5/25/6;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b3" style="grid-area:22/5/25/6;align-self:end;height:calc(50% + -13.5px);margin-bottom:14px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-dep bl" data-edge="b3" style="grid-area:24/5/25/6;align-self:start;height:calc(50% + -3.5px);margin-top:4px;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt" data-edge="b4" style="grid-area:14/7/17/8;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="b4" style="grid-area:14/7/17/8;align-self:end;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="b4" style="grid-area:18/7/21/8;align-self:start;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="b4" style="grid-area:17/7/18/8;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bt" data-edge="b4" style="grid-area:18/7/21/8;align-self:center;height:0;margin-left:10.5px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="b4" style="grid-area:18/7/21/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="b4" style="grid-area:22/7/25/8;align-self:center;height:0;margin-left:0px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="b4" style="grid-area:18/7/21/8;align-self:end;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="b4" style="grid-area:22/7/25/8;align-self:start;height:calc(50% + 0.5px);margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-main bl" data-edge="b4" style="grid-area:21/7/22/8;margin-left:10.5px;margin-right:10.5px"></div>
+<div class="e s-minor bl a-u-l" data-edge="e_ag" style="grid-area:9/8/18/9;margin-left:51.5px;margin-right:51.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/7">a<span class="s si">多案例设计</span></div>
+<div class="tx lv-note ar vt" data-id="l_smp" style="grid-area:10/2/11/3">理论抽样</div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:12/2/13/7">b<span class="s si">编码数据结构（一阶概念 → 二阶主题 → 聚合维度）</span></div>
+<div class="tx lv-note ar vm" data-id="f1" style="grid-area:14/2/15/5;padding:0px 6px 0px 0px">高管亲自牵头数字化项目</div>
+<div class="tx lv-note ar vm" data-id="f2" style="grid-area:16/2/17/5;padding:0px 6px 0px 0px">设立跨部门数据小组</div>
+<div class="tx lv-note ar vm" data-id="f3" style="grid-area:18/2/19/5;padding:0px 6px 0px 0px">允许试点失败、快速迭代</div>
+<div class="tx lv-note ar vm" data-id="f4" style="grid-area:20/2/21/5;padding:0px 6px 0px 0px">员工轮岗学习新工具</div>
+<div class="tx lv-note ar vm" data-id="f5" style="grid-area:22/2/23/5;padding:0px 6px 0px 0px">与平台企业共建数据接口</div>
+<div class="tx lv-note ar vm" data-id="f6" style="grid-area:24/2/25/5;padding:0px 6px 0px 0px">借助外部顾问补齐技术短板</div>
+<div class="tx lv-note al vm" data-id="l_ag" style="grid-area:10/8/11/9;padding:0px 0px 0px 58px;justify-self:start;align-self:center">支撑</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:26/2/27/9">资料来源为半结构访谈、内部档案和现场观察，相互印证；案例、人数与概念均为示意</div>
+</div>
+</div>
+</body>
+</html>

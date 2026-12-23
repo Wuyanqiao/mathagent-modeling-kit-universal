@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Bootstrap 重抽样与置信区间（墨白）</title>
+<!-- 模板画廊 144·Bootstrap 重抽样与置信区间（bootstrap-ci）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 112px 28px 150px 16px 52px 30px 148px 8px;grid-template-rows:8px minmax(17px,auto) 8px minmax(26px,auto) 6px minmax(26px,auto) 6px minmax(26px,auto) 4px minmax(16px,auto) 4px minmax(26px,auto) 6px minmax(15px,auto) 22px minmax(46px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:bootstrap-ci/ink" data-mh-template="bootstrap-ci">
+<div class="g">
+<div class="n out ac" data-id="ci" data-mh-node="true" style="grid-area:16/4/17/9">区间估计<span class="s">百分位法：取 2.5% 与 97.5% 分位数；BCa 法再校正偏差与偏度</span></div>
+<svg class="mini" data-id="srcs" style="grid-area:6/2/9/3;justify-self:center;align-self:center;width:112px;height:52px" width="112" height="52" viewBox="0 0 112 52"><rect x="6.5" y="4.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="17" y="15" text-anchor="middle">1</text><rect x="32.5" y="4.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="43" y="15" text-anchor="middle">2</text><rect x="58.5" y="4.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="69" y="15" text-anchor="middle">3</text><rect x="84.5" y="4.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="95" y="15" text-anchor="middle">4</text><rect x="6.5" y="30.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="17" y="41" text-anchor="middle">5</text><rect x="32.5" y="30.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="43" y="41" text-anchor="middle">6</text><rect x="58.5" y="30.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="69" y="41" text-anchor="middle">7</text><rect x="84.5" y="30.5" width="21" height="21" style="fill:var(--alt-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="95" y="41" text-anchor="middle">8</text></svg>
+<svg class="mini" data-id="rs1" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:150px;height:26px" width="150" height="26" viewBox="0 0 150 26"><rect x="4" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="11" y="13" text-anchor="middle">3</text><rect x="21.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="29" y="13" text-anchor="middle">1</text><rect x="40" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="47" y="13" text-anchor="middle">3</text><rect x="58" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="65" y="13" text-anchor="middle">7</text><rect x="75.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="83" y="13" text-anchor="middle">5</text><rect x="93.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="101" y="13" text-anchor="middle">8</text><rect x="111.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="119" y="13" text-anchor="middle">2</text><rect x="130" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="137" y="13" text-anchor="middle">7</text></svg>
+<svg class="mini" data-id="rs2" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:150px;height:26px" width="150" height="26" viewBox="0 0 150 26"><rect x="4" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="11" y="13" text-anchor="middle">6</text><rect x="22" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="29" y="13" text-anchor="middle">6</text><rect x="39.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="47" y="13" text-anchor="middle">4</text><rect x="57.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="65" y="13" text-anchor="middle">1</text><rect x="75.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="83" y="13" text-anchor="middle">8</text><rect x="94" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="101" y="13" text-anchor="middle">2</text><rect x="112" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="119" y="13" text-anchor="middle">2</text><rect x="129.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="137" y="13" text-anchor="middle">5</text></svg>
+<svg class="mini" data-id="rs3" style="grid-area:8/4/9/5;justify-self:center;align-self:center;width:150px;height:26px" width="150" height="26" viewBox="0 0 150 26"><rect x="3.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="11" y="13" text-anchor="middle">1</text><rect x="22" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="29" y="13" text-anchor="middle">4</text><rect x="40" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="47" y="13" text-anchor="middle">4</text><rect x="57.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="65" y="13" text-anchor="middle">7</text><rect x="75.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="83" y="13" text-anchor="middle">3</text><rect x="93.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="101" y="13" text-anchor="middle">8</text><rect x="112" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="119" y="13" text-anchor="middle">6</text><rect x="130" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="137" y="13" text-anchor="middle">6</text></svg>
+<svg class="mini" data-id="rsB" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:150px;height:26px" width="150" height="26" viewBox="0 0 150 26"><rect x="3.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="11" y="13" text-anchor="middle">2</text><rect x="21.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="29" y="13" text-anchor="middle">5</text><rect x="40" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="47" y="13" text-anchor="middle">8</text><rect x="58" y="6" width="14" height="14" style="fill:var(--accent-fill);stroke:var(--accent);stroke-width:2"/><text class="skl f-text" x="65" y="13" text-anchor="middle">8</text><rect x="75.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="83" y="13" text-anchor="middle">1</text><rect x="93.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="101" y="13" text-anchor="middle">3</text><rect x="111.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="119" y="13" text-anchor="middle">7</text><rect x="129.5" y="5.5" width="15" height="15" style="fill:var(--node-fill);stroke:var(--node-stroke);stroke-width:1"/><text class="skl f-text" x="137" y="13" text-anchor="middle">4</text></svg>
+<svg class="mini" data-id="hist" style="grid-area:4/8/13/9;justify-self:center;align-self:center;width:148px;height:139px" width="148" height="139" viewBox="0 0 148 139"><polyline points="0,118.5 148,118.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><rect x="4.5" y="113.7" width="8" height="3.8" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="14.5" y="108.9" width="8" height="8.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="24.5" y="100.9" width="8" height="16.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="34.5" y="89.7" width="8" height="27.8" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="44.5" y="75.3" width="8" height="42.2" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="54.5" y="60.9" width="8" height="56.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="64.5" y="48.1" width="8" height="69.4" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="74.5" y="41.7" width="8" height="75.8" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="84.5" y="44.9" width="8" height="72.6" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="94.5" y="57.7" width="8" height="59.8" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="104.5" y="73.7" width="8" height="43.8" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="114.5" y="89.7" width="8" height="27.8" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="124.5" y="102.5" width="8" height="15" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><rect x="134.5" y="110.5" width="8" height="7" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><polyline points="33.5,22 33.5,118" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="123.5,22 123.5,118" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="78.5,16 78.5,118" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="skl f-text" x="78" y="8" text-anchor="middle">原样本估计</text><text class="skl f-text2" x="33" y="130" text-anchor="middle">2.5%</text><text class="skl f-text2" x="123" y="130" text-anchor="middle">97.5%</text></svg>
+<div class="e s-main bt" data-edge="fan" style="grid-area:6/3/9/4;align-self:center;height:0;margin-left:0px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:4/3/5/4;align-self:end;height:calc(50% + 0.5px);margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:6/3/9/4;align-self:start;height:calc(50% + 0.5px);margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:5/3/6/4;margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bt a-r" data-edge="fan" style="grid-area:4/3/5/4;align-self:center;height:0;margin-left:13.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:6/3/7/4;align-self:end;height:calc(50% + -4.5px);margin-bottom:5px;margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:6/3/9/4;align-self:start;height:calc(50% + -20.5px);margin-top:21px;margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bt a-r" data-edge="fan" style="grid-area:6/3/7/4;align-self:center;height:0;margin-left:13.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:6/3/9/4;align-self:end;height:calc(50% + -20.5px);margin-bottom:21px;margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:8/3/9/4;align-self:start;height:calc(50% + -4.5px);margin-top:5px;margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bt a-r" data-edge="fan" style="grid-area:8/3/9/4;align-self:center;height:0;margin-left:13.5px;margin-right:0px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:6/3/9/4;align-self:end;height:calc(50% + 0.5px);margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:12/3/13/4;align-self:start;height:calc(50% + 0.5px);margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bl" data-edge="fan" style="grid-area:9/3/12/4;margin-left:13.5px;margin-right:13.5px"></div>
+<div class="e s-main bt a-r" data-edge="fan" style="grid-area:12/3/13/4;align-self:center;height:0;margin-left:13.5px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a1" style="grid-area:4/5/5/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a2" style="grid-area:6/5/7/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a3" style="grid-area:8/5/9/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="aB" style="grid-area:12/5/13/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="gather" style="grid-area:4/7/5/8;align-self:center;height:0;margin-left:0px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:4/7/5/8;align-self:end;height:calc(50% + 0.5px);margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:4/7/13/8;align-self:start;height:calc(50% + -25.5px);margin-top:26px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bt a-r" data-edge="gather" style="grid-area:4/7/13/8;align-self:center;height:0;margin-left:14.5px;margin-right:0px"></div>
+<div class="e s-main bt" data-edge="gather" style="grid-area:6/7/7/8;align-self:center;height:0;margin-left:0px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:6/7/7/8;align-self:end;height:calc(50% + 0px);margin-bottom:0.5px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:4/7/13/8;align-self:start;height:calc(50% + -57px);margin-top:57.5px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bt" data-edge="gather" style="grid-area:8/7/9/8;align-self:center;height:0;margin-left:0px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:4/7/13/8;align-self:end;height:calc(50% + -66px);margin-bottom:66.5px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:8/7/9/8;align-self:start;height:calc(50% + -9px);margin-top:9.5px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bt" data-edge="gather" style="grid-area:12/7/13/8;align-self:center;height:0;margin-left:0px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:4/7/13/8;align-self:end;height:calc(50% + -25.5px);margin-bottom:26px;margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bl" data-edge="gather" style="grid-area:12/7/13/8;align-self:start;height:calc(50% + 0.5px);margin-left:14.5px;margin-right:14.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e9" style="grid-area:15/8/16/9;margin-left:73.5px;margin-right:73.5px"></div>
+<div class="tx lv-title ac vm" data-id="h1" style="grid-area:2/2/3/3">原始样本</div>
+<div class="tx lv-title ac vm" data-id="h2" style="grid-area:2/4/3/5">有放回抽 𝑛 个</div>
+<div class="tx lv-title ac vm" data-id="h3" style="grid-area:2/6/3/7">统计量</div>
+<div class="tx lv-title ac vm" data-id="h4" style="grid-area:2/8/3/9">𝐵 个统计量的分布</div>
+<div class="tx lv-note ac vm" data-id="sn" style="grid-area:4/2/5/3">𝑛 = 8（示意）</div>
+<div class="tx lv-body ac vm" data-id="dots" style="grid-area:10/4/11/5">⋮</div>
+<div class="tx lv-body ac vm" data-id="t1" style="grid-area:4/6/5/7">0.52</div>
+<div class="tx lv-body ac vm" data-id="t2" style="grid-area:6/6/7/7">0.47</div>
+<div class="tx lv-body ac vm" data-id="t3" style="grid-area:8/6/9/7">0.58</div>
+<div class="tx lv-body ac vm" data-id="tdots" style="grid-area:10/6/11/7">⋮</div>
+<div class="tx lv-body ac vm" data-id="tB" style="grid-area:12/6/13/7">0.49</div>
+<div class="tx lv-note ac vm" data-id="c1" style="grid-area:14/2/15/3">每个编号一条观测</div>
+<div class="tx lv-note ac vm" data-id="c2" style="grid-area:14/4/15/5">粗框为被重复抽到的观测</div>
+<div class="tx lv-note ac vm" data-id="c4" style="grid-area:14/8/15/9">虚线之间为 95% 置信区间</div>
+<div class="tx lv-note ac vm" data-id="rep" style="grid-area:16/2/17/3">重复 𝐵 = 1 000 次<span class="ln">（示意）</span></div>
+</div>
+</div>
+</body>
+</html>

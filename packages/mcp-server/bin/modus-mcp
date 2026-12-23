@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+bin=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
+if [ -z "${MODUS_NODE:-}" ]; then
+  if [ -x "$bin/../../node/bin/node" ]; then
+    MODUS_NODE="$bin/../../node/bin/node"
+  elif [ -x "$bin/../../../MacOS/Modus" ]; then
+    MODUS_NODE="$bin/../../../MacOS/Modus"
+    export ELECTRON_RUN_AS_NODE=1
+  else
+    MODUS_NODE=node
+  fi
+fi
+exec "$MODUS_NODE" "$bin/../dist/cli.js" "$@"

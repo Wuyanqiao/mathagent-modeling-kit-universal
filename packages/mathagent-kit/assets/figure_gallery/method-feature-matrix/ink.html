@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>方法特点对比矩阵（√ / × / ○ 表式）（墨白）</title>
+<!-- 模板画廊 126·方法特点对比矩阵（√ / × / ○ 表式）（method-feature-matrix）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 52px 10px 106px 10px 56px 4px 56px 4px 56px 4px 56px 4px 56px 4px 56px 8px;grid-template-rows:8px minmax(1px,auto) 7px minmax(17px,auto) 10px minmax(24px,auto) 10px minmax(24px,auto) 10px minmax(24px,auto) 4px minmax(24px,auto) 18px minmax(28px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.rule.rh.rd{border-top-style:dashed;border-top-color:var(--dep)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:method-feature-matrix/ink" data-mh-template="method-feature-matrix">
+<div class="g">
+<div class="rule rh" data-id="top" style="grid-area:2/2/3/17"></div>
+<div class="rule rh" data-id="mid" style="grid-area:5/2/6/17"></div>
+<div class="rule rh rd" data-id="s12" style="grid-area:7/2/8/17"></div>
+<div class="rule rh rd" data-id="s23" style="grid-area:9/2/10/17"></div>
+<div class="rule rh" data-id="bot" style="grid-area:15/2/16/17"></div>
+<div class="n key al" data-id="m5" data-mh-node="true" data-mh-focus="true" style="grid-area:14/4/15/5">时空图模型</div>
+<div class="e s-dep bl a-d-l" data-edge="ev" style="grid-area:13/4/14/5;margin-left:52.5px;margin-right:52.5px"></div>
+<div class="tx lv-note al vb" data-id="h_ct" style="grid-area:4/2/5/3">类别</div>
+<div class="tx lv-note al vb" data-id="h_mt" style="grid-area:4/4/5/5">方法</div>
+<div class="tx lv-body ac vb" data-id="h1" style="grid-area:4/6/5/7">非线性</div>
+<div class="tx lv-body ac vb" data-id="h2" style="grid-area:4/8/5/9">多变量</div>
+<div class="tx lv-body ac vb" data-id="h3" style="grid-area:4/10/5/11">长期依赖</div>
+<div class="tx lv-body ac vb" data-id="h4" style="grid-area:4/12/5/13">可解释性</div>
+<div class="tx lv-body ac vb" data-id="h5" style="grid-area:4/14/5/15">小样本</div>
+<div class="tx lv-body ac vb" data-id="h6" style="grid-area:4/16/5/17">实时性</div>
+<div class="tx lv-note al vm" data-id="c1" style="grid-area:6/2/7/3">统计</div>
+<div class="tx lv-note al vm" data-id="c2" style="grid-area:8/2/9/3">机器学习</div>
+<div class="tx lv-note al vm" data-id="c3" style="grid-area:10/2/13/3">深度学习</div>
+<div class="tx lv-note al vm" data-id="c5" style="grid-area:14/2/15/3">本文</div>
+<div class="tx lv-body al vm" data-id="m1" style="grid-area:6/4/7/5">ARIMA [3]</div>
+<div class="tx lv-body al vm" data-id="m2" style="grid-area:8/4/9/5">随机森林 [7]</div>
+<div class="tx lv-body al vm" data-id="m3" style="grid-area:10/4/11/5">LSTM [12]</div>
+<div class="tx lv-body al vm" data-id="m4" style="grid-area:12/4/13/5">Informer [15]</div>
+<div class="tx lv-note al vm" data-id="ev_l" style="grid-area:13/4/14/11;padding:0px 0px 0px 60px">在此基础上加入路网图结构</div>
+<div class="tx lv-title ac vm c-text2" data-id="a11" style="grid-area:6/6/7/7">×</div>
+<div class="tx lv-title ac vm c-text2" data-id="a12" style="grid-area:6/8/7/9">×</div>
+<div class="tx lv-title ac vm c-text2" data-id="a13" style="grid-area:6/10/7/11">×</div>
+<div class="tx lv-title ac vm" data-id="a14" style="grid-area:6/12/7/13">√</div>
+<div class="tx lv-title ac vm" data-id="a15" style="grid-area:6/14/7/15">√</div>
+<div class="tx lv-title ac vm" data-id="a16" style="grid-area:6/16/7/17">√</div>
+<div class="tx lv-title ac vm" data-id="a21" style="grid-area:8/6/9/7">√</div>
+<div class="tx lv-title ac vm" data-id="a22" style="grid-area:8/8/9/9">√</div>
+<div class="tx lv-title ac vm c-text2" data-id="a23" style="grid-area:8/10/9/11">×</div>
+<div class="tx lv-title ac vm c-text2" data-id="a24" style="grid-area:8/12/9/13">○</div>
+<div class="tx lv-title ac vm" data-id="a25" style="grid-area:8/14/9/15">√</div>
+<div class="tx lv-title ac vm" data-id="a26" style="grid-area:8/16/9/17">√</div>
+<div class="tx lv-title ac vm" data-id="a31" style="grid-area:10/6/11/7">√</div>
+<div class="tx lv-title ac vm c-text2" data-id="a32" style="grid-area:10/8/11/9">○</div>
+<div class="tx lv-title ac vm" data-id="a33" style="grid-area:10/10/11/11">√</div>
+<div class="tx lv-title ac vm c-text2" data-id="a34" style="grid-area:10/12/11/13">×</div>
+<div class="tx lv-title ac vm c-text2" data-id="a35" style="grid-area:10/14/11/15">×</div>
+<div class="tx lv-title ac vm c-text2" data-id="a36" style="grid-area:10/16/11/17">○</div>
+<div class="tx lv-title ac vm" data-id="a41" style="grid-area:12/6/13/7">√</div>
+<div class="tx lv-title ac vm" data-id="a42" style="grid-area:12/8/13/9">√</div>
+<div class="tx lv-title ac vm" data-id="a43" style="grid-area:12/10/13/11">√</div>
+<div class="tx lv-title ac vm c-text2" data-id="a44" style="grid-area:12/12/13/13">×</div>
+<div class="tx lv-title ac vm c-text2" data-id="a45" style="grid-area:12/14/13/15">×</div>
+<div class="tx lv-title ac vm c-text2" data-id="a46" style="grid-area:12/16/13/17">×</div>
+<div class="tx lv-title ac vm" data-id="a51" style="grid-area:14/6/15/7">√</div>
+<div class="tx lv-title ac vm" data-id="a52" style="grid-area:14/8/15/9">√</div>
+<div class="tx lv-title ac vm" data-id="a53" style="grid-area:14/10/15/11">√</div>
+<div class="tx lv-title ac vm c-text2" data-id="a54" style="grid-area:14/12/15/13">○</div>
+<div class="tx lv-title ac vm c-text2" data-id="a55" style="grid-area:14/14/15/15">○</div>
+<div class="tx lv-title ac vm" data-id="a56" style="grid-area:14/16/15/17">√</div>
+<div class="tx lv-note ar vm" data-id="foot" style="grid-area:16/2/17/17">√ 支持　○ 部分支持　× 不支持；方括号为参考文献序号，评判依据各文献报告（示意）</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>源网荷储协同结构（墨白）</title>
+<!-- 模板画廊 171·源网荷储协同结构（source-grid-load-storage）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 40px 12px 100px 24px 100px 24px 100px 24px 100px 8px;grid-template-rows:8px minmax(42px,auto) 22px minmax(15px,auto) 4px minmax(42px,auto) 12px minmax(42px,auto) 10px minmax(15px,auto) 0px minmax(8px,auto) 14px minmax(15px,auto) 4px minmax(102px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+.e.s-main.a-u-l::after{content:"";position:absolute;width:0;height:0;top:0;left:-4.05px;border-bottom:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:source-grid-load-storage/ink" data-mh-template="source-grid-load-storage">
+<div class="g">
+<div class="grp" data-id="g1" style="grid-area:4/4/9/5;margin:-8px"></div>
+<div class="grp" data-id="g2" style="grid-area:4/6/9/7;margin:-8px"></div>
+<div class="grp" data-id="g3" style="grid-area:4/8/9/9;margin:-8px"></div>
+<div class="grp" data-id="g4" style="grid-area:4/10/9/11;margin:-8px"></div>
+<div class="n key ac" data-id="ctl" data-mh-node="true" data-mh-focus="true" style="grid-area:2/4/3/11">源网荷储协同优化调度<span class="s">日前计划 → 日内滚动 → 实时修正</span></div>
+<div class="n soft ac" data-id="m1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5">出力调节<span class="s">爬坡、弃电</span></div>
+<div class="n soft ac" data-id="m2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7">网络约束<span class="s">潮流、联络线</span></div>
+<div class="n soft ac" data-id="m3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">需求响应<span class="s">可中断负荷</span></div>
+<div class="n soft ac" data-id="m4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r5-5" style="grid-area:6/10/7/11">充放电策略<span class="s">SOC 20–90%</span></div>
+<div class="n ac" data-id="p1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-7" style="grid-area:8/4/9/5">风电 · 光伏<span class="s">火电调峰</span></div>
+<div class="n alt ac" data-id="p2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7">输配电网<span class="s">10 kV 配网</span></div>
+<div class="n ac" data-id="p3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r7-7" style="grid-area:8/8/9/9">工商业负荷<span class="s">电动汽车充电</span></div>
+<div class="n ac" data-id="p4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r7-7" style="grid-area:8/10/9/11">储能电站<span class="s">2 MW / 4 MWh</span></div>
+<svg class="mini" data-id="cv" style="grid-area:16/4/17/10;justify-self:start;align-self:start;width:372px;height:102px" width="372" height="102" viewBox="0 0 372 102"><polyline points="20.5,86 20.5,8.6" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="20.5,2 24.05,9.6 16.95,9.6" style="fill:var(--axis)"/><polyline points="20,85.5 339.4,85.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><polygon points="346,85.5 338.4,89.05 338.4,81.95" style="fill:var(--axis)"/><polyline points="24,33.6 37,36.8 50,39.1 63,39.9 76,39.1 89,35.2 102,30.5 115,35.2 128,46.9 141,57 154,63.3 167,66.4 180,68 193,66.4 206,61.7 219,52.4 232,39.1 245,21.2 258,10.2 271,7.9 284,11.8 297,18 310,24.3 323,29 336,33.6" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><polyline points="24,35.2 37,36.8 50,37.5 63,37.5 76,36.8 89,35.2 102,33.6 115,35.2 128,39.1 141,43 154,45.3 167,46.1 180,46.1 193,45.3 206,43.8 219,40.7 232,36.8 245,31.3 258,27.4 271,25.8 284,27.4 297,29.7 310,32.1 323,33.6 336,35.2" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline points="30,8.5 46,8.5" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="skl f-text" x="50" y="8.5" text-anchor="start">协同后</text><polyline points="104,8.5 120,8.5" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><text class="skl f-text2" x="124" y="8.5" text-anchor="start">协同前（鸭子曲线）</text><text class="skl f-text2" x="180" y="57" text-anchor="middle">充电</text><text class="skl f-text2" x="271" y="18.5" text-anchor="middle">放电</text><text class="skl f-text2" x="24" y="94" text-anchor="middle">0</text><text class="skl f-text2" x="180" y="94" text-anchor="middle">12</text><text class="skl f-text2" x="336" y="94" text-anchor="middle">24 时</text></svg>
+<div class="e s-minor bl" data-edge="cmd" style="grid-area:3/7/4/8;align-self:start;height:calc(50% + 0.5px);margin-left:11.5px;margin-right:11.5px"></div>
+<div class="e s-minor bt" data-edge="cmd" style="grid-area:3/4/4/8;align-self:center;height:0;margin-left:49.5px;margin-right:11.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="cmd" style="grid-area:3/4/4/5;align-self:end;height:calc(50% + -7.5px);margin-bottom:8px;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-minor bt" data-edge="cmd" style="grid-area:3/6/4/8;align-self:center;height:0;margin-left:49.5px;margin-right:11.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="cmd" style="grid-area:3/6/4/7;align-self:end;height:calc(50% + -7.5px);margin-bottom:8px;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-minor bt" data-edge="cmd" style="grid-area:3/7/4/9;align-self:center;height:0;margin-left:11.5px;margin-right:49.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="cmd" style="grid-area:3/8/4/9;align-self:end;height:calc(50% + -7.5px);margin-bottom:8px;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-minor bt" data-edge="cmd" style="grid-area:3/7/4/11;align-self:center;height:0;margin-left:11.5px;margin-right:49.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="cmd" style="grid-area:3/10/4/11;align-self:end;height:calc(50% + -7.5px);margin-bottom:8px;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="a1" style="grid-area:7/4/8/5;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="a2" style="grid-area:7/6/8/7;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="a3" style="grid-area:7/8/8/9;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="a4" style="grid-area:7/10/8/11;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-main bt a-r" data-edge="f12" style="grid-area:8/5/9/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="f23" style="grid-area:8/7/9/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main br bb rbr" data-edge="f42" style="grid-area:12/10/13/11;align-self:start;height:calc(50% + 0.5px);margin-left:46px;margin-right:49.5px"></div>
+<div class="e s-main bl a-u-l" data-edge="f42" style="grid-area:9/10/12/11;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="e s-main bt" data-edge="f42" style="grid-area:12/6/13/11;align-self:center;height:0;margin-left:54px;margin-right:54px"></div>
+<div class="e s-main bl bb rbl" data-edge="f42" style="grid-area:12/6/13/7;align-self:start;height:calc(50% + 0.5px);margin-left:49.5px;margin-right:46px"></div>
+<div class="e s-main bl a-u-l" data-edge="f42" style="grid-area:9/6/12/7;margin-left:49.5px;margin-right:49.5px"></div>
+<div class="tx lv-note al vm" data-id="t_ctl" style="grid-area:2/2/3/3">调度层</div>
+<div class="tx lv-note al vm" data-id="t_ctr" style="grid-area:6/2/7/3">调控<span class="ln">手段</span></div>
+<div class="tx lv-note al vm" data-id="t_phy" style="grid-area:8/2/9/3">设备层</div>
+<div class="tx lv-note al vm" data-id="h1" style="grid-area:4/4/5/5">源：电源侧</div>
+<div class="tx lv-note al vm" data-id="h2" style="grid-area:4/6/5/7">网：电网侧</div>
+<div class="tx lv-note al vm" data-id="h3" style="grid-area:4/8/5/9">荷：负荷侧</div>
+<div class="tx lv-note al vm" data-id="h4" style="grid-area:4/10/5/11">储：储能侧</div>
+<div class="tx lv-note ac vm" data-id="l_f42" style="grid-area:10/8/11/9">充放电</div>
+<div class="tx lv-note al vm" data-id="h_cv" style="grid-area:14/4/15/7">典型日净负荷（示意）</div>
+<div class="tx lv-num al vm" data-id="pv" style="grid-area:16/10/17/11;padding:0px 0px 0px 2px">0.77 → 0.26<span class="s">峰谷差，标幺值<br>协同前 → 协同后</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:18/2/19/11">实线箭头：功率流；虚线箭头：调度指令；容量与曲线均为示意</div>
+</div>
+</div>
+</body>
+</html>

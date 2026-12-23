@@ -1,0 +1,90 @@
+{
+  "zh/cumcm/simsun.ttc": {
+    "sha256": "05068fa1acae212120dcc7e98c884b174a6eca252a636b4b64030235473ec27e",
+    "filename": "05068fa1acae212120dcc7e98c884b174a6eca252a636b4b64030235473ec27e.ttc"
+  },
+  "zh/huazhong/simsun.ttc": {
+    "sha256": "05068fa1acae212120dcc7e98c884b174a6eca252a636b4b64030235473ec27e",
+    "filename": "05068fa1acae212120dcc7e98c884b174a6eca252a636b4b64030235473ec27e.ttc"
+  },
+  "zh/wuyi/simsun.ttc": {
+    "sha256": "05068fa1acae212120dcc7e98c884b174a6eca252a636b4b64030235473ec27e",
+    "filename": "05068fa1acae212120dcc7e98c884b174a6eca252a636b4b64030235473ec27e.ttc"
+  },
+  "zh/changsanjiao/fonts/UbuntuMono-Bold.ttf": {
+    "sha256": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2",
+    "filename": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2.ttf"
+  },
+  "zh/diangongbei/fonts/UbuntuMono-Bold.ttf": {
+    "sha256": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2",
+    "filename": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2.ttf"
+  },
+  "zh/shuweibei/UbuntuMono-Bold.ttf": {
+    "sha256": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2",
+    "filename": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2.ttf"
+  },
+  "zh/shuweibei/fonts/UbuntuMono-Bold.ttf": {
+    "sha256": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2",
+    "filename": "1130b30719d415917d0d49e5de18750e37d6fbbbe8b7433fd1d84e4423356dd2.ttf"
+  },
+  "zh/changsanjiao/fonts/UbuntuMono-BoldItalic.ttf": {
+    "sha256": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047",
+    "filename": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047.ttf"
+  },
+  "zh/diangongbei/fonts/UbuntuMono-BoldItalic.ttf": {
+    "sha256": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047",
+    "filename": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047.ttf"
+  },
+  "zh/shuweibei/UbuntuMono-BoldItalic.ttf": {
+    "sha256": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047",
+    "filename": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047.ttf"
+  },
+  "zh/shuweibei/fonts/UbuntuMono-BoldItalic.ttf": {
+    "sha256": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047",
+    "filename": "2a1cb3546412e5c797332c9044020bb1c2991a27d1a86698f5cf3bd4ab915047.ttf"
+  },
+  "zh/changsanjiao/fonts/UbuntuMono-Regular.ttf": {
+    "sha256": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a",
+    "filename": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a.ttf"
+  },
+  "zh/diangongbei/fonts/UbuntuMono-Regular.ttf": {
+    "sha256": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a",
+    "filename": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a.ttf"
+  },
+  "zh/shuweibei/UbuntuMono-Regular.ttf": {
+    "sha256": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a",
+    "filename": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a.ttf"
+  },
+  "zh/shuweibei/fonts/UbuntuMono-Regular.ttf": {
+    "sha256": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a",
+    "filename": "3b83b9ca3a1186b4bf8fbcbc8078b360bdb78a77a859f8eeabc9b14fb165da9a.ttf"
+  },
+  "zh/changsanjiao/fonts/UbuntuMono-Italic.ttf": {
+    "sha256": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26",
+    "filename": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26.ttf"
+  },
+  "zh/diangongbei/fonts/UbuntuMono-Italic.ttf": {
+    "sha256": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26",
+    "filename": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26.ttf"
+  },
+  "zh/shuweibei/UbuntuMono-Italic.ttf": {
+    "sha256": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26",
+    "filename": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26.ttf"
+  },
+  "zh/shuweibei/fonts/UbuntuMono-Italic.ttf": {
+    "sha256": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26",
+    "filename": "7644342e94bb717c5cb88e811a9f79ac5a909f1ab8128a0b4e14631b0c0caa26.ttf"
+  },
+  "zh/cumcm/simkai.ttf": {
+    "sha256": "9dd76f7ab430edd091db24c3f18e71410325c1414141aad5fe67947873ffba06",
+    "filename": "9dd76f7ab430edd091db24c3f18e71410325c1414141aad5fe67947873ffba06.ttf"
+  },
+  "zh/huazhong/simkai.ttf": {
+    "sha256": "9dd76f7ab430edd091db24c3f18e71410325c1414141aad5fe67947873ffba06",
+    "filename": "9dd76f7ab430edd091db24c3f18e71410325c1414141aad5fe67947873ffba06.ttf"
+  },
+  "zh/wuyi/simkai.ttf": {
+    "sha256": "9dd76f7ab430edd091db24c3f18e71410325c1414141aad5fe67947873ffba06",
+    "filename": "9dd76f7ab430edd091db24c3f18e71410325c1414141aad5fe67947873ffba06.ttf"
+  }
+}

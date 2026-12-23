@@ -1,0 +1,44 @@
+# JavaScript dependencies and outputs
+node_modules/
+.pnpm-store/
+.cache/
+dist/
+out/
+release/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Word export imports these vendored packages, including their distributions.
+!/packages/mathagent-kit/vendor/tools/docx-cn-engine/node_modules/
+!/packages/mathagent-kit/vendor/tools/docx-cn-engine/node_modules/**/dist/
+
+# Local Python environments and generated artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+.playwright-cli/
+/packages/mathagent-kit/runtime/
+/packages/mathagent-kit/vendor/archive/
+/packages/.sync-kit-*/
+
+# Private configuration and research workspaces
+.env
+.env.*
+!.env.example
+.mh/
+config.toml
+modus.sqlite*
+modus.key*
+modus.secrets*
+*.before-mathagent-*
+*.before-modus-*
+mcp-events.jsonl*
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>状态转移图 / 马尔可夫链（墨白）</title>
+<!-- 模板画廊 27·状态转移图 / 马尔可夫链（markov-states）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 64px 66px 64px 66px 64px 30px 40px 8px 40px 8px 40px 8px;grid-template-rows:8px minmax(42px,auto) 0px minmax(64px,auto) 0px minmax(44px,auto) 6px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:markov-states/ink" data-mh-template="markov-states">
+<div class="g">
+<div class="n ell ac" data-id="q1" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/2/5/3;justify-self:center;align-self:center;width:56px;height:56px;padding:0">畅通</div>
+<div class="n ell ac" data-id="q2" data-mh-node="true" data-mh-row="r3-3" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:56px;height:56px;padding:0">缓行</div>
+<div class="n key ell ac" data-id="q3" data-mh-node="true" data-mh-focus="true" data-mh-row="r3-3" style="grid-area:4/6/5/7;justify-self:center;align-self:center;width:56px;height:56px;padding:0">拥堵</div>
+<div class="mini mbars" data-id="pb1" style="grid-area:4/8/5/9;justify-self:center;align-self:end;width:24px;height:56px;gap:5px"><div style="width:24px;height:53.9px;background:var(--bar-base)"></div></div>
+<div class="mini mbars" data-id="pb2" style="grid-area:4/10/5/11;justify-self:center;align-self:end;width:24px;height:56px;gap:5px"><div style="width:24px;height:38.5px;background:var(--bar-base)"></div></div>
+<div class="mini mbars" data-id="pb3" style="grid-area:4/12/5/13;justify-self:center;align-self:end;width:24px;height:56px;gap:5px"><div style="width:24px;height:17.6px;background:var(--accent)"></div></div>
+<svg class="crv" style="grid-area:1/1/10/14;width:506px;height:187px" width="506" height="187" viewBox="0 0 506 187"><polyline data-edge="l1" points="27.56,56.92 27.06,55.83 26.65,54.71 26.34,53.56 26.13,52.38 26.02,51.2 26.01,50 26.1,48.81 26.3,47.63 26.59,46.48 26.98,45.35 27.47,44.26 28.05,43.21 28.71,42.22 29.46,41.29 30.28,40.43 31.17,39.63 32.13,38.92 33.14,38.29 34.21,37.75 35.32,37.31 36.46,36.96 37.62,36.7 38.81,36.55 40,36.5 41.19,36.55 42.38,36.7 43.54,36.96 44.68,37.31 45.79,37.75 46.86,38.29 47.87,38.92 48.83,39.63 49.72,40.43 50.54,41.29 51.29,42.22 51.95,43.21 52.53,44.26 53.02,45.35 53.41,46.48 53.7,47.63 53.9,48.81 53.76,50.54" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="l1" points="52.44,56.92 50.48,48.85 57.43,50.28" style="fill:var(--line)"/><text class="cl" x="40" y="26.3">0.75</text><polyline data-edge="l2" points="157.56,56.92 157.06,55.83 156.65,54.71 156.34,53.56 156.13,52.38 156.02,51.2 156.01,50 156.1,48.81 156.3,47.63 156.59,46.48 156.98,45.35 157.47,44.26 158.05,43.21 158.71,42.22 159.46,41.29 160.28,40.43 161.17,39.63 162.13,38.92 163.14,38.29 164.21,37.75 165.32,37.31 166.46,36.96 167.62,36.7 168.81,36.55 170,36.5 171.19,36.55 172.38,36.7 173.54,36.96 174.68,37.31 175.79,37.75 176.86,38.29 177.87,38.92 178.83,39.63 179.72,40.43 180.54,41.29 181.29,42.22 181.95,43.21 182.53,44.26 183.02,45.35 183.41,46.48 183.7,47.63 183.9,48.81 183.76,50.54" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="l2" points="182.44,56.92 180.48,48.85 187.43,50.28" style="fill:var(--line)"/><text class="cl" x="170" y="26.3">0.50</text><polyline data-edge="l3" points="287.56,56.92 287.06,55.83 286.65,54.71 286.34,53.56 286.13,52.38 286.02,51.2 286.01,50 286.1,48.81 286.3,47.63 286.59,46.48 286.98,45.35 287.47,44.26 288.05,43.21 288.71,42.22 289.46,41.29 290.28,40.43 291.17,39.63 292.13,38.92 293.14,38.29 294.21,37.75 295.32,37.31 296.46,36.96 297.62,36.7 298.81,36.55 300,36.5 301.19,36.55 302.38,36.7 303.54,36.96 304.68,37.31 305.79,37.75 306.86,38.29 307.87,38.92 308.83,39.63 309.72,40.43 310.54,41.29 311.29,42.22 311.95,43.21 312.53,44.26 313.02,45.35 313.41,46.48 313.7,47.63 313.9,48.81 313.76,50.54" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="l3" points="312.44,56.92 310.48,48.85 317.43,50.28" style="fill:var(--line)"/><text class="cl" x="300" y="26.3">0.55</text><polyline data-edge="a12" points="66.05,71.74 67.87,71.22 69.68,70.73 71.49,70.25 73.3,69.81 75.11,69.38 76.92,68.99 78.73,68.61 80.55,68.26 82.36,67.94 84.17,67.64 85.98,67.37 87.79,67.12 89.6,66.9 91.41,66.7 93.23,66.53 95.04,66.38 96.85,66.25 98.66,66.15 100.47,66.08 102.28,66.03 104.09,66 105.91,66 107.72,66.03 109.53,66.08 111.34,66.15 113.15,66.25 114.96,66.38 116.77,66.53 118.59,66.7 120.4,66.9 122.21,67.12 124.02,67.37 125.83,67.64 127.64,67.94 129.45,68.26 131.27,68.61 133.08,68.99 134.89,69.38 137.57,70.04" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="a12" points="143.95,71.74 135.69,73.21 137.52,66.35" style="fill:var(--line)"/><text class="cl" x="105" y="55.8">0.25</text><polyline data-edge="a21" points="143.95,92.26 142.13,92.78 140.32,93.27 138.51,93.75 136.7,94.19 134.89,94.62 133.08,95.01 131.27,95.39 129.45,95.74 127.64,96.06 125.83,96.36 124.02,96.63 122.21,96.88 120.4,97.1 118.59,97.3 116.77,97.47 114.96,97.62 113.15,97.75 111.34,97.85 109.53,97.92 107.72,97.97 105.91,98 104.09,98 102.28,97.97 100.47,97.92 98.66,97.85 96.85,97.75 95.04,97.62 93.23,97.47 91.41,97.3 89.6,97.1 87.79,96.88 85.98,96.63 84.17,96.36 82.36,96.06 80.55,95.74 78.73,95.39 76.92,95.01 75.11,94.62 72.43,93.96" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="a21" points="66.05,92.26 74.31,90.79 72.48,97.65" style="fill:var(--line)"/><text class="cl" x="105" y="108.2">0.30</text><polyline data-edge="a23" points="196.05,71.74 197.87,71.22 199.68,70.73 201.49,70.25 203.3,69.81 205.11,69.38 206.92,68.99 208.73,68.61 210.55,68.26 212.36,67.94 214.17,67.64 215.98,67.37 217.79,67.12 219.6,66.9 221.41,66.7 223.23,66.53 225.04,66.38 226.85,66.25 228.66,66.15 230.47,66.08 232.28,66.03 234.09,66 235.91,66 237.72,66.03 239.53,66.08 241.34,66.15 243.15,66.25 244.96,66.38 246.77,66.53 248.59,66.7 250.4,66.9 252.21,67.12 254.02,67.37 255.83,67.64 257.64,67.94 259.45,68.26 261.27,68.61 263.08,68.99 264.89,69.38 267.57,70.04" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="a23" points="273.95,71.74 265.69,73.21 267.52,66.35" style="fill:var(--line)"/><text class="cl" x="235" y="55.8">0.20</text><polyline data-edge="a32" points="273.95,92.26 272.13,92.78 270.32,93.27 268.51,93.75 266.7,94.19 264.89,94.62 263.08,95.01 261.27,95.39 259.45,95.74 257.64,96.06 255.83,96.36 254.02,96.63 252.21,96.88 250.4,97.1 248.59,97.3 246.77,97.47 244.96,97.62 243.15,97.75 241.34,97.85 239.53,97.92 237.72,97.97 235.91,98 234.09,98 232.28,97.97 230.47,97.92 228.66,97.85 226.85,97.75 225.04,97.62 223.23,97.47 221.41,97.3 219.6,97.1 217.79,96.88 215.98,96.63 214.17,96.36 212.36,96.06 210.55,95.74 208.73,95.39 206.92,95.01 205.11,94.62 202.43,93.96" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="a32" points="196.05,92.26 204.31,90.79 202.48,97.65" style="fill:var(--line)"/><text class="cl" x="235" y="108.2">0.35</text><polyline data-edge="a31" points="277.7,98.94 275.2,100.64 272.69,102.3 270.19,103.93 267.68,105.51 265.18,107.05 262.67,108.56 260.17,110.02 257.66,111.44 255.16,112.83 252.66,114.17 250.15,115.47 247.65,116.74 245.14,117.96 242.64,119.14 240.13,120.28 237.63,121.39 235.12,122.45 232.62,123.47 230.11,124.45 227.61,125.4 225.1,126.3 222.6,127.16 220.09,127.98 217.59,128.76 215.08,129.51 212.58,130.21 210.08,130.87 207.57,131.49 205.07,132.07 202.56,132.61 200.06,133.11 197.55,133.57 195.05,134 192.54,134.38 190.04,134.72 187.53,135.02 185.03,135.28 182.52,135.5 180.02,135.68 177.51,135.82 175.01,135.92 172.5,135.98 170,136 167.5,135.98 164.99,135.92 162.49,135.82 159.98,135.68 157.48,135.5 154.97,135.28 152.47,135.02 149.96,134.72 147.46,134.38 144.95,134 142.45,133.57 139.94,133.11 137.44,132.61 134.93,132.07 132.43,131.49 129.92,130.87 127.42,130.21 124.92,129.51 122.41,128.76 119.91,127.98 117.4,127.16 114.9,126.3 112.39,125.4 109.89,124.45 107.38,123.47 104.88,122.45 102.37,121.39 99.87,120.28 97.36,119.14 94.86,117.96 92.35,116.74 89.85,115.47 87.34,114.17 84.84,112.83 82.34,111.44 79.83,110.02 77.33,108.56 74.82,107.05 72.32,105.51 69.81,103.93 67.79,102.6" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon data-edge="a31" points="62.3,98.94 70.59,100.2 66.65,106.11" style="fill:var(--line)"/><text class="cl" x="170.08" y="146.3">0.10</text></svg>
+<div class="tx lv-body ac vb" data-id="h_pi" style="grid-area:2/8/3/13;padding:0px 0px 6px 0px">稳态分布 𝜋<span class="s">𝜋𝑃 = 𝜋（示意）</span></div>
+<div class="tx lv-note ac vt" data-id="v1" style="grid-area:6/8/7/9;padding:4px 0px 0px 0px">畅通<span class="s">0.49</span></div>
+<div class="tx lv-note ac vt" data-id="v2" style="grid-area:6/10/7/11;padding:4px 0px 0px 0px">缓行<span class="s">0.35</span></div>
+<div class="tx lv-note ac vt" data-id="v3" style="grid-area:6/12/7/13;padding:4px 0px 0px 0px">拥堵<span class="s">0.16</span></div>
+<div class="tx lv-note ac vm" data-id="f" style="grid-area:8/2/9/13">按平均车速分三种状态（≥ 40、20–40、&lt; 20 km/h），每 15 min 一步；概率为示意</div>
+</div>
+</div>
+</body>
+</html>

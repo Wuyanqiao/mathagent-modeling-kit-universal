@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>问题重述与模型假设图（雾蓝灰）</title>
+<!-- 模板画廊 22·问题重述与模型假设图（problem-restatement）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 122px 16px 124px 16px 112px 16px 126px 8px;grid-template-rows:8px minmax(30px,auto) 14px minmax(44px,auto) 16px minmax(42px,auto) 20px minmax(42px,auto) 20px minmax(42px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:problem-restatement/mist" data-mh-template="problem-restatement">
+<div class="g">
+<div class="rule rh" data-id="rh" style="grid-area:5/2/6/9"></div>
+<div class="rule rh" data-id="r12" style="grid-area:7/2/8/7"></div>
+<div class="rule rh" data-id="r23" style="grid-area:9/2/10/7"></div>
+<div class="n alt ac" data-id="h_cd" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/2/3/3">题目条件</div>
+<div class="n alt ac" data-id="h_as" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/4/3/5">模型假设</div>
+<div class="n alt ac" data-id="h_sy" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/6/3/7">符号与变量</div>
+<div class="n alt ac" data-id="h_sb" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r1-1" style="grid-area:2/8/3/9">子问题</div>
+<div class="n al" data-id="p1" data-mh-node="true" data-mh-col="c7-7" style="grid-area:6/8/7/9">问题一：需求预测<span class="s">未来 24 h 借还量</span></div>
+<div class="n key al" data-id="p2" data-mh-node="true" data-mh-focus="true" data-mh-col="c7-7" style="grid-area:8/8/9/9">问题二：夜间调度<span class="s">车辆再平衡路线</span></div>
+<div class="n al" data-id="p3" data-mh-node="true" data-mh-col="c7-7" style="grid-area:10/8/11/9">问题三：站点扩容<span class="s">新增站点选址</span></div>
+<div class="mini mtab" data-id="tab" style="grid-area:4/2/5/3;justify-self:center;align-self:center;width:122px;height:42.4px;grid-template-columns:repeat(4,30.5px);grid-template-rows:17.4px 6px repeat(2,7px)"><div class="th">站点</div><div class="th">时段</div><div class="th">借车</div><div class="th">还车</div><div class="sk"><div style="width:16px;height:3px"></div></div><div class="sk"><div style="width:11px;height:3px"></div></div><div class="sk"><div style="width:9px;height:3px"></div></div><div class="sk"><div style="width:9px;height:3px"></div></div><div class="sk"><div style="width:13px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:7px;height:3px"></div></div><div class="sk"><div style="width:10px;height:3px"></div></div><div class="sk"><div style="width:14px;height:3px"></div></div><div class="sk"><div style="width:12px;height:3px"></div></div><div class="sk"><div style="width:8px;height:3px"></div></div><div class="sk"><div style="width:6px;height:3px"></div></div></div>
+<div class="e s-main bt a-r" data-edge="a1" style="grid-area:2/3/3/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a2" style="grid-area:2/5/3/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a3" style="grid-area:2/7/3/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bl a-d-l" data-edge="dp1" style="grid-area:7/8/8/9;margin-left:62.5px;margin-right:62.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="dp2" style="grid-area:9/8/10/9;margin-left:62.5px;margin-right:62.5px"></div>
+<div class="tx lv-body al vm" data-id="g_as" style="grid-area:4/4/5/5;padding:0px 0px 0px 8px">H0 站点容量固定<span class="s">不计故障车辆</span></div>
+<div class="tx lv-body al vm" data-id="g_sy" style="grid-area:4/6/5/7;padding:0px 0px 0px 8px">𝑁、𝑇<span class="s">站点数、时段数</span></div>
+<div class="tx lv-note al vm" data-id="g_sb" style="grid-area:4/8/5/9;padding:0px 0px 0px 8px">三问共用：<span class="ln">附件 412 站全年订单</span></div>
+<div class="tx lv-body al vm" data-id="c1" style="grid-area:6/2/7/3;padding:0px 0px 0px 8px">借还记录<span class="s">按小时汇总</span></div>
+<div class="tx lv-body al vm" data-id="s1" style="grid-area:6/4/7/5;padding:0px 0px 0px 8px">H1 需求按周循环<span class="s">节假日单独建模</span></div>
+<div class="tx lv-body al vm" data-id="y1" style="grid-area:6/6/7/7;padding:0px 0px 0px 8px">𝑑：时段需求量<span class="s">待预测（辆）</span></div>
+<div class="tx lv-body al vm" data-id="c2" style="grid-area:8/2/9/3;padding:0px 0px 0px 8px">调度车 3 辆<span class="s">每辆载 20 辆单车</span></div>
+<div class="tx lv-body al vm" data-id="s2" style="grid-area:8/4/9/5;padding:0px 0px 0px 8px">H2 车辆匀速行驶<span class="s">装卸时间计入</span></div>
+<div class="tx lv-body al vm" data-id="y2" style="grid-area:8/6/9/7;padding:0px 0px 0px 8px">𝑥：路段选择<span class="s">0-1 变量</span></div>
+<div class="tx lv-body al vm" data-id="c3" style="grid-area:10/2/11/3;padding:0px 0px 0px 8px">候选点 18 处<span class="s">预算可建 6 处</span></div>
+<div class="tx lv-body al vm" data-id="s3" style="grid-area:10/4/11/5;padding:0px 0px 0px 8px">H3 需求就近满足<span class="s">步行 300 m 以内</span></div>
+<div class="tx lv-body al vm" data-id="y3" style="grid-area:10/6/11/7;padding:0px 0px 0px 8px">𝑦：是否新建<span class="s">0-1 变量</span></div>
+<div class="tx lv-note al vm" data-id="l_dp1" style="grid-area:7/8/8/9;padding:0px 0px 0px 70px">预测需求</div>
+<div class="tx lv-note al vm" data-id="l_dp2" style="grid-area:9/8/10/9;padding:0px 0px 0px 70px">调度成本</div>
+<div class="tx lv-note ar vm" data-id="foot" style="grid-area:12/2/13/9">完整的符号说明见正文表 1；图中数字均为示意</div>
+</div>
+</div>
+</body>
+</html>

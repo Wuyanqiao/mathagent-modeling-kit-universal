@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>蚁群算法（路径构造—信息素更新）（雾蓝灰）</title>
+<!-- 模板画廊 155·蚁群算法（路径构造—信息素更新）（aco-path）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:"Times New Roman", "Noto Serif SC", "Source Han Serif SC", SimSun, "Songti SC", serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 56px 0px 12px 12px 140px 26px 26px 40px 26px 40px 26px 40px 26px 40px 26px 8px;grid-template-rows:8px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(42px,auto) 14px minmax(30px,auto) 16px minmax(32px,auto) 12px minmax(22px,auto) 8px minmax(16px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-loop.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-5.1px;border-left:9.2px solid var(--c);border-top:4.1px solid transparent;border-bottom:4.1px solid transparent}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:aco-path/mist" data-mh-template="aco-path">
+<div class="g">
+<div class="n ac" data-id="n1" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r1-1" style="grid-area:2/6/3/7">初始化<span class="s">𝑚 = 20，信息素 \(τ_{0}\)</span></div>
+<div class="n ac" data-id="n2" data-mh-node="true" data-mh-col="c5-5" style="grid-area:4/6/5/7">构造路径<span class="s">按转移概率逐城选择</span></div>
+<div class="n ac" data-id="n3" data-mh-node="true" data-mh-col="c5-5" style="grid-area:6/6/7/7">计算路径长度 𝐿<span class="s">记录本轮最短路径</span></div>
+<div class="n key ac" data-id="n4" data-mh-node="true" data-mh-focus="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7">更新信息素<span class="s">先挥发再沿路径增强</span></div>
+<div class="n ac" data-id="n5" data-mh-node="true" data-mh-col="c5-5" style="grid-area:10/6/11/7">达到 100 代？</div>
+<div class="n out ac" data-id="out" data-mh-node="true" data-mh-col="c5-5" style="grid-area:12/6/13/7">输出最短路径</div>
+<div class="n ell ac" data-id="ca" data-mh-node="true" data-mh-row="r3-5" style="grid-area:4/8/7/9;justify-self:center;align-self:center;width:24px;height:24px;padding:0">A</div>
+<div class="n ell ac" data-id="cb" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r1-1" style="grid-area:2/10/3/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0">B</div>
+<div class="n ell ac" data-id="cc" data-mh-node="true" data-mh-col="c13-13" data-mh-row="r1-1" style="grid-area:2/14/3/15;justify-self:center;align-self:center;width:24px;height:24px;padding:0">C</div>
+<div class="n ell ac" data-id="cd" data-mh-node="true" data-mh-row="r3-5" style="grid-area:4/16/7/17;justify-self:center;align-self:center;width:24px;height:24px;padding:0">D</div>
+<div class="n ell ac" data-id="ce" data-mh-node="true" data-mh-col="c13-13" data-mh-row="r7-7" style="grid-area:8/14/9/15;justify-self:center;align-self:center;width:24px;height:24px;padding:0">E</div>
+<div class="n ell ac" data-id="cf" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r7-7" style="grid-area:8/10/9/11;justify-self:center;align-self:center;width:24px;height:24px;padding:0">F</div>
+<svg class="mini" data-id="lg" style="grid-area:10/8/13/11;justify-self:start;align-self:start;width:92px;height:78px" width="92" height="78" viewBox="0 0 92 78"><text class="skl f-text" x="0" y="7" text-anchor="start">信息素</text><polyline points="0,28 26,28" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><text class="skl f-text2" x="32" y="28" text-anchor="start">浓</text><polyline points="0,48 26,48" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="32" y="48" text-anchor="start">中</text><polyline points="0,68 26,68" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round"/><text class="skl f-text2" x="32" y="68" text-anchor="start">淡</text></svg>
+<svg class="mini" data-id="prob" style="grid-area:10/12/13/17;justify-self:start;align-self:start;width:158px;height:78px" width="158" height="78" viewBox="0 0 158 78"><text class="skl f-text" x="0" y="7" text-anchor="start">从 A 出发选下一城（示意）</text><polyline points="12.5,16 12.5,76" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="5" y="23" text-anchor="middle">B</text><rect x="13.5" y="18.5" width="89" height="9" style="fill:var(--accent);stroke:var(--accent);stroke-width:1"/><text class="skl f-text2" x="108" y="23" text-anchor="start">0.45</text><text class="skl f-text2" x="5" y="38" text-anchor="middle">F</text><rect x="13.5" y="33.5" width="59" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="78" y="38" text-anchor="start">0.30</text><text class="skl f-text2" x="5" y="53" text-anchor="middle">C</text><rect x="13.5" y="48.5" width="27" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="46" y="53" text-anchor="start">0.14</text><text class="skl f-text2" x="5" y="68" text-anchor="middle">D</text><rect x="13.5" y="63.5" width="13" height="9" style="fill:var(--bar-base);stroke:var(--bar-base-stroke);stroke-width:1"/><text class="skl f-text2" x="32" y="68" text-anchor="start">0.07</text></svg>
+<div class="e s-main bl a-d-l" data-edge="e1" style="grid-area:3/6/4/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e2" style="grid-area:5/6/6/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e3" style="grid-area:7/6/8/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="e4" style="grid-area:9/6/10/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="exit" style="grid-area:11/6/12/7;margin-left:69.5px;margin-right:69.5px"></div>
+<div class="e s-loop bt" data-edge="loop" style="grid-area:10/4/11/6;align-self:center;height:0;margin-left:10px;margin-right:0px"></div>
+<div class="e s-loop bl bt rtl" data-edge="loop" style="grid-area:4/4/5/5;align-self:end;height:calc(50% + 1px);margin-left:5px;margin-right:2px"></div>
+<div class="e s-loop bl bb rbl" data-edge="loop" style="grid-area:10/4/11/5;align-self:start;height:calc(50% + 1px);margin-left:5px;margin-right:2px"></div>
+<div class="e s-loop bl" data-edge="loop" style="grid-area:5/4/10/5;margin-left:5px;margin-right:5px"></div>
+<div class="e s-loop bt a-r" data-edge="loop" style="grid-area:4/4/5/6;align-self:center;height:0;margin-left:10px;margin-right:0px"></div>
+<svg class="crv" style="grid-area:1/1/18/18;width:552px;height:376px" width="552" height="376" viewBox="0 0 552 376"><polyline data-edge="ab" points="274.41,103.56 325.59,38.44" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="bc" points="345,29 453,29" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="cdx" points="472.41,38.44 523.59,103.56" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="de" points="523.59,122.44 472.41,187.56" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="ef" points="453,197 345,197" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="fa" points="325.59,187.56 274.41,122.44" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polyline data-edge="bd" points="344.05,33.69 519.95,108.31" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="cf2" points="457.59,38.44 340.41,187.56" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ac" points="278.05,108.31 453.95,33.69" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round;stroke-dasharray:3 3"/><polyline data-edge="ad" points="279,113 519,113" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round;stroke-dasharray:3 3"/><polyline data-edge="be" points="340.41,38.44 457.59,187.56" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round;stroke-dasharray:3 3"/></svg>
+<div class="tx lv-note ac vm c-accent" data-id="l_loop" style="grid-area:6/2/9/3">否<span class="ln">𝑡 ← 𝑡 + 1</span></div>
+<div class="tx lv-note al vm" data-id="l_exit" style="grid-area:11/6/12/7;padding:0px 0px 0px 76px">是</div>
+<div class="tx lv-body ac vm" data-id="fm_p" style="grid-area:14/2/15/7">\(p_{ij} \propto τ_{ij}^{α} η_{ij}^{β},\ \ η_{ij} = 1 / d_{ij}\)</div>
+<div class="tx lv-body ac vm" data-id="fm_t" style="grid-area:14/8/15/17">\(τ_{ij} \leftarrow (1 - ρ) τ_{ij} + \sum_{k} Q / L_{k}\)</div>
+<div class="tx lv-body ac vm" data-id="cap_a" style="grid-area:16/2/17/7">(a) 求解流程与转移概率</div>
+<div class="tx lv-body ac vm" data-id="cap_b" style="grid-area:16/8/17/17">(b) 城市图与信息素（𝜌 = 0.5，示意）</div>
+</div>
+</div>
+</body>
+</html>

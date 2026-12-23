@@ -1,0 +1,36 @@
+{
+ "id": "fig_arch_shading",
+ "kind": "method",
+ "grammar": "side_by_side",
+ "candidates": [
+  "side_by_side",
+  "hero_callouts",
+  "zoom_inset",
+  "constraint_plane"
+ ],
+ "allow_two_way": true,
+ "intent": "One overhang blocks the high summer sun and admits the low winter sun onto the thermal mass.",
+ "description": "Method figure, two scenes side by side sharing one central element. Left scene \"Summer\" and right scene \"Winter\" are the same side section of a south-facing classroom window with an overhang above it and a floor slab inside. In \"Summer\" a steep sun ray in the accent colour hits the overhang and stops short of the window, with an angle mark labelled \"high sun α_s\". In \"Winter\" a shallow sun ray in the accent colour passes under the overhang, through the window and onto the floor slab, which is filled in the secondary colour and labelled \"thermal mass\"; its angle mark is labelled \"low sun α_w\". Between the two scenes, centered, a small white formula box with a thin light-gray outline, \"d = h / tan α\", with thin arrows to both overhangs; above each overhang a thin dimension line with arrowheads at both ends marks its depth and is labelled \"overhang depth d\". Under each scene a small curve glyph of solar gain over one day labelled \"incident gain\": low and flat under \"Summer\", with a midday bump under \"Winter\". Along the bottom edge, a one-row legend strip: a short accent-colour line followed by \"sun ray\" and a small square in the secondary colour followed by \"heat storage\".",
+ "strings": [
+  "Summer",
+  "Winter",
+  "high sun α_s",
+  "low sun α_w",
+  "thermal mass",
+  "d = h / tan α",
+  "overhang depth d",
+  "incident gain",
+  "sun ray",
+  "heat storage"
+ ],
+ "relations": [
+  "in the \"Summer\" scene the sun ray hits the overhang",
+  "in the \"Winter\" scene the sun ray passes under the overhang and reaches the floor slab labelled \"thermal mass\"",
+  "the scene titled \"Summer\" is on the left and the scene titled \"Winter\" is on the right",
+  "the formula box \"d = h / tan α\" sits between the two scenes"
+ ],
+ "palette": [
+  "#A3434C",
+  "#F7EDEE"
+ ]
+}

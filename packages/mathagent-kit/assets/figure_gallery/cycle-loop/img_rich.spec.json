@@ -1,0 +1,43 @@
+{
+ "id": "fig_flow_q1",
+ "kind": "method",
+ "grammar": "iteration_loop",
+ "candidates": [
+  "iteration_loop",
+  "forward_inverse",
+  "constraint_plane",
+  "decomposition"
+ ],
+ "intent": "Problem 1 samples weekly fan vote shares that reproduce every elimination and keeps the accepted draws as a posterior.",
+ "description": "Method figure for Problem 1, drawn as one closed loop of four step boxes around a small flat illustration of a mirror ball, with the loop arrows running clockwise. The box \"Propose vote shares\" sits at the left of the loop, with a row of small cells in the main colour steps labelled \"weekly shares\" and the formula \"v ~ Dirichlet(α)\". The box \"Combine with judges\" sits at the top of the loop, with the tag \"rank or percent rule\" and a small grid of cells in the main colour steps. The box \"Check elimination\" sits at the right of the loop, with a small flat illustration of a dancing couple and a check mark in the accent colour. The box \"Accept or reject\" sits at the bottom of the loop, with the tag \"Metropolis step\". Four curved solid dark gray arrows, each with its head only at its end and a short label: \"v\" from \"Propose vote shares\" to \"Combine with judges\", \"combined rank\" from \"Combine with judges\" to \"Check elimination\", \"match?\" from \"Check elimination\" to \"Accept or reject\", and \"next draw\" from \"Accept or reject\" back to \"Propose vote shares\". A short arrow from \"Accept or reject\" points right into a small diamond labelled \"converged?\"; one exit arrow leaves the diamond to the right into a box \"Posterior of v\" at the lower right, holding a few offset stacked sheets labelled \"accepted draws\" and a small violin glyph in the highlight colour with a bracket labelled \"credible interval\". A box \"Judge scores, eliminations\" at the upper left, holding a small grid of cells in the main colour steps, feeds a short arrow into \"Combine with judges\".",
+ "strings": [
+  "Propose vote shares",
+  "weekly shares",
+  "v ~ Dirichlet(α)",
+  "Combine with judges",
+  "rank or percent rule",
+  "Check elimination",
+  "Accept or reject",
+  "Metropolis step",
+  "v",
+  "combined rank",
+  "match?",
+  "next draw",
+  "converged?",
+  "Posterior of v",
+  "accepted draws",
+  "credible interval",
+  "Judge scores, eliminations"
+ ],
+ "relations": [
+  "an arrow from \"Propose vote shares\" points to \"Combine with judges\"",
+  "an arrow from \"Combine with judges\" points to \"Check elimination\"",
+  "an arrow from \"Check elimination\" points to \"Accept or reject\"",
+  "an arrow from \"Accept or reject\" points into \"Propose vote shares\"",
+  "an arrow from \"converged?\" points into \"Posterior of v\""
+ ],
+ "palette": [
+  "#A35C43",
+  "#F7F0ED"
+ ]
+}

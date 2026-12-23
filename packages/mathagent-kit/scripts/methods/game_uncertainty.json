@@ -1,0 +1,479 @@
+[
+  {
+    "id": "game_nash",
+    "subdomain": "noncooperative",
+    "name": "纳什均衡博弈 (纯策略/混合策略)",
+    "en": "Nash Equilibrium Game",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "双方竞争",
+      "定价博弈",
+      "监管与合规",
+      "nash",
+      "game theory"
+    ],
+    "baseline_pair": "game_nash",
+    "upgrade_paths": [
+      "game_stackelberg",
+      "game_evolutionary"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "heatmap",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "在共同策略组合下任一方都无法通过单边偏离改善",
+      "applicability": "双方同时选择，各自目标与备选收益可列明",
+      "exclusions": "动态先后信息、合作分配或不完全信息尚未建模",
+      "formula": "u_i(s_i*, s_{-i}*) >= u_i(s_i, s_{-i}*) for all i, s_i",
+      "derivation": "对每个对手行动列全部最优反应，交点为纯均衡。混合时支持内无差异并核外部偏离",
+      "estimation": "按共同情景估双方面对每一策略组合的自身收益，先统一各自偏好方向",
+      "solver": {
+        "tier": "T1",
+        "entry": "finite_decisions.simultaneous",
+        "scope": "双人有限收益表列全纯均衡，二乘二另给混合反应区域代表点"
+      },
+      "selection_validation": "逐方枚举单边变化，检查混合概率、期望收益及未使用策略",
+      "strong_baseline": "占优策略检查与合作总收益界，后者须有可加单位",
+      "diagnostics": "查无纯均衡、多解、退化收益及微小变动导致的切换",
+      "failure_conditions": "未找到纯均衡就声称无均衡，或把总和最大当均衡",
+      "improvement": "引入观察顺序、随机化或收益区间，重查偏离获利",
+      "visualization": "每个格分别标两方最优反应，保留并列与混合切点",
+      "writing": "写清信息结构与均衡选择依据，区分存在性和唯一性",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_nash",
+        "checks": [
+          "tests/test_finite_decisions.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "game_stackelberg",
+    "subdomain": "noncooperative",
+    "name": "Stackelberg 主从博弈",
+    "en": "Stackelberg Leader-Follower Game",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "供应链定价",
+      "政府补贴-企业减排",
+      "平台与商家",
+      "stackelberg",
+      "leader follower"
+    ],
+    "baseline_pair": "game_nash",
+    "upgrade_paths": [
+      "opt_bilevel",
+      "game_evolutionary"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "dumbbell",
+    "diagnostic_refs": [
+      "finite_decisions.simultaneous"
+    ],
+    "knowledge": {
+      "essence": "先行动者预见后行动者的最优反应集合",
+      "applicability": "承诺可信、后行动者能观察且双方收益可列",
+      "exclusions": "同时行动或不可信口头承诺",
+      "formula": "B(x)=argmax_y u₂(x,y)，max_x min_{y∈B(x)} u₁(x,y) 为悲观值",
+      "derivation": "先对每一承诺列出全体跟随最优，再对反应集合分别取最有利和最不利收益",
+      "estimation": "给双方各自动作集、收益尺度和并列响应规则",
+      "solver": {
+        "tier": "T1",
+        "entry": "finite_decisions.commitment",
+        "scope": "有限可观察纯承诺，分别核乐观与悲观反应。不含混合承诺"
+      },
+      "selection_validation": "逐个领导行动枚举响应，与同时行动均衡及承诺失败情景比较",
+      "strong_baseline": "相同两张收益表下的同时行动解",
+      "diagnostics": "检查不可执行威胁、跟随并列和承诺收益区间",
+      "failure_conditions": "改变并列裁决就改推荐却未写明行为依据",
+      "improvement": "用可观察的一致裁决规则或保留最坏保证",
+      "visualization": "按承诺对齐最坏和最好跟随收益，突出最优选择切换",
+      "writing": "报告两种规则下的结果范围，不能把可观察纯行动推广成混合承诺",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_stackelberg",
+        "checks": [
+          "tests/test_finite_decisions.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "game_evolutionary",
+    "subdomain": "evolutionary",
+    "name": "演化博弈与复制动态方程 (ESS)",
+    "en": "Evolutionary Game & Replicator Dynamics",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "三方演化博弈",
+      "政府-企业-公众",
+      "有限理性",
+      "稳定策略ESS",
+      "evolutionary game"
+    ],
+    "baseline_pair": "game_nash",
+    "upgrade_paths": [
+      "mech_ode_fit",
+      "mech_abm"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "line",
+    "diagnostic_refs": [
+      "evolution.turning_points",
+      "evolution.refinement"
+    ],
+    "knowledge": {
+      "essence": "群体策略份额按相对收益增长",
+      "applicability": "反复互动、有可观察策略比例与更新依据",
+      "exclusions": "一次性理性选择或行为变化与收益无联系",
+      "formula": "ẋ=x(1−x)[u_A(x)−u_B(x)]",
+      "derivation": "以该策略收益减去群体平均收益得到份额的相对增长率，乘当前比例得复制动态",
+      "estimation": "用独立观测定收益和更新时间尺度，保留边界初态",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只可查已给复制动态的瞬态，须推收益差、边界稳定与入侵条件"
+      },
+      "selection_validation": "枚举不动点，在两侧扰动，比较不同初始份额与有限群体模拟",
+      "strong_baseline": "固定收益差 Logistic 和静态最优反应",
+      "diagnostics": "查份额守恒、边界、非双曲平衡与时间尺度",
+      "failure_conditions": "将单轨迹趋稳当演化稳定策略的充分证明",
+      "improvement": "加入有依据的探索或有限群体噪声，重查侵入优势",
+      "visualization": "标份额导数、零点、方向与吸引域",
+      "writing": "区分均衡、动态局部稳定和抵抗小比例入侵的条件",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_evolutionary",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "game_shapley",
+    "subdomain": "cooperative",
+    "name": "合作博弈 Shapley 值利益/成本分摊",
+    "en": "Cooperative Game Shapley Value Allocation",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "联盟收益分配",
+      "共同配送成本分摊",
+      "碳配额公平分摊",
+      "shapley",
+      "cooperative game"
+    ],
+    "baseline_pair": "eval_ewm",
+    "upgrade_paths": [
+      "opt_milp"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "waterfall",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "按随机进入顺序的平均边际贡献分配可转移总量",
+      "applicability": "所有子联盟的价值可定义且转移可行",
+      "exclusions": "缺少反事实联盟价值或合作收益不可加减",
+      "formula": "phi_i(v) = sum_{S subset N\\{i}} (|S|!(n-|S|-1)!/n!) [v(S U {i}) - v(S)]",
+      "derivation": "每个前序集合按出现排列数加权。对任一顺序边际和望远镜相消回总量",
+      "estimation": "在同一任务边界下独立求各联盟成本或收益，以空联盟为零点",
+      "solver": {
+        "tier": "T1",
+        "entry": "finite_decisions.shares",
+        "scope": "小规模完整联盟价值表，精确分摊及阻挡联盟核查。收益与成本方向分开"
+      },
+      "selection_validation": "小例全排列对拍，核效率、对称、虚拟参与者和全部联盟约束",
+      "strong_baseline": "等分与独立成本比例，比较最大退盟获利",
+      "diagnostics": "查缺失子集、成本符号、总额差和最严重阻挡联盟",
+      "failure_conditions": "总额闭合但存在联盟能改善，却宣称合作必然稳定",
+      "improvement": "比较核心内可行分配或最小化最大阻挡缺口",
+      "visualization": "显示各进入位次贡献和最强退盟反例",
+      "writing": "说明公平公理与联盟稳定性是不同标准，某分摊不稳不证明核心为空",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_shapley",
+        "checks": [
+          "tests/test_finite_decisions.py"
+        ],
+        "status": "bounded_solver_check",
+        "references": [
+          {
+            "url": "https://courses.grainger.illinois.edu/ece586gt/fa2017/notes_combined.pdf",
+            "title": "ECE 586 Game Theory",
+            "section": "Section 7.3",
+            "page": 113
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "game_auction",
+    "subdomain": "mechanism_design",
+    "name": "拍卖与激励相容机制设计 (VCG / 合约)",
+    "en": "Auction & Mechanism Design (VCG)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "频谱/碳配额拍卖",
+      "激励相容",
+      "防止虚报",
+      "auction",
+      "mechanism design",
+      "vcg"
+    ],
+    "baseline_pair": "game_stackelberg",
+    "upgrade_paths": [
+      "mech_abm"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "heatmap",
+    "diagnostic_refs": [
+      "comparison.constraints"
+    ],
+    "knowledge": {
+      "essence": "用支付规则使个体选择与配置目标协调",
+      "applicability": "类型、估值、外部选择和可行分配有明确含义",
+      "exclusions": "预算硬限制、串谋或不可转移效用破坏拟线性假设",
+      "formula": "x*=argmax_x Σv_i(x)，p_i=max_x Σ_{j≠i}v_j(x)−Σ_{j≠i}v_j(x*)",
+      "derivation": "固定他人报告，代入支付后个体真实效用等于真实联合目标减去与自身报告无关的量",
+      "estimation": "为每种类型给收益、支付单位和无此人时的可行基准",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅可逐情景核约束，需另推分配、支付与偏报检验"
+      },
+      "selection_validation": "在小类型网格逐份报告重算偏报收益，查个体理性与预算",
+      "strong_baseline": "相同可行集下的固定价格和无支付福利最大配置",
+      "diagnostics": "核并列裁决、支付符号、预算缺口与分配近似误差",
+      "failure_conditions": "近似分配直接沿用精确激励证明，或把不亏损等同预算平衡",
+      "improvement": "限制可达配置集合并核最优，另研究预算约束下机制",
+      "visualization": "真实类型与报告类型的收益差，标最大偏报获益",
+      "writing": "列出激励结论依赖的偏好与求解精度，有限枚举限于给定类型集",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_auction",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "game_oat_tornado",
+    "subdomain": "sensitivity",
+    "name": "单因素扰动龙卷风灵敏度分析 (OAT)",
+    "en": "One-At-a-Time Tornado Sensitivity Analysis",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "灵敏度分析",
+      "龙卷风图",
+      "参数扰动±10%",
+      "sensitivity",
+      "tornado",
+      "oat"
+    ],
+    "baseline_pair": "game_oat_tornado",
+    "upgrade_paths": [
+      "game_sobol",
+      "game_bootstrap_mc"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "sensitivity",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "固定其余条件，考察单个输入变化的方向和幅度",
+      "applicability": "有可信基准和各参数独立可行范围",
+      "exclusions": "存在强依赖或交互，却需要全局贡献分解",
+      "formula": "Δ_j^±=f(x_{−j},x_j^±)−f(x)，幅度=max(f⁻,f,f⁺)−min(f⁻,f,f⁺)",
+      "derivation": "取相同基点的两个受控对照，保留符号和中点，避免两端同值掩盖曲率",
+      "estimation": "扰动来自误差或决策区间，零输出改报原单位差",
+      "solver": {
+        "tier": "T1",
+        "entry": "sensitivity_kit.oat_tornado_analysis",
+        "scope": "连续或开关的单因素两端及基点试验，零基准需给绝对变化或端点"
+      },
+      "selection_validation": "缩半和加倍步长，补做最敏感两项的联合扰动",
+      "strong_baseline": "直接局部解析导数与可行边界情景",
+      "diagnostics": "查两侧不对称、零基点、边界越界和非单调",
+      "failure_conditions": "端点与中点均不能代表内部极值，或单项改变不物理",
+      "improvement": "转约束情景和全局方差分解，保留依赖结构",
+      "visualization": "同一基准线给两侧带符号变化，标出中点极值",
+      "writing": "只解释给定基点与扰动范围，不声称普遍重要性",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_oat_tornado",
+        "checks": [
+          "tests/test_units_uncertainty.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "game_sobol",
+    "subdomain": "sensitivity",
+    "name": "Sobol 方差分解全局灵敏度分析 (S1 / ST)",
+    "en": "Sobol Variance-Based Global Sensitivity",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "全局灵敏度",
+      "多参数交互",
+      "非线性敏感性",
+      "sobol",
+      "global sensitivity"
+    ],
+    "baseline_pair": "game_oat_tornado",
+    "upgrade_paths": [
+      "opt_robust"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "dumbbell",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "将输出方差分摊给独立输入的主效应与交互贡献",
+      "applicability": "参数范围可说明且响应方差正并有限",
+      "exclusions": "输入依赖、受联合约束或内在随机性未分离",
+      "formula": "S_i = Var(E[Y|X_i])/Var(Y),  S_Ti = 1 - Var(E[Y|X_{-i}])/Var(Y)",
+      "derivation": "用条件期望的方差度量主效应，固定其余维的条件方差均值给总效应，用交叉矩阵估计",
+      "estimation": "输入逐项定范围和独立依据，预声明基样本量、重复数与种子",
+      "solver": {
+        "tier": "T1",
+        "entry": "sensitivity_kit.sobol_saltelli_indices",
+        "scope": "独立连续均匀输入、确定性标量响应，二次幂基样本，可跨独立扰乱估抽样误差"
+      },
+      "selection_validation": "对加性与乘积函数验解析比例，翻倍样本比较秩和重复误差",
+      "strong_baseline": "同范围单因素扰动与低维直接积分",
+      "diagnostics": "查方差非零、样本收敛、负估计和总效应小于一阶的异常",
+      "failure_conditions": "截断不合理论的估计后掩盖未收敛，或输入强相关",
+      "improvement": "先处理依赖来源，必要时改有条件的贡献定义",
+      "visualization": "一阶与总效应成对展示，注明独立扰乱误差和越界估计",
+      "writing": "总效应之和允许超过一，差额含全部相关交互，不能直接指认某一对",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_sobol",
+        "checks": [
+          "tests/test_units_uncertainty.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "game_bootstrap_mc",
+    "subdomain": "uncertainty",
+    "name": "Bootstrap 与蒙特卡洛置信区间传播",
+    "en": "Bootstrap & Monte Carlo Uncertainty Propagation",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "鲁棒性检验",
+      "误差传播",
+      "非参数置信区间",
+      "极端情景压力测试",
+      "bootstrap",
+      "robustness"
+    ],
+    "baseline_pair": "game_oat_tornado",
+    "upgrade_paths": [
+      "opt_robust",
+      "fc_conformal"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "raincloud",
+    "diagnostic_refs": [
+      "sensitivity_kit.monte_carlo_robustness"
+    ],
+    "knowledge": {
+      "essence": "用重抽样近似统计量的抽样分布",
+      "applicability": "交换单位可辨认，经验样本能代表目标总体",
+      "exclusions": "序列与空间依赖强却逐行重抽，或估样本未及的极端尾部",
+      "formula": "F̂_n=Σ_i δ_{x_i}/n，T*=T(X₁*,…,Xₙ*)，X_i* 同分布取自 F̂_n",
+      "derivation": "将未知分布替为经验分布，对每个重抽数据集完整重算同一统计量",
+      "estimation": "按独立单位定义抽样，记录样本量、统计量、种子、分位约定",
+      "solver": {
+        "tier": "T1",
+        "entry": "resampling.empirical",
+        "scope": "有限经验分布的独立单元重抽，可枚举或模拟。指定输入律传播另见蒙特卡洛"
+      },
+      "selection_validation": "小例枚举所有抽取与模拟分布对拍，核区间对删除单元的敏感性",
+      "strong_baseline": "均值解析方差、留一法与有理论依据的参数模型",
+      "diagnostics": "查有效重抽数、退化样本、重复单位与区间离散台阶",
+      "failure_conditions": "把模拟次数当独立观测量或把参数传播区间当抽样置信区间",
+      "improvement": "有相关性时转块或整组重抽，重新核支撑与覆盖",
+      "visualization": "对照经验重抽与指定分布传播，分别标目标统计量及分位点",
+      "writing": "注明谁被重抽、每次重估哪些步骤和区间所针对的不确定性",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/game_uncertainty.json#game_bootstrap_mc",
+        "checks": [
+          "tests/test_sampling_design.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  }
+]

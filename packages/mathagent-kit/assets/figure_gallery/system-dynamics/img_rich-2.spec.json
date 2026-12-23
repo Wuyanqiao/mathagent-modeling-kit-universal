@@ -1,0 +1,19 @@
+{
+  "id": "fig_framework_feedback",
+  "kind": "method",
+  "grammar": "causal_loop",
+  "candidates": ["causal_loop", "hub_spoke", "network_map"],
+  "palette": ["#4356A3", "#EDEFF7"],
+  "intent": "Show the closed feedback structure of the Juneau model: visitors create pressure, the fee budget is spent back into the stocks, and the stocks feed back into next season's demand.",
+  "description": "Causal-loop diagram in system-dynamics notation, drawn as one connected figure on a white background. Seven rounded variable nodes arranged on a large ring: at the top \"Visitors V_t\" with a tiny flat cruise-ship illustration beside it; clockwise to the right \"Crowding ρ\"; then \"Satisfaction S\" with a tiny row of three small houses beside it; at the bottom \"Environment Q\"; then \"Budget B_t\" drawn in the accent colour; then \"Attractions A\" with a tiny tongue of white ice with blue-gray crevasses ending in a cliff at the water; then \"Demand M_t\" on the upper left. Curved arrows with a sign at the arrow head: \"Demand M_t\" to \"Visitors V_t\" (+); \"Visitors V_t\" to \"Crowding ρ\" (+); \"Crowding ρ\" to \"Satisfaction S\" (−); \"Crowding ρ\" to \"Demand M_t\" (−) as a curved arrow through the centre; \"Visitors V_t\" to \"Environment Q\" (−); \"Visitors V_t\" to \"Budget B_t\" (+); three arrows in the accent colour from \"Budget B_t\" to \"Environment Q\" (+), to \"Satisfaction S\" (+) and to \"Attractions A\" (+); \"Attractions A\" to \"Demand M_t\" (+). Small circular loop markers: \"R\" inside the loop Visitors → Budget → Attractions → Demand, and \"B\" inside the loop Visitors → Crowding → Demand. Outside the ring at the top left, two small slider glyphs in the secondary colour labelled \"Daily cap C\" and \"Fee f\", with one gray arrow from \"Daily cap C\" to \"Visitors V_t\" (−) and one gray arrow from \"Fee f\" to \"Budget B_t\" (+). No other text.",
+  "strings": ["Visitors V_t", "Crowding ρ", "Satisfaction S", "Environment Q", "Budget B_t", "Attractions A", "Demand M_t", "R", "B", "Daily cap C", "Fee f", "+", "−"],
+  "relations": [
+    "an arrow from \"Budget B_t\" points into \"Satisfaction S\"",
+    "an arrow from \"Budget B_t\" points into \"Attractions A\"",
+    "an arrow from \"Visitors V_t\" points into \"Budget B_t\"",
+    "an arrow from \"Crowding ρ\" points into \"Satisfaction S\"",
+    "an arrow from \"Attractions A\" points into \"Demand M_t\"",
+    "an arrow from \"Demand M_t\" points into \"Visitors V_t\"",
+    "the pictogram beside \"Attractions A\" shows a tongue of ice, not a waterfall"
+  ]
+}

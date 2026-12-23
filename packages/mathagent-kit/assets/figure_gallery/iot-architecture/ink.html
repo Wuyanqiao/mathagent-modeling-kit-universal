@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>物联网感知系统架构（感知—传输—平台—应用）（墨白）</title>
+<!-- 模板画廊 149·物联网感知系统架构（感知—传输—平台—应用）（iot-architecture）· 配色：墨白（ink）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#1A1A1A;--accent-fill:#FFFFFF;--accent-text:#1A1A1A;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 46px 10px 86px 8px 86px 8px 86px 8px 86px 22px 90px 8px;grid-template-rows:8px minmax(17px,auto) 8px minmax(42px,auto) 26px minmax(42px,auto) 26px minmax(42px,auto) 26px minmax(42px,auto) 16px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-u-l::after{content:"";position:absolute;width:0;height:0;top:0;left:-4.05px;border-bottom:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-minor.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:iot-architecture/ink" data-mh-template="iot-architecture">
+<div class="g">
+<div class="grp" data-id="gsec" style="grid-area:4/12/11/13;margin:-8px"></div>
+<div class="grp" data-id="g_app" style="grid-area:4/2/5/11;margin:-8px"></div>
+<div class="grp" data-id="g_plat" style="grid-area:6/2/7/11;margin:-8px"></div>
+<div class="grp" data-id="g_net" style="grid-area:8/2/9/11;margin:-8px"></div>
+<div class="grp" data-id="g_sen" style="grid-area:10/2/11/11;margin:-8px"></div>
+<div class="n ac" data-id="a1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r3-3" style="grid-area:4/4/5/5">环境监测<span class="s">实时看板</span></div>
+<div class="n ac" data-id="a2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r3-3" style="grid-area:4/6/5/7">预警推送<span class="s">短信、App</span></div>
+<div class="n ac" data-id="a3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9">远程控制<span class="s">阀门、风机</span></div>
+<div class="n ac" data-id="a4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r3-3" style="grid-area:4/10/5/11">统计报表<span class="s">日报、月报</span></div>
+<div class="n soft ac" data-id="x_app" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r3-3" style="grid-area:4/12/5/13">接口鉴权<span class="s">令牌、限流</span></div>
+<div class="n key ac" data-id="p1" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5">设备接入<span class="s">MQTT 协议</span></div>
+<div class="n ac" data-id="p2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r5-5" style="grid-area:6/6/7/7">时序数据库<span class="s">按秒存储</span></div>
+<div class="n ac" data-id="p3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9">规则引擎<span class="s">阈值告警</span></div>
+<div class="n ac" data-id="p4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r5-5" style="grid-area:6/10/7/11">数据分析<span class="s">预测、诊断</span></div>
+<div class="n soft ac" data-id="x_plat" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r5-5" style="grid-area:6/12/7/13">访问控制<span class="s">按角色授权</span></div>
+<div class="n ac" data-id="n1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-7" style="grid-area:8/4/9/5">LoRa<span class="s">低功耗远距</span></div>
+<div class="n ac" data-id="n2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r7-7" style="grid-area:8/6/9/7">NB-IoT<span class="s">广覆盖</span></div>
+<div class="n ac" data-id="n3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r7-7" style="grid-area:8/8/9/9">4G / 5G<span class="s">高带宽</span></div>
+<div class="n ac" data-id="n4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r7-7" style="grid-area:8/10/9/11">以太网<span class="s">有线回传</span></div>
+<div class="n soft ac" data-id="x_net" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r7-7" style="grid-area:8/12/9/13">传输加密<span class="s">TLS / DTLS</span></div>
+<div class="n ac" data-id="s1" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5">温湿度<span class="s">每分钟采样</span></div>
+<div class="n ac" data-id="s2" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r9-9" style="grid-area:10/6/11/7">颗粒物<span class="s">PM2.5</span></div>
+<div class="n ac" data-id="s3" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r9-9" style="grid-area:10/8/11/9">执行器<span class="s">继电器</span></div>
+<div class="n ac" data-id="s4" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r9-9" style="grid-area:10/10/11/11">边缘网关<span class="s">协议转换</span></div>
+<div class="n soft ac" data-id="x_sen" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r9-9" style="grid-area:10/12/11/13">设备认证<span class="s">一机一密</span></div>
+<div class="e s-dep bl a-u-l" data-edge="u1" style="grid-area:9/4/10/5;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-dep bl a-u-l" data-edge="u2" style="grid-area:7/4/8/5;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-dep bl a-u-l" data-edge="u3" style="grid-area:5/4/6/5;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="d1" style="grid-area:5/8/6/9;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="d2" style="grid-area:7/8/8/9;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="e s-minor bl a-d-l" data-edge="d3" style="grid-area:9/8/10/9;margin-left:42.5px;margin-right:42.5px"></div>
+<div class="tx lv-title ac vm" data-id="hx" style="grid-area:2/12/3/13">安全体系</div>
+<div class="tx lv-title al vm" data-id="n_app" style="grid-area:4/2/5/3">应用层</div>
+<div class="tx lv-title al vm" data-id="n_plat" style="grid-area:6/2/7/3">平台层</div>
+<div class="tx lv-title al vm" data-id="n_net" style="grid-area:8/2/9/3">网络层</div>
+<div class="tx lv-title al vm" data-id="n_sen" style="grid-area:10/2/11/3">感知层</div>
+<div class="tx lv-note ac vm" data-id="ft" style="grid-area:12/2/13/13">左列浅灰线：监测数据自下而上；中列虚线：控制指令自上而下；器件与参数均为示意</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>UML 用例图（期刊蓝）</title>
+<!-- 模板画廊 87·UML 用例图（use-case-diagram）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 56px 36px 108px 16px 96px 16px 108px 36px 56px 8px;grid-template-rows:8px minmax(17px,auto) 8px minmax(30px,auto) 22px minmax(30px,auto) 22px minmax(30px,auto) 22px minmax(30px,auto) 22px minmax(30px,auto) 14px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:use-case-diagram/blue" data-mh-template="use-case-diagram">
+<div class="g">
+<div class="grp" data-id="sys" style="grid-area:2/4/13/9;margin:-8px"></div>
+<div class="n ell ac" data-id="login" data-mh-node="true" style="grid-area:8/6/9/7;justify-self:center;align-self:center;width:96px;height:30px;padding:0">登录</div>
+<div class="n ell ac" data-id="query" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r9-9" style="grid-area:10/4/11/5;justify-self:center;align-self:center;width:104px;height:30px;padding:0">查询图书</div>
+<div class="n key ell ac" data-id="borrow" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" data-mh-row="r5-5" style="grid-area:6/4/7/5;justify-self:center;align-self:center;width:104px;height:30px;padding:0">借阅图书</div>
+<div class="n ell ac" data-id="renew" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r3-3" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:104px;height:30px;padding:0">续借图书</div>
+<div class="n ell ac" data-id="reserve" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r11-11" style="grid-area:12/4/13/5;justify-self:center;align-self:center;width:104px;height:30px;padding:0">预约图书</div>
+<div class="n ell ac" data-id="books" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-3" style="grid-area:4/8/5/9;justify-self:center;align-self:center;width:104px;height:30px;padding:0">管理图书</div>
+<div class="n ell ac" data-id="readers" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r5-5" style="grid-area:6/8/7/9;justify-self:center;align-self:center;width:104px;height:30px;padding:0">管理读者</div>
+<div class="n ell ac" data-id="giveback" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r9-9" style="grid-area:10/8/11/9;justify-self:center;align-self:center;width:104px;height:30px;padding:0">办理还书</div>
+<div class="n ell ac" data-id="fine" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r11-11" style="grid-area:12/8/13/9;justify-self:center;align-self:center;width:104px;height:30px;padding:0">收取罚金</div>
+<svg class="mini" data-id="reader" style="grid-area:6/2/11/3;justify-self:center;align-self:center;width:24px;height:44px" width="24" height="44" viewBox="0 0 24 44"><polyline points="12,13 12,29" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="1,19 23,19" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="12,29 3,43" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="12,29 21,43" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="12" cy="7" r="6" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/></svg>
+<svg class="mini" data-id="admin" style="grid-area:6/10/11/11;justify-self:center;align-self:center;width:24px;height:44px" width="24" height="44" viewBox="0 0 24 44"><polyline points="12,13 12,29" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="1,19 23,19" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="12,29 3,43" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="12,29 21,43" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="12" cy="7" r="6" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/></svg>
+<svg class="crv" style="grid-area:1/1/16/12;width:544px;height:308px" width="544" height="308" viewBox="0 0 544 308"><polyline data-edge="ra0" points="48,152 224,152" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ra1" points="48,157.29 125.52,191.45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ra2" points="48,146.71 125.52,112.55" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ra3" points="48,141.42 137.83,62.26" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ra4" points="48,162.58 137.83,241.74" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ad0" points="496,152 320,152" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ad1" points="496,141.42 406.17,62.26" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ad2" points="496,146.71 418.48,112.55" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ad3" points="496,157.29 418.48,191.45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="ad4" points="496,162.58 406.17,241.74" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline data-edge="inc" points="182.48,112.55 238.19,137.1" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round;stroke-dasharray:3 3"/><polygon data-edge="inc" points="244.23,139.76 235.85,139.95 238.71,133.45" style="fill:var(--line2)"/><polyline data-edge="ext1" points="154,63 154,78.4" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round;stroke-dasharray:3 3"/><polygon data-edge="ext1" points="154,85 150.45,77.4 157.55,77.4" style="fill:var(--line2)"/><text class="cl" x="183.94" y="74">«extend»</text><polyline data-edge="ext2" points="390,241 390,225.6" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round;stroke-dasharray:3 3"/><polygon data-edge="ext2" points="390,219 393.55,226.6 386.45,226.6" style="fill:var(--line2)"/><text class="cl" x="360.06" y="230">«extend»</text></svg>
+<div class="tx lv-note al inl c-text" data-id="sysn" style="grid-area:2/4/3/9">图书管理系统<span class="s si">系统边界</span></div>
+<div class="tx lv-body ac vt" data-id="readern" style="grid-area:10/2/11/3;justify-self:center;align-self:start">读者</div>
+<div class="tx lv-body ac vt" data-id="adminn" style="grid-area:10/10/11/11;justify-self:center;align-self:start">管理员</div>
+<div class="tx lv-note al vm" data-id="incl" style="grid-area:7/6/8/7;padding:0px 0px 0px 14px;justify-self:start;align-self:center">«include»</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:14/2/15/11">注：实线连接参与者与可执行的用例；虚线箭头指向被包含或被扩展的用例</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,361 @@
+[
+  {
+    "presets": [
+      "apmcm",
+      "apmcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "rules",
+    "source": "https://m.saikr.com/contest/notice_detail/50844",
+    "locator": "Essay format and submission specifications pp.1–2",
+    "clauses": {
+      "body_page_limit": 25,
+      "summary_max_pages": 1,
+      "require_toc": true,
+      "forbid_identity": true,
+      "exclude_cover_in_electronic_pdf": true,
+      "require_source_code_in_appendix": true,
+      "forbid_header": false,
+      "header": "problem_team_page",
+      "font_pt": [
+        11,
+        12
+      ],
+      "support": "if_requested",
+      "control_sheet": true,
+      "filename": "{problem}{team}.pdf",
+      "typography": "英文稿。第一页摘要，第二页目录，页眉含题号、队号和页码。附录列软件及全部自编代码，附录不限页。",
+      "deliverables": [
+        "匿名论文 PDF",
+        "单独签名控制页 PDF/JPG",
+        "按题面决定是否另交支撑包"
+      ]
+    }
+  },
+  {
+    "presets": [
+      "apmcm",
+      "apmcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "notice",
+    "source": "https://m.saikr.com/contest/notice_detail/50843",
+    "locator": "参赛纪律和论文提交方式说明 1.2、3",
+    "clauses": {
+      "team_format": "apmcm263#####"
+    }
+  },
+  {
+    "presets": [
+      "apmcm",
+      "apmcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "notice",
+    "source": "https://m.saikr.com/contest/notice_detail/50212",
+    "locator": "AI 规定 2、5–8",
+    "clauses": {
+      "independence": "team_independent",
+      "ai_disclosure": "separate_if_used",
+      "ai_detail": "AI工具使用详情.pdf",
+      "inline_ai": true
+    }
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2025,
+    "language": "en",
+    "kind": "guide",
+    "source": "https://www.contest.comap.com/undergraduate/contests/mcm/flyer/MCM-ICM_Tips.pdf",
+    "locator": "V20240912 pp.5–7，辅助指南，未核当届完整 AI 政策",
+    "clauses": {
+      "total_page_limit": 25,
+      "max_pdf_mb": 20,
+      "strict_size": true,
+      "summary_max_pages": 1,
+      "forbid_identity": true,
+      "header": "team_page",
+      "filename": "{team}.pdf",
+      "paper_size": [
+        "Letter",
+        "A4"
+      ],
+      "min_font_pt": 12,
+      "ai_disclosure": "required_exempt_from_page_limit",
+      "inline_ai": true,
+      "support": "pdf_only",
+      "typography": "英文，摘要第一页，页顶队号和页码。AI 报告在同一文件最后独立计页。目录和指定文种按题面。",
+      "deliverables": [
+        "以队号命名的单份 PDF"
+      ]
+    }
+  },
+  {
+    "presets": [
+      "cumcm",
+      "cumcm-docx"
+    ],
+    "year": 2026,
+    "language": "zh",
+    "kind": "rules",
+    "source": "https://www.mcm.edu.cn/html_cn/node/4cd596519c9eb9fbd866398f6df0caa3.html",
+    "locator": "2026 修订 1–11 条，电子稿",
+    "clauses": {
+      "body_page_limit": 30,
+      "body_start": 2,
+      "summary_max_pages": 1,
+      "require_toc": false,
+      "forbid_toc": true,
+      "forbid_identity": true,
+      "exclude_cover_in_electronic_pdf": true,
+      "require_source_code_in_appendix": true,
+      "paper_size": [
+        "A4"
+      ],
+      "margin_mm": 25,
+      "footer": "center_page",
+      "max_pdf_mb": 20,
+      "max_support_mb": 20,
+      "typography": "电子稿从摘要连续计页，页码位于页脚中部，不带承诺书及编号页，不设目录。附录列文件清单和完整程序，无程序需说明。",
+      "deliverables": [
+        "电子论文 PDF 或 Word",
+        "适用时提供支撑材料 RAR 或 ZIP"
+      ]
+    }
+  },
+  {
+    "presets": [
+      "cumcm",
+      "cumcm-docx"
+    ],
+    "year": 2026,
+    "language": "zh",
+    "kind": "notice",
+    "source": "https://www.mcm.edu.cn/html_cn/node/fef94648f2836ab6cc81586f4c38512b.html",
+    "locator": "2026 试行 2–6 条，9 月 1 日生效",
+    "clauses": {
+      "independence": "team_led_manual_checks",
+      "ai_disclosure": "before_references",
+      "ai_detail": "AI工具使用详情.pdf",
+      "ai_in_support": true
+    }
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "rules",
+    "source": "https://contest.comap.com/undergraduate/contests/mcm/flyer/Contest_AI_Policy.pdf",
+    "locator": "v102025 pp.1–2, Guidance for teams and citation directions. 2026 A–F point to this policy.",
+    "clauses": {
+      "inline_ai": true,
+      "ai_disclosure": "report_end_if_used",
+      "total_page_limit": 25,
+      "independence": "team_independent",
+      "support": "pdf_only",
+      "typography": "正文、指定文种、附录与参考文献共计至多25页。使用AI时，在同一PDF最后另附报告，报告不计入限额。正文标明使用位置并列入参考文献。"
+    }
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "problem",
+    "source": "https://contest.comap.com/undergraduate/contests/mcm/contests/2026/problems/2026_MCM_Problem_A.pdf",
+    "locator": "pp.2–3 PDF submission list and note",
+    "clauses": {
+      "summary_max_pages": 1,
+      "require_toc": true,
+      "documents": [],
+      "total_page_limit": 25,
+      "ai_disclosure": "report_end_if_used",
+      "deliverables": [
+        "English solution PDF with Summary Sheet, contents, references and any requested document"
+      ]
+    },
+    "problem": "A"
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "problem",
+    "source": "https://contest.comap.com/undergraduate/contests/mcm/contests/2026/problems/2026_MCM_Problem_B.pdf",
+    "locator": "pp.2–3 PDF submission list and note",
+    "clauses": {
+      "summary_max_pages": 1,
+      "require_toc": true,
+      "documents": [
+        "one-page letter"
+      ],
+      "total_page_limit": 25,
+      "ai_disclosure": "report_end_if_used",
+      "deliverables": [
+        "English solution PDF with Summary Sheet, contents, references and any requested document"
+      ]
+    },
+    "problem": "B"
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "problem",
+    "source": "https://contest.comap.com/undergraduate/contests/mcm/contests/2026/problems/2026_MCM_Problem_C.pdf",
+    "locator": "p.3 PDF submission list and note",
+    "clauses": {
+      "summary_max_pages": 1,
+      "require_toc": true,
+      "documents": [
+        "one- to two-page memo"
+      ],
+      "total_page_limit": 25,
+      "ai_disclosure": "report_end_if_used",
+      "deliverables": [
+        "English solution PDF with Summary Sheet, contents, references and any requested document"
+      ]
+    },
+    "problem": "C"
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "problem",
+    "source": "https://contest.comap.com/undergraduate/contests/mcm/contests/2026/problems/2026_ICM_Problem_D.pdf",
+    "locator": "p.4 PDF submission list and note",
+    "clauses": {
+      "summary_max_pages": 1,
+      "require_toc": true,
+      "documents": [
+        "one- to two-page letter"
+      ],
+      "total_page_limit": 25,
+      "ai_disclosure": "report_end_if_used",
+      "deliverables": [
+        "English solution PDF with Summary Sheet, contents, references and any requested document"
+      ]
+    },
+    "problem": "D"
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "problem",
+    "source": "https://contest.comap.com/undergraduate/contests/mcm/contests/2026/problems/2026_ICM_Problem_E.pdf",
+    "locator": "pp.2–3 PDF submission list and note",
+    "clauses": {
+      "summary_max_pages": 1,
+      "require_toc": true,
+      "documents": [
+        "one- to two-page letter"
+      ],
+      "total_page_limit": 25,
+      "ai_disclosure": "report_end_if_used",
+      "deliverables": [
+        "English solution PDF with Summary Sheet, contents, references and any requested document"
+      ]
+    },
+    "problem": "E"
+  },
+  {
+    "presets": [
+      "mcm",
+      "mcm-docx"
+    ],
+    "year": 2026,
+    "language": "en",
+    "kind": "problem",
+    "source": "https://contest.comap.com/undergraduate/contests/mcm/contests/2026/problems/2026_ICM_Problem_F.pdf",
+    "locator": "p.2 PDF submission list and note",
+    "clauses": {
+      "summary_max_pages": 1,
+      "require_toc": true,
+      "documents": [],
+      "total_page_limit": 25,
+      "ai_disclosure": "report_end_if_used",
+      "deliverables": [
+        "English solution PDF with Summary Sheet, contents, references and any requested document"
+      ]
+    },
+    "problem": "F"
+  },
+  {
+    "presets": [
+      "huawei",
+      "huawei-docx"
+    ],
+    "year": 2026,
+    "language": "zh",
+    "kind": "rules",
+    "source": "https://cpipc.acge.org.cn/sysFile/downFile.do?fileId=97a93e3a9e074738aea95eea986508f2",
+    "locator": "2026-09-16 开赛公告附件2 论文格式规范",
+    "clauses": {
+      "forbid_identity": true,
+      "forbid_header": true,
+      "footer": "center_number_from_summary",
+      "typography": "从摘要起页脚居中连续编号。题目三号、一级标题四号，均黑体居中。其他汉字小四宋体单倍行距。摘要一般至多两页。按引文出现次序编号，书籍写明页码。"
+    }
+  },
+  {
+    "presets": [
+      "huawei",
+      "huawei-docx"
+    ],
+    "year": 2026,
+    "language": "zh",
+    "kind": "notice",
+    "source": "https://cpipc.acge.org.cn/cw/contestNews/detail/4/2c90801ca06f016101a0a47e06b77d9b?page=1",
+    "locator": "2026-09-16 开赛公告 论文要求、提交、竞赛纪律",
+    "clauses": {
+      "filename": "{problem}{team}.pdf",
+      "max_support_mb": 50,
+      "support": "conditional",
+      "independence": "team_independent",
+      "deliverables": [
+        "按试题编号和队伍编号命名的匿名PDF",
+        "定稿后登记校验码，按题面或论文所述另交附件，不可在线查重"
+      ]
+    }
+  },
+  {
+    "presets": [
+      "huawei",
+      "huawei-docx"
+    ],
+    "year": 2026,
+    "language": "zh",
+    "kind": "rules",
+    "source": "https://cpipc.acge.org.cn/sysFile/downFile.do?fileId=4fc024f7a1504abb87fc056440c64a28",
+    "locator": "2026-09-16 开赛公告附件4 第1至6条",
+    "clauses": {
+      "ai_disclosure": "attribute_at_use",
+      "inline_ai": true
+    }
+  }
+]

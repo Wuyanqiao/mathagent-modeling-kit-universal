@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>材料制备 / 合成工艺流程（期刊蓝）</title>
+<!-- 模板画廊 68·材料制备 / 合成工艺流程（synthesis-route）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 60px 19px 60px 19px 60px 19px 60px 19px 60px 19px 60px 19px 60px 8px;grid-template-rows:8px minmax(43.5px,auto) 6px minmax(44px,auto) 4px minmax(33px,auto) 24px minmax(42px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-dep.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+.e.s-main.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-4.05px;border-left:7.6px solid var(--c);border-top:3.55px solid transparent;border-bottom:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:synthesis-route/blue" data-mh-template="synthesis-route">
+<div class="g">
+<div class="grp" data-id="gc" style="grid-area:8/6/9/15;margin:-8px"></div>
+<div class="n ac" data-id="p1" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/2/3/3">前驱体<span class="ln">溶液</span></div>
+<div class="n ac" data-id="p2" data-mh-node="true" data-mh-row="r1-1" style="grid-area:2/4/3/5">搅拌<span class="ln">混合</span></div>
+<div class="n key ac" data-id="p3" data-mh-node="true" data-mh-focus="true" data-mh-row="r1-1" style="grid-area:2/6/3/7">水热<span class="ln">反应</span></div>
+<div class="n ac" data-id="p4" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r1-1" style="grid-area:2/8/3/9">离心<span class="ln">洗涤</span></div>
+<div class="n ac" data-id="p5" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r1-1" style="grid-area:2/10/3/11">真空<span class="ln">干燥</span></div>
+<div class="n ac" data-id="p6" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r1-1" style="grid-area:2/12/3/13">高温<span class="ln">煅烧</span></div>
+<div class="n out ac" data-id="p7" data-mh-node="true" data-mh-col="c13-13" data-mh-row="r1-1" style="grid-area:2/14/3/15">ZnO<span class="ln">纳米片</span></div>
+<div class="n ac" data-id="x1" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r7-7" style="grid-area:8/8/9/9">XRD<span class="s">晶相</span></div>
+<div class="n ac" data-id="x2" data-mh-node="true" data-mh-col="c9-9" data-mh-row="r7-7" style="grid-area:8/10/9/11">SEM<span class="s">形貌</span></div>
+<div class="n ac" data-id="x3" data-mh-node="true" data-mh-col="c11-11" data-mh-row="r7-7" style="grid-area:8/12/9/13">TEM<span class="s">微结构</span></div>
+<div class="n ac" data-id="x4" data-mh-node="true" data-mh-col="c13-13" data-mh-row="r7-7" style="grid-area:8/14/9/15">BET<span class="s">孔结构</span></div>
+<svg class="mini" data-id="v1" style="grid-area:4/2/5/3;justify-self:center;align-self:center;width:56px;height:44px" width="56" height="44" viewBox="0 0 56 44"><rect x="13" y="20" width="30" height="19" style="fill:var(--alt-fill)"/><polyline points="13,20 43,20" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="10,4 12,6 12,40 44,40 44,6 46,4" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="v2" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:56px;height:44px" width="56" height="44" viewBox="0 0 56 44"><rect x="13" y="16" width="30" height="23" style="fill:var(--alt-fill)"/><polyline points="13,16 43,16" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="10,4 12,6 12,40 44,40 44,6 46,4" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><rect x="22" y="34" width="12" height="3" style="fill:var(--line)"/><polyline points="21.9,27.2 21.5,24.8 22.1,22.4 23.5,20.3 25.6,19 28,18.5 30.4,19 32.5,20.3 33.9,22.4 34.5,24.8 35.19,20.69" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="34.1,27.2 31.85,19.12 38.85,20.29" style="fill:var(--line)"/></svg>
+<svg class="mini" data-id="v3" style="grid-area:4/6/5/7;justify-self:center;align-self:center;width:56px;height:44px" width="56" height="44" viewBox="0 0 56 44"><rect x="15.5" y="9.5" width="25" height="32" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><rect x="12.5" y="4.5" width="31" height="5" style="fill:var(--out-fill);stroke:var(--line);stroke-width:1"/><rect x="19.5" y="13.5" width="17" height="24" style="fill:var(--alt-fill);stroke:var(--line2);stroke-width:1"/><polyline points="19,22 37,22" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="v4" style="grid-area:4/8/5/9;justify-self:center;align-self:center;width:56px;height:44px" width="56" height="44" viewBox="0 0 56 44"><rect x="19.5" y="2.5" width="17" height="4" style="fill:var(--out-fill);stroke:var(--line);stroke-width:1"/><polyline points="21,16 35,16" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/><polyline points="21,7 21,30 28,40 35,30 35,7" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><circle cx="28" cy="35" r="2.5" style="fill:var(--line)"/></svg>
+<svg class="mini" data-id="v5" style="grid-area:4/10/5/11;justify-self:center;align-self:center;width:56px;height:44px" width="56" height="44" viewBox="0 0 56 44"><rect x="8.5" y="6.5" width="39" height="31" style="fill:var(--node-fill);stroke:var(--line);stroke-width:1"/><rect x="12.5" y="10.5" width="23" height="23" style="fill:var(--alt-fill);stroke:var(--line2);stroke-width:1"/><circle cx="42" cy="14" r="2" style="fill:var(--line)"/><circle cx="42" cy="22" r="2" style="fill:var(--line)"/><polyline points="15,28 33,28" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="12,38 12,42" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="44,38 44,42" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="v6" style="grid-area:4/12/5/13;justify-self:center;align-self:center;width:56px;height:44px" width="56" height="44" viewBox="0 0 56 44"><rect x="19" y="20" width="18" height="7" style="fill:var(--out-fill)"/><polyline points="15,8 19,28 37,28 41,8" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="16,38 19,34 22,38 25,34 28,38 31,34 34,38 37,34 40,38" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-linejoin:round"/></svg>
+<svg class="mini" data-id="v7" style="grid-area:4/14/5/15;justify-self:center;align-self:center;width:56px;height:44px" width="56" height="44" viewBox="0 0 56 44"><polyline points="26,28 21.5,35.8 12.5,35.8 8,28 12.5,20.2 21.5,20.2 26,28" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><polyline points="45,16 40.5,23.8 31.5,23.8 27,16 31.5,8.2 40.5,8.2 45,16" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><polyline points="46,34 43,39.2 37,39.2 34,34 37,28.8 43,28.8 46,34" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/></svg>
+<div class="e s-main bt a-r" data-edge="a1" style="grid-area:2/3/3/4;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a2" style="grid-area:2/5/3/6;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a3" style="grid-area:2/7/3/8;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a4" style="grid-area:2/9/3/10;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a5" style="grid-area:2/11/3/12;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-main bt a-r" data-edge="a6" style="grid-area:2/13/3/14;align-self:center;height:0;margin-left:0px;margin-right:0px"></div>
+<div class="e s-dep bl" data-edge="bc" style="grid-area:7/14/8/15;align-self:start;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-dep bt" data-edge="bc" style="grid-area:7/8/8/15;align-self:center;height:0;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="bc" style="grid-area:7/8/8/9;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-dep bt" data-edge="bc" style="grid-area:7/10/8/15;align-self:center;height:0;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="bc" style="grid-area:7/10/8/11;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-dep bt" data-edge="bc" style="grid-area:7/12/8/15;align-self:center;height:0;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="bc" style="grid-area:7/12/8/13;align-self:end;height:calc(50% + 0.5px);margin-left:29.5px;margin-right:29.5px"></div>
+<div class="e s-dep bl a-d-l" data-edge="bc" style="grid-area:7/14/8/15;margin-left:29.5px;margin-right:29.5px"></div>
+<div class="tx lv-note ac vt" data-id="c1" style="grid-area:6/2/7/3">醋酸锌<span class="ln">与尿素</span></div>
+<div class="tx lv-note ac vt" data-id="c2" style="grid-area:6/4/7/5">室温搅拌<span class="ln">30 min</span></div>
+<div class="tx lv-note ac vt" data-id="c3" style="grid-area:6/6/7/7">120 °C<span class="ln">6 h</span></div>
+<div class="tx lv-note ac vt" data-id="c4" style="grid-area:6/8/7/9">水、乙醇<span class="ln">各洗 3 次</span></div>
+<div class="tx lv-note ac vt" data-id="c5" style="grid-area:6/10/7/11">60 °C<span class="ln">12 h</span></div>
+<div class="tx lv-note ac vt" data-id="c6" style="grid-area:6/12/7/13">400 °C<span class="ln">2 h</span></div>
+<div class="tx lv-note ac vt" data-id="c7" style="grid-area:6/14/7/15">白色粉末<span class="ln">（示意）</span></div>
+<div class="tx lv-note al vm" data-id="raw" style="grid-area:8/2/9/5">原料：醋酸锌、尿素<span class="ln">溶剂：去离子水、乙醇</span></div>
+<div class="tx lv-title ac vm" data-id="ct" style="grid-area:8/6/9/7">表征<span class="ln">分析</span></div>
+<div class="tx lv-note ac vm" data-id="f" style="grid-area:10/2/11/15">每步下方为所用器皿与工艺条件；原料、温度和时间均为示意，按实际实验改写</div>
+</div>
+</div>
+</body>
+</html>

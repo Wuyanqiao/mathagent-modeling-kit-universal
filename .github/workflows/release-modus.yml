@@ -1,0 +1,160 @@
+name: Release Modus
+
+on:
+  push:
+    branches: [modus-release]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+  PYTHONUTF8: '1'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Allow long paths in the vendored DOCX engine
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: packages/mathagent-kit/requirements.txt
+      - run: python -m pip install -r packages/mathagent-kit/requirements.txt
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r build
+      - run: pnpm package:win
+      - run: pnpm verify:packaged
+        env:
+          MODUS_PYTHON: ${{ steps.python.outputs.python-path }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-win-x64
+          path: |
+            dist/release/Modus-Setup-*-win-x64.exe
+            dist/release/Modus-*-win-x64-portable.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  build-macos:
+    # GitHub retired macos-14 on 2026-11-02. See https://github.com/actions/runner-images/issues/13518
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: packages/mathagent-kit/requirements.txt
+      - run: python -m pip install -r packages/mathagent-kit/requirements.txt
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r build
+      - run: pnpm package:mac
+      - run: pnpm verify:packaged
+        env:
+          MODUS_PYTHON: ${{ steps.python.outputs.python-path }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: |
+            dist/release/Modus-*-mac-arm64.dmg
+            dist/release/Modus-*-mac-x64.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  build-companion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: node scripts/build-companion-zip.mjs
+      - name: Verify companion checksum
+        working-directory: dist/release
+        run: sha256sum --check mathagent-modeling-kit-universal-*.zip.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-companion
+          path: |
+            dist/release/mathagent-modeling-kit-universal-*.zip
+            dist/release/mathagent-modeling-kit-universal-*.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  assemble-release:
+    needs: [build-windows, build-macos, build-companion]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist/release
+          merge-multiple: true
+      - name: Generate latest.json and SHA256SUMS.txt
+        shell: bash
+        run: |
+          # The manifest builder rejects tags that differ from package.json displayVersion.
+          tag=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag=(--tag "$GITHUB_REF_NAME")
+          fi
+          node scripts/build-release-manifest.mjs --dir dist/release --notes-file CHANGELOG.md "${tag[@]}"
+      - name: Verify assembled files
+        working-directory: dist/release
+        run: sha256sum --check SHA256SUMS.txt mathagent-modeling-kit-universal-*.zip.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: modus-release-bundle
+          path: dist/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(rc|alpha|beta)[0-9]+ ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Modus $GITHUB_REF_NAME" \
+            --notes-file CHANGELOG.md "${flags[@]}" dist/release/*

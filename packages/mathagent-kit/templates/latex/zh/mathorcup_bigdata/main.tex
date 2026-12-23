@@ -1,0 +1,70 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+\documentclass{MathorCupmodeling}
+
+% === 额外宏包 ===
+\usepackage{algorithm2e}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{needspace}
+
+% === TikZ ===
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{longtable}
+
+% === 竞赛信息（MathorCup 大数据竞赛：首页表格是“队伍编号 / 赛道”，与官方 Word 模板一致）===
+\bianhao{[参赛编号，如 MCB2600001；没填就留空]}
+\tihao{[赛道 A 或 B]}
+\timu{[论文标题]}
+\keyword{[关键词1]；[关键词2]；[关键词3]}
+
+% === 引用上标格式 ===
+\makeatletter
+\def\@cite#1#2{\textsuperscript{[{#1\if@tempswa , #2\fi}]}}
+\makeatother
+
+\begin{document}
+
+% === 摘要 ===
+\begin{abstract}
+
+[中文摘要内容：600--800字，写满且收在一页；每个子问题独立一段，包含具名方法和真实数值结果，并用 \textbf{} 各突出1--3处关键方法/结果]
+
+\end{abstract}
+
+% === 目录页（官方格式及提交规范：第一页写题目、摘要和关键词，第二页为目录页，
+%     目录页之后开始正文，从正文开始编页码，页脚居中、从 1 连续编号；不符合即取消评奖资格）===
+% ⛔ 这一行不能删：目录页本身不编页码，正文第一页是“第 1 页”。除统计建模（目录与表格插图清单）外，其他赛事的模板都不出目录。
+\pagestyle{empty}\tableofcontents\clearpage\pagestyle{fancy}\setcounter{page}{1}% 官方格式：第二页目录，正文从 1 编页码
+
+% === 正文 ===
+\input{sections/1_restatement}
+\input{sections/2_analysis}
+\input{sections/3_assumptions}
+\input{sections/4_symbols}
+\input{sections/5_problem1}
+\input{sections/6_problem2}
+\input{sections/7_problem3}
+\input{sections/8_evaluation}
+
+% === 参考文献 ===
+\phantomsection
+\addcontentsline{toc}{section}{参考文献}
+\begin{thebibliography}{99}
+% 官方格式：按正文引用次序编号，正文引用处标 [编号]，引用书籍要写页码。
+% \bibitem{ref1} 作者，书名，出版地：出版社，出版年。
+% \bibitem{ref2} 作者，论文名，杂志名，卷期号：起止页码，出版年。
+% \bibitem{ref3} 作者，资源标题，网址，访问时间（年月日）。
+\end{thebibliography}
+
+% === 附录 ===
+\appendix
+\ctexset{section={format={\zihao{-4}\heiti\raggedright}}}
+\begin{center}
+  \heiti\zihao{4} 附\hspace{1pc}录
+\end{center}
+% 官方格式：附录写明实际使用的软件名称（含版本）、运行命令和自己编写的全部源程序
+\input{sections/A_code}
+
+\end{document}

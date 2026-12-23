@@ -1,0 +1,12 @@
+{
+  "id": "fig_scene_context",
+  "kind": "schematic",
+  "target_aspect": "2:1",
+  "palette": ["#A3434C", "#F7EDEE"],
+  "description": "Flat vector illustration of a small university campus in a warm sunny climate, drawn as a clean side elevation on a white background. On the left, a long two-storey academic building with a regular row of windows on its sun-facing facade; a low sun high in the sky on the upper left sends a few straight parallel rays toward the windows, and short horizontal overhangs sit above the upper windows. On the right, a smaller low two-storey student union building with large windows and a raised roof vent. A few simplified student silhouettes walk on a path between the two buildings, and two simple round trees stand beside the path. Each object is a simple flat shape with thin outlines, two or three colours, no landscape background, no mountains, no clouds. Labels with thin leader lines point to the objects.",
+  "strings": ["sun", "Academic Hall North", "overhang", "windows", "student union"],
+  "relations": [
+    "the label \"student union\" points to the smaller building on the right",
+    "the label \"overhang\" points to a horizontal ledge above a window"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "fig_arch_ses",
+  "kind": "method",
+  "grammar": "side_by_side",
+  "candidates": ["side_by_side", "pipeline_row", "layered_stack", "hero_callouts"],
+  "palette": ["#4389A3", "#EDF5F7"],
+  "intent": "The SES delivers in two legs (electric lift to the apex anchor, then a small apex rocket burn), while a direct rocket does everything with one burn from a launch site; both chains end at the same Moon Colony and are priced per ton.",
+  "description": "Architecture figure comparing two delivery chains, drawn as two mirrored horizontal chains stacked one above the other with the same left-to-right internal layout, and one shared box on the far right that both chains point into. Upper chain, a group titled \"Space Elevator System\": box \"Earth Port\" holding a small flat illustration of an equatorial platform on the ocean; a solid arrow labelled \"leg 1: electric lift\" points into box \"Tether climb\" holding a small climber on a vertical tether; a solid arrow points into box \"GEO\" holding a small ring of an orbit around a small Earth; a solid arrow points into box \"Apex anchor\" holding a small counterweight at the top end of the tether; a solid arrow labelled \"leg 2: rocket burn Δv_2\" points into the shared box. Under the upper chain a white formula card with a thin light-gray outline \"c_E = lift cost + apex-leg cost\". Lower chain, a group titled \"Direct rocket\": box \"Launch site\" holding a row of ten small cells in the main colour steps for the ten sites; a solid arrow labelled \"one burn Δv_j\" points into box \"Atmospheric ascent\" holding a small rocket with an exhaust plume crossing two thin horizontal layer lines; a solid arrow points into box \"Lunar transfer\" holding a small curved trajectory line; a solid arrow points into the shared box. Under the lower chain a white formula card with a thin light-gray outline \"c_R = launch cost / payload P_j\". The parts that differ between the chains are drawn in the accent colour (the tether, the climber and the leg-1 arrow in the upper chain; the exhaust plume in the lower chain), and everything else is gray. The shared box on the far right is \"Moon Colony\" holding a small flat illustration of domed habitats on the lunar surface, outlined in the highlight colour. Write every label exactly as given. No other text.",
+  "strings": [
+    "Space Elevator System",
+    "Earth Port",
+    "leg 1: electric lift",
+    "Tether climb",
+    "GEO",
+    "Apex anchor",
+    "leg 2: rocket burn Δv_2",
+    "c_E = lift cost + apex-leg cost",
+    "Direct rocket",
+    "Launch site",
+    "one burn Δv_j",
+    "Atmospheric ascent",
+    "Lunar transfer",
+    "c_R = launch cost / payload P_j",
+    "Moon Colony"
+  ],
+  "relations": [
+    "an arrow labelled \"leg 1: electric lift\" points from \"Earth Port\" into \"Tether climb\"",
+    "an arrow points from \"GEO\" into \"Apex anchor\"",
+    "an arrow labelled \"leg 2: rocket burn Δv_2\" points into \"Moon Colony\"",
+    "an arrow labelled \"one burn Δv_j\" points from \"Launch site\" into \"Atmospheric ascent\"",
+    "an arrow points from \"Lunar transfer\" into \"Moon Colony\""
+  ]
+}

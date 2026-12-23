@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>图论：带权图最短路（Dijkstra）（期刊蓝）</title>
+<!-- 模板画廊 84·图论：带权图最短路（Dijkstra）（shortest-path-graph）· 配色：期刊蓝（blue）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#595959;--line:#333333;--line2:#7F7F7F;--dep:#8C8C8C;--axis:#8C8C8C;--node-fill:#FFFFFF;--node-stroke:#8C8C8C;--alt-fill:#EFEFEF;--alt-stroke:#8C8C8C;--soft-fill:#FFFFFF;--soft-stroke:#BFBFBF;--out-fill:#E4E1DB;--out-stroke:#8C8C8C;--group-fill:#F4F3F0;--group-stroke:transparent;--sep:#D9D9D9;--label-fill:#E4E1DB;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#0072B2;--accent-fill:#DCEBF5;--accent-text:#0072B2;--point:#D55E00;--point-text:#B84A00;--bar-base:#BFBFBF;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 26px 44px 26px 44px 26px 44px 26px 44px 26px 26px 30px 4px 46px 4px 118px 8px;grid-template-rows:8px minmax(19.5px,auto) 8px minmax(18px,auto) 5px minmax(18px,auto) 0px minmax(18px,auto) 0px minmax(18px,auto) 0px minmax(18px,auto) 0px minmax(18px,auto) 0px minmax(18px,auto) 5px minmax(18px,auto) 0px minmax(18px,auto) 0px minmax(18px,auto) 10px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.crv{display:block;justify-self:start;align-self:start;pointer-events:none;overflow:visible}.crv .cl{font-size:12px;fill:var(--text2);text-anchor:middle;dominant-baseline:central}.crv .cg{font-size:14px;font-weight:700;fill:var(--text);text-anchor:middle;dominant-baseline:central}
+.n.ell{border-radius:50%}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:shortest-path-graph/blue" data-mh-template="shortest-path-graph">
+<div class="g">
+<div class="rule rh" data-id="r0" style="grid-area:3/12/4/17"></div>
+<div class="rule rh" data-id="r1" style="grid-area:5/12/6/17"></div>
+<div class="rule rh" data-id="r2" style="grid-area:17/12/18/17"></div>
+<div class="n key ell ac" data-id="v1" data-mh-node="true" data-mh-focus="true" data-mh-row="r11-13" style="grid-area:12/2/15/3;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₁</div>
+<div class="n ell ac" data-id="v2" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r3-5" style="grid-area:4/4/7/5;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₂</div>
+<div class="n ell ac" data-id="v3" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r15-17" style="grid-area:16/4/19/5;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₃</div>
+<div class="n ell ac" data-id="v4" data-mh-node="true" data-mh-col="c5-5" style="grid-area:8/6/11/7;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₄</div>
+<div class="n ell ac" data-id="v5" data-mh-node="true" data-mh-col="c5-5" style="grid-area:20/6/23/7;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₅</div>
+<div class="n ell ac" data-id="v6" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r3-5" style="grid-area:4/8/7/9;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₆</div>
+<div class="n ell ac" data-id="v7" data-mh-node="true" data-mh-col="c7-7" data-mh-row="r15-17" style="grid-area:16/8/19/9;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₇</div>
+<div class="n out ell ac" data-id="v8" data-mh-node="true" data-mh-row="r11-13" style="grid-area:12/10/15/11;justify-self:center;align-self:center;width:26px;height:26px;padding:0">𝑣₈</div>
+<svg class="mini" data-id="v8r" style="grid-area:12/10/15/11;justify-self:center;align-self:center;width:26px;height:26px;pointer-events:none" width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9.5" style="fill:none;stroke:var(--out-stroke);stroke-width:1"/></svg>
+<svg class="crv" style="grid-area:1/1/26/18;width:550px;height:258.5px" width="550" height="258.5" viewBox="0 0 550 258.5"><polyline data-edge="e12" points="29.9,121.03 82.1,65.47" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="48.4" y="86.11">4</text><polyline data-edge="e13" points="32.39,136.76 72.42,158.78" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="e13" points="79.61,162.74 69.57,161.89 73.52,154.71" style="fill:var(--accent)"/><text class="cl" x="61.28" y="140.14">2</text><polyline data-edge="e23" points="91,69 91,156" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="84.56" y="112.5">3</text><polyline data-edge="e24" points="102.39,62.26 149.61,88.24" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="131.28" y="65.64">5</text><polyline data-edge="e34" points="99.9,159.53 146.48,109.95" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="e34" points="152.1,103.97 148.79,113.49 142.81,107.87" style="fill:var(--accent)"/><text class="cl" x="133.6" y="138.89">3</text><polyline data-edge="e35" points="102.39,175.26 149.61,201.24" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="120.72" y="197.86">6</text><polyline data-edge="e46" points="172.39,88.24 219.61,62.26" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="190.72" y="65.64">3</text><polyline data-edge="e47" points="169.9,103.97 216.48,153.55" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="e47" points="222.1,159.53 212.81,155.63 218.79,150.01" style="fill:var(--accent)"/><text class="cl" x="188.4" y="138.89">4</text><polyline data-edge="e57" points="172.39,201.24 219.61,175.26" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="201.28" y="197.86">2</text><polyline data-edge="e67" points="231,69 231,156" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="237.44" y="112.5">4</text><polyline data-edge="e68" points="239.9,65.47 292.1,121.03" style="fill:none;stroke:var(--dep);stroke-width:1;stroke-linejoin:round"/><text class="cl" x="273.6" y="86.11">6</text><polyline data-edge="e78" points="242.39,162.74 282.42,140.72" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round"/><polygon data-edge="e78" points="289.61,136.76 283.52,144.79 279.57,137.61" style="fill:var(--accent)"/><text class="cl" x="271.28" y="159.36">3</text></svg>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/11">a<span class="s si">带权图与最短路</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/12/3/17">b<span class="s si">Dijkstra 逐步求解</span></div>
+<div class="tx lv-note ac vt" data-id="ts0" style="grid-area:16/2/17/3">起点</div>
+<div class="tx lv-note ac vt" data-id="te0" style="grid-area:16/10/17/11">终点</div>
+<div class="tx lv-note al vm c-text" data-id="h1" style="grid-area:4/12/5/13">步骤</div>
+<div class="tx lv-note al vm c-text" data-id="h2" style="grid-area:4/14/5/15">选定点</div>
+<div class="tx lv-note al vm c-text" data-id="h3" style="grid-area:4/16/5/17">距离更新</div>
+<div class="tx lv-note al vm" data-id="s1" style="grid-area:6/12/7/13">1</div>
+<div class="tx lv-note al vm" data-id="c1" style="grid-area:6/14/7/15">𝑣₁</div>
+<div class="tx lv-note al vm" data-id="d1" style="grid-area:6/16/7/17">𝑣₂: 4，𝑣₃: 2</div>
+<div class="tx lv-note al vm" data-id="s2" style="grid-area:8/12/9/13">2</div>
+<div class="tx lv-note al vm" data-id="c2" style="grid-area:8/14/9/15">𝑣₃</div>
+<div class="tx lv-note al vm" data-id="d2" style="grid-area:8/16/9/17">𝑣₄: 5，𝑣₅: 8</div>
+<div class="tx lv-note al vm" data-id="s3" style="grid-area:10/12/11/13">3</div>
+<div class="tx lv-note al vm" data-id="c3" style="grid-area:10/14/11/15">𝑣₂</div>
+<div class="tx lv-note al vm" data-id="d3" style="grid-area:10/16/11/17">无</div>
+<div class="tx lv-note al vm" data-id="s4" style="grid-area:12/12/13/13">4</div>
+<div class="tx lv-note al vm" data-id="c4" style="grid-area:12/14/13/15">𝑣₄</div>
+<div class="tx lv-note al vm" data-id="d4" style="grid-area:12/16/13/17">𝑣₆: 8，𝑣₇: 9</div>
+<div class="tx lv-note al vm" data-id="s5" style="grid-area:14/12/15/13">5</div>
+<div class="tx lv-note al vm" data-id="c5" style="grid-area:14/14/15/15">𝑣₅、𝑣₆</div>
+<div class="tx lv-note al vm" data-id="d5" style="grid-area:14/16/15/17">𝑣₈: 14</div>
+<div class="tx lv-note al vm" data-id="s6" style="grid-area:16/12/17/13">6</div>
+<div class="tx lv-note al vm" data-id="c6" style="grid-area:16/14/17/15">𝑣₇</div>
+<div class="tx lv-note al vm c-accent" data-id="d6" style="grid-area:16/16/17/17">𝑣₈: 12</div>
+<div class="tx lv-note al vb c-text" data-id="pth" style="grid-area:18/12/21/17">最短路 𝑣₁ → 𝑣₃ → 𝑣₄ → 𝑣₇ → 𝑣₈</div>
+<div class="tx lv-note al vm" data-id="dst" style="grid-area:22/12/23/17">𝑑(𝑣₁, 𝑣₈) = 12（示意）</div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:24/2/25/17">注：边上数字为权（距离或费用），粗线为最短路；求最大流时边上改标流量 / 容量（示意）</div>
+</div>
+</div>
+</body>
+</html>

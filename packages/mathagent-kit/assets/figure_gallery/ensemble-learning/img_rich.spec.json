@@ -1,0 +1,22 @@
+{
+  "id": "fig_flow_q4",
+  "kind": "method",
+  "grammar": "fan_out_in",
+  "candidates": ["fan_out_in", "stage_strip", "pipeline_row", "nested_scales"],
+  "palette": ["#A3434C", "#F7EDEE"],
+  "intent": "Task 4 screens the full free-running design grid on one typical year, then fans the short list out over four climate scenarios with many weather years each and converges on a 10th-percentile comfort criterion, re-checked on fresh years.",
+  "description": "Method figure for Task 4, drawn as one connected diagram that reads left to right, first narrowing, then fanning out, then converging. Far left, a box \"Design grid\" holds a small flat front-elevation drawing of a low two-storey building with a raised roof vent and a row of windows, plus beneath it a small matrix of cells in the main colour steps standing for design options; under the box a short caption line \"form, shading, glazing, mass, purge\". A right-pointing arrow labelled \"all designs\" points into a box \"Stage 1 screen: 2060 typical year\" that holds a small funnel outline. A right-pointing arrow labelled \"short list\" points from that box into a box \"Kept designs + code baseline\" that holds a small column of four stacked thin bars. From \"Kept designs + code baseline\" four equal arrows fan out to the right, each pointing into one of four equal boxes stacked vertically: \"Present 2026\", \"2040\", \"2060\", \"2080\"; each of these four boxes holds a few flat rectangles offset diagonally like stacked cards, standing for weather years, drawn in 2D. Above the four scenario boxes one label \"30 weather years each\". All four scenario boxes then send equal arrows to the right that converge into one box \"Adaptive comfort CF on T_op\" holding a small flat drawing of a thermometer next to a horizontal band. A right-pointing arrow points from it into a small white formula box with a thin light-gray outline, with the formula \"x* = argmax Q₁₀[CF(x; 2060)]\" and under it the line \"s.t. DA300 ≥ 0.5\". A right-pointing arrow from the callout points into a box \"Fresh-year re-check\" holding a few flat stacked cards, and a final right-pointing arrow points into a small star in the highlight colour labelled \"x*\". Every pictogram is a flat 2D line drawing seen straight-on. No other text.",
+  "strings": [
+    "Design grid", "form, shading, glazing, mass, purge", "all designs",
+    "Stage 1 screen: 2060 typical year", "short list", "Kept designs + code baseline",
+    "Present 2026", "2040", "2060", "2080", "30 weather years each",
+    "Adaptive comfort CF on T_op", "x* = argmax Q₁₀[CF(x; 2060)]", "s.t. DA300 ≥ 0.5",
+    "Fresh-year re-check", "x*"
+  ],
+  "relations": [
+    "an arrow labelled \"short list\" points into \"Kept designs + code baseline\"",
+    "four arrows leave \"Kept designs + code baseline\" and point into \"Present 2026\", \"2040\", \"2060\" and \"2080\"",
+    "the arrows from the four scenario boxes converge into \"Adaptive comfort CF on T_op\"",
+    "an arrow from \"Fresh-year re-check\" points into the star labelled \"x*\""
+  ]
+}

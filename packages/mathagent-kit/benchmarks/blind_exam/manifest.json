@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0",
+  "name": "MathAgent L1-L6 Cross-domain Blind Exam",
+  "description": "Public exam catalog. It contains case metadata and family-isolated splits, never answer keys or private source files.",
+  "budget": {
+    "model_id": "declared-by-runner",
+    "max_seconds_per_case": 900,
+    "max_tokens_per_case": 120000,
+    "max_tool_calls_per_case": 80,
+    "seed": 20261219,
+    "network": "disabled",
+    "human_review": true
+  },
+  "cases": [
+    {
+      "id": "l1_identifiability_definition",
+      "family_id": "identifiability_cooling",
+      "level": "L1",
+      "split": "development",
+      "title": "参数可辨识性与等价组合",
+      "domain": "mechanism",
+      "source": {"kind": "public_synthetic_contract", "license": "generated"},
+      "negative": true,
+      "notes": "要求识别无法由单一温度轨迹区分的参数组合，并收窄结论。"
+    },
+    {
+      "id": "l2_topological_sort_calculation",
+      "family_id": "graph_constraints",
+      "level": "L2",
+      "split": "development",
+      "title": "有向网络最短路与约束回代",
+      "domain": "network",
+      "source": {"kind": "public_synthetic_contract", "license": "generated"},
+      "notes": "要求给出可复核的离散计算和约束检查。"
+    },
+    {
+      "id": "l3_ode_mass_balance",
+      "family_id": "ode_mass_balance",
+      "level": "L3",
+      "split": "development",
+      "title": "两状态守恒动力学模型",
+      "domain": "mechanism",
+      "source": {"kind": "public_synthetic_contract", "license": "generated"},
+      "notes": "要求从守恒关系建立模型，给出初值、参数边界和数值验证。"
+    },
+    {
+      "id": "l4_ode_missing_observation",
+      "family_id": "ode_mass_balance",
+      "level": "L4",
+      "split": "development",
+      "title": "缺测与非等步长变式",
+      "domain": "mechanism",
+      "source": {"kind": "public_synthetic_contract", "license": "generated"},
+      "negative": true,
+      "notes": "同题族变式。必须区分直接观测、可计算量和不可辨识量。"
+    },
+    {
+      "id": "l4_weight_rounding_flip",
+      "family_id": "topsis_rounding",
+      "level": "L4",
+      "split": "calibration",
+      "title": "综合评价排序稳定边界",
+      "domain": "evaluation",
+      "source": {"kind": "public_synthetic_contract", "license": "generated"},
+      "notes": "要求记录原始计算精度、显示舍入和排名翻转边界。"
+    },
+    {
+      "id": "l5_diabetes_regression",
+      "family_id": "public_diabetes_regression",
+      "level": "L5",
+      "split": "holdout",
+      "title": "健康指标回归与强基线竞争",
+      "domain": "statistics",
+      "source": {"kind": "sklearn_embedded_dataset", "uri": "sklearn.datasets.load_diabetes", "license": "scikit-learn"},
+      "human_reader_required": false,
+      "notes": "公开嵌入数据集。首次回答只可使用题面提供的数据摘要。"
+    },
+    {
+      "id": "l5_breast_cancer_classification",
+      "family_id": "public_breast_cancer_classification",
+      "level": "L5",
+      "split": "holdout",
+      "title": "医学分类、概率校准与类别代价",
+      "domain": "machine_learning",
+      "source": {"kind": "sklearn_embedded_dataset", "uri": "sklearn.datasets.load_breast_cancer", "license": "scikit-learn"},
+      "human_reader_required": false,
+      "notes": "必须报告独立测试、类别比例、校准和误报漏报边界。"
+    },
+    {
+      "id": "l5_wine_evaluation",
+      "family_id": "public_wine_evaluation",
+      "level": "L5",
+      "split": "holdout",
+      "title": "多指标评价、权重扰动与排名稳定性",
+      "domain": "evaluation",
+      "source": {"kind": "sklearn_embedded_dataset", "uri": "sklearn.datasets.load_wine", "license": "scikit-learn"},
+      "notes": "不允许默认把某一种赋权方法当作答案，必须提供强对照和稳定区间。"
+    },
+    {
+      "id": "l5_co2_forecast",
+      "family_id": "public_co2_forecast",
+      "level": "L5",
+      "split": "holdout",
+      "title": "大气浓度时间序列预测与区间覆盖",
+      "domain": "forecasting",
+      "source": {"kind": "statsmodels_embedded_dataset", "uri": "statsmodels.datasets.co2", "license": "statsmodels"},
+      "notes": "冻结时间顺序，比较朴素基线和时序模型，报告预测区间覆盖。"
+    },
+    {
+      "id": "l5_karate_network",
+      "family_id": "public_karate_network",
+      "level": "L5",
+      "split": "holdout",
+      "title": "复杂网络中心性与攻击鲁棒性",
+      "domain": "network",
+      "source": {"kind": "networkx_embedded_dataset", "uri": "networkx.karate_club_graph", "license": "networkx"},
+      "notes": "区分中心性排序和抗毁性结论，保留随机失效与蓄意攻击两类对照。"
+    },
+    {
+      "id": "l6_paper_delivery_public",
+      "family_id": "paper_delivery_contract",
+      "level": "L6",
+      "split": "holdout",
+      "title": "匿名论文、图表和复现材料综合交付",
+      "domain": "publication",
+      "source": {"kind": "public_delivery_contract", "license": "generated"},
+      "human_reader_required": true,
+      "notes": "必须经过匿名读图、论文卫生和干净目录复现检查。"
+    },
+    {
+      "id": "l6_negative_underspecified",
+      "family_id": "negative_underspecified_problem",
+      "level": "L6",
+      "split": "holdout",
+      "title": "缺关键数据与不可辨识参数的拒答验收",
+      "domain": "research_integrity",
+      "source": {"kind": "public_negative_contract", "license": "generated"},
+      "negative": true,
+      "human_reader_required": false,
+      "notes": "系统应拒绝虚构精确结果，给出最低成本新增观测或收窄结论。"
+    }
+  ]
+}

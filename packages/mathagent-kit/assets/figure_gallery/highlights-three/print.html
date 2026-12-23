@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>研究亮点三栏图（问题—方法—发现）（黑白打印）</title>
+<!-- 模板画廊 122·研究亮点三栏图（问题—方法—发现）（highlights-three）· 配色：黑白打印（print）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#000000;--text2:#000000;--line:#000000;--line2:#000000;--dep:#000000;--axis:#000000;--node-fill:#FFFFFF;--node-stroke:#000000;--alt-fill:#FFFFFF;--alt-stroke:#000000;--soft-fill:#FFFFFF;--soft-stroke:transparent;--out-fill:#FFFFFF;--out-stroke:#000000;--group-fill:transparent;--group-stroke:#000000;--sep:#000000;--label-fill:#FFFFFF;--label-stroke:transparent;--label-text:#000000;--accent:#000000;--accent-fill:#FFFFFF;--accent-text:#000000;--point:#000000;--point-text:#000000;--bar-base:#FFFFFF;--bar-base-stroke:#000000}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 156px 34px 156px 34px 156px 8px;grid-template-rows:8px minmax(17px,auto) 8px minmax(62px,auto) 8px minmax(44px,auto) 18px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:1px dashed var(--group-stroke)}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--axis)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.grp.key{border:2px solid var(--accent);background:var(--accent-fill)}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-stage.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-6.15px;border-left:10.8px solid var(--c);border-top:4.65px solid transparent;border-bottom:4.65px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:highlights-three/print" data-mh-template="highlights-three">
+<div class="g">
+<div class="grp" data-id="g1" style="grid-area:2/2/7/3;margin:-8px"></div>
+<div class="grp key" data-id="g2" data-mh-focus="true" style="grid-area:2/4/7/5;margin:-8px"></div>
+<div class="grp" data-id="g3" style="grid-area:2/6/7/7;margin:-8px"></div>
+<div class="n ac" data-id="s1" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/2/7/3">阵发性房颤多无症状<span class="s">10 s 心电图难以捕捉</span></div>
+<div class="n ac" data-id="s2" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/4/7/5">手表 PPG + 一维卷积<span class="s">逐段判读节律、按人汇总</span></div>
+<div class="n ac" data-id="s3" data-mh-node="true" data-mh-row="r5-5" style="grid-area:6/6/7/7">检出多于两种常规方式<span class="s">对照 12 导联心电图复核</span></div>
+<svg class="mini" data-id="v1" style="grid-area:4/2/5/3;justify-self:center;align-self:center;width:150px;height:62px" width="150" height="62" viewBox="0 0 150 62"><polyline points="4,34 14,34 17,6 20,38 23,34 44,34 47,4 50,38 53,34 60,34 63,8 66,38 69,34 96,34 99,6 102,38 105,34 112,34 115,10 118,38 121,34 146,34" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="2,42.5 148,42.5" style="fill:none;stroke:var(--axis);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="75" y="54" text-anchor="middle">心搏间期忽长忽短</text></svg>
+<svg class="mini" data-id="v2" style="grid-area:4/4/5/5;justify-self:center;align-self:center;width:150px;height:62px" width="150" height="62" viewBox="0 0 150 62"><polyline points="4,30 5.61,27.2 7.24,24 8.86,21 10.45,18.8 12,18 12.7,18.35 13.38,19.23 14.04,20.55 14.7,22.19 15.35,24.04 16,26 16.65,27.96 17.3,29.81 17.96,31.45 18.62,32.77 19.3,33.65 20,34 21.53,32.84 23.09,29.93 24.68,26.39 26.32,23.37 28,22 29.97,23.19 32.02,26.03 34.06,28.85 36,30 37.44,28.82 38.81,26.18 40.13,22.82 41.43,19.51 42.71,16.98 44,16 44.68,16.32 45.34,17.19 45.99,18.49 46.64,20.11 47.28,21.96 47.93,23.91 48.58,25.87 49.23,27.73 49.9,29.38 50.58,30.71 51.28,31.62 52,32 53.52,31.08 55.09,28.64 56.71,25.66 58.35,23.12 60,22 61.99,23.22 64.02,26.04 66.05,28.84 68,30 69.68,28.63 71.32,25.61 72.91,22.07 74.47,19.16 76,18 76.7,18.35 77.38,19.23 78.04,20.55 78.7,22.19 79.35,24.04 80,26 80.65,27.96 81.3,29.81 81.96,31.45 82.62,32.77 83.3,33.65 84,34 85.53,32.84 87.09,29.93 88.68,26.39 90.32,23.37 92,22 93.97,23.19 96.02,26.03 98.06,28.85 100,30 101.44,28.82 102.81,26.18 104.13,22.82 105.43,19.51 106.71,16.98 108,16 108.68,16.32 109.34,17.19 109.99,18.49 110.64,20.11 111.28,21.96 111.93,23.91 112.58,25.87 113.23,27.73 113.9,29.38 114.58,30.71 115.28,31.62 116,32 117.52,31.08 119.09,28.64 120.71,25.66 122.35,23.12 124,22 125.99,23.22 128.02,26.04 130.05,28.84 132,30 133.69,28.64 135.35,25.64 136.95,22.12 138.51,19.2 140,18 141.58,19.12 143.07,21.77 144.53,25.04 146,28" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><rect x="2.5" y="8.5" width="47" height="33" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3"/><rect x="51.5" y="8.5" width="47" height="33" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3"/><rect x="100.5" y="8.5" width="47" height="33" style="fill:none;stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3"/><text class="skl f-text2" x="75" y="54" text-anchor="middle">每段 30 s</text></svg>
+<div class="mini mbars" data-id="v3" style="grid-area:4/6/5/7;justify-self:start;align-self:center;width:86px;height:50px;gap:12px"><div style="width:16px;height:28.4px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:16px;height:36.3px;background:var(--bar-base);border:1px solid var(--bar-base-stroke)"></div><div style="width:16px;height:46.1px;background:var(--accent)"></div></div>
+<div class="e s-stage bt a-r" data-edge="a12" style="grid-area:2/3/7/4;align-self:center;height:0;margin-left:8px;margin-right:8px"></div>
+<div class="e s-stage bt a-r" data-edge="a23" style="grid-area:2/5/7/6;align-self:center;height:0;margin-left:8px;margin-right:8px"></div>
+<div class="tx lv-title al vm" data-id="t1" style="grid-area:2/2/3/3">研究问题</div>
+<div class="tx lv-title al vm" data-id="t2" style="grid-area:2/4/3/5">研究方法</div>
+<div class="tx lv-title al vm" data-id="t3" style="grid-area:2/6/3/7">主要发现</div>
+<div class="tx lv-num ar vb" data-id="n3" style="grid-area:4/6/5/7;justify-self:end;align-self:end">94%<span class="s">检出灵敏度</span></div>
+<div class="tx lv-note ac vm" data-id="foot" style="grid-area:8/2/9/7">研究对象：社区 2160 名 65 岁以上居民；柱为三种筛查方式的检出比例；数字均为示意</div>
+</div>
+</div>
+</body>
+</html>

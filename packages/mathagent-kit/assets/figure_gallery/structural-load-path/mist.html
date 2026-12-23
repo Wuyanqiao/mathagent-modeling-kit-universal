@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>结构受力与荷载传递示意（框架结构）（雾蓝灰）</title>
+<!-- 模板画廊 180·结构受力与荷载传递示意（框架结构）（structural-load-path）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 270px 20px 118px 12px 100px 8px;grid-template-rows:8px minmax(19.5px,auto) 6px minmax(42px,auto) 10px minmax(42px,auto) 10px minmax(42px,auto) 10px minmax(42px,auto) 10px minmax(42px,auto) 10px minmax(42px,auto) 8px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.mini .skl{font-size:12px;dominant-baseline:central}
+.mini .skl.f-text{fill:var(--text)}
+.mini .skl.f-text2{fill:var(--text2)}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-main.a-d-l::after{content:"";position:absolute;width:0;height:0;bottom:0;left:-4.05px;border-top:7.6px solid var(--c);border-left:3.55px solid transparent;border-right:3.55px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:structural-load-path/mist" data-mh-template="structural-load-path">
+<div class="g">
+<div class="n key ac" data-id="q0" data-mh-node="true" data-mh-focus="true" data-mh-col="c3-3" style="grid-area:4/4/5/5">荷载组合<span class="s">1.3𝐺 + 1.5𝑄</span></div>
+<div class="n ac" data-id="q1" data-mh-node="true" data-mh-col="c3-3" style="grid-area:6/4/7/5">楼板<span class="s">竖向荷载传给梁</span></div>
+<div class="n ac" data-id="q2" data-mh-node="true" data-mh-col="c3-3" style="grid-area:8/4/9/5">梁<span class="s">受弯、受剪</span></div>
+<div class="n ac" data-id="q3" data-mh-node="true" data-mh-col="c3-3" style="grid-area:10/4/11/5">柱<span class="s">压弯构件</span></div>
+<div class="n ac" data-id="q4" data-mh-node="true" data-mh-col="c3-3" style="grid-area:12/4/13/5">基础<span class="s">独立基础</span></div>
+<div class="n alt ac" data-id="q5" data-mh-node="true" data-mh-col="c3-3" style="grid-area:14/4/15/5">地基<span class="s">承载力验算</span></div>
+<svg class="mini" data-id="frame" style="grid-area:4/2/15/3;justify-self:start;align-self:start;width:270px;height:290px" width="270" height="290" viewBox="0 0 270 290"><polyline points="16,245.8 264,245.8" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="26,247.4 20,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="40,247.4 34,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="82,247.4 76,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="96,247.4 90,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="110,247.4 104,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="124,247.4 118,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="166,247.4 160,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="180,247.4 174,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="194,247.4 188,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="208,247.4 202,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="264,247.4 258,255.1" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><rect x="40.5" y="245.7" width="19" height="10" style="fill:var(--alt-fill);stroke:var(--line);stroke-width:1"/><rect x="130.5" y="245.7" width="19" height="10" style="fill:var(--alt-fill);stroke:var(--line);stroke-width:1"/><rect x="220.5" y="245.7" width="19" height="10" style="fill:var(--alt-fill);stroke:var(--line);stroke-width:1"/><polyline points="50,56 50,245.2" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="140,56 140,245.2" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="230,56 230,245.2" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="49,56 231,56" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="49,122 231,122" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="49,188 231,188" style="fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round"/><polyline points="60,30.2 220,30.2" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="60,29.6 60,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="60,51.6 56.45,44 63.55,44" style="fill:var(--line)"/><polyline points="80,29.6 80,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="80,51.6 76.45,44 83.55,44" style="fill:var(--line)"/><polyline points="100,29.6 100,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="100,51.6 96.45,44 103.55,44" style="fill:var(--line)"/><polyline points="120,29.6 120,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="120,51.6 116.45,44 123.55,44" style="fill:var(--line)"/><polyline points="140,29.6 140,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="140,51.6 136.45,44 143.55,44" style="fill:var(--line)"/><polyline points="160,29.6 160,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="160,51.6 156.45,44 163.55,44" style="fill:var(--line)"/><polyline points="180,29.6 180,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="180,51.6 176.45,44 183.55,44" style="fill:var(--line)"/><polyline points="200,29.6 200,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="200,51.6 196.45,44 203.55,44" style="fill:var(--line)"/><polyline points="220,29.6 220,45" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="220,51.6 216.45,44 223.55,44" style="fill:var(--line)"/><polyline points="6,56 39.4,56" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="46,56 38.4,59.55 38.4,52.45" style="fill:var(--line)"/><polyline points="16,122 39.4,122" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="46,122 38.4,125.55 38.4,118.45" style="fill:var(--line)"/><polyline points="26,188 39.4,188" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polygon points="46,188 38.4,191.55 38.4,184.45" style="fill:var(--line)"/><polyline points="95,63.7 134,63.7 134,228.2" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 6;stroke-linejoin:round"/><polygon points="134,236.4 129.9,227.2 138.1,227.2" style="fill:var(--accent)"/><text class="skl f-text" x="140" y="16.4" text-anchor="middle">竖向荷载 𝑔 + 𝑞</text><text class="skl f-text" x="4" y="38.4" text-anchor="start">风荷载 𝑤</text><text class="skl f-text2" x="95" y="78" text-anchor="middle">楼板</text><text class="skl f-text2" x="128" y="155" text-anchor="end">传力路径</text><text class="skl f-text2" x="185" y="111" text-anchor="middle">梁</text><text class="skl f-text2" x="238" y="155" text-anchor="start">柱</text><text class="skl f-text2" x="140" y="271.6" text-anchor="middle">基础</text></svg>
+<svg class="mini" data-id="bm" style="grid-area:8/6/9/7;justify-self:start;align-self:start;width:100px;height:34px" width="100" height="34" viewBox="0 0 100 34"><polyline points="4,6.5 70,6.5" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="4,7 0,13 8,13 4,7" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="70,7 66,13 74,13 70,7" style="fill:none;stroke:var(--line);stroke-width:1;stroke-linejoin:round"/><polyline points="4,8 5.98,9.81 7.94,11.71 9.88,13.64 11.83,15.56 13.8,17.4 15.81,19.13 17.87,20.68 20,22 22.7,23.38 25.5,24.59 28.36,25.59 31.25,26.35 34.14,26.83 37,27 39.86,26.83 42.75,26.35 45.64,25.59 48.5,24.59 51.3,23.38 54,22 56.13,20.68 58.19,19.13 60.2,17.4 62.17,15.56 64.12,13.64 66.06,11.71 68.02,9.81 70,8" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-linejoin:round"/><text class="skl f-text2" x="78" y="20" text-anchor="start">𝑀</text></svg>
+<div class="e s-main bl a-d-l" data-edge="t1" style="grid-area:5/4/6/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="t2" style="grid-area:7/4/8/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="t3" style="grid-area:9/4/10/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="t4" style="grid-area:11/4/12/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="e s-main bl a-d-l" data-edge="t5" style="grid-area:13/4/14/5;margin-left:58.5px;margin-right:58.5px"></div>
+<div class="tx lv-num al inl c-text" data-id="pa" style="grid-area:2/2/3/3">a<span class="s si">框架立面与荷载</span></div>
+<div class="tx lv-num al inl c-text" data-id="pb" style="grid-area:2/4/3/7">b<span class="s si">传递顺序与验算</span></div>
+<div class="tx lv-note al vm" data-id="c0" style="grid-area:4/6/5/7">𝐺 恒载<span class="s">𝑄 活载</span></div>
+<div class="tx lv-note al vm" data-id="c3" style="grid-area:10/6/11/7">轴力 𝑁<span class="s">逐层累加</span></div>
+<div class="tx lv-note al vm" data-id="c5" style="grid-area:14/6/15/7">\(p \le f_{\mathrm{a}}\)<span class="s">基底压力</span></div>
+<div class="tx lv-note al vm" data-id="ft" style="grid-area:16/2/17/7">a 中粗虚线为一条竖向荷载的传力路径；b 右侧小图为简支梁弯矩；系数与构件为示意</div>
+</div>
+</div>
+</body>
+</html>

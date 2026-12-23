@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<!-- ============================================================
+  求解流程图模板 (flow) —— 极端兜底参考，正常流程请按 SKILL《设计规范》从零设计
+  ------------------------------------------------------------
+  产物文件名建议: fig_flow.html / fig_flow_q1.html → fig_flow_q1.pdf
+  适用: 子问题求解流程、算法执行流程（节点内可含数学公式）
+
+  ⛔⛔ 本模板已按实测重写（旧版有 4 处违反 SKILL 自身规范，逐条修掉）：
+   ① 旧版 10 节点纵向一根竖线 → 541×815、高/宽 1.51，越过 0.1 节「高/宽 ≤1.05」。
+      本版改「主干竖排 + 判定分支横向摊开」，实测 356×347、比例 0.97。
+   ② 旧版判定用旋转菱形 transform:rotate(45deg) → SKILL 1061 行明令禁用。
+      压力测试：判定文字换成真实长条件后，几何自检报 3 对重叠。本版改圆角矩形。
+   ③ 旧版彩色 hsl() 配色 → 默认族是 mono 纯黑白零彩色。本版纯黑白。
+   ④ 旧版循环用 .loop-note 文字卡代替回边箭头 → A 节要求「带回边箭头」。
+      「HTML 画不出折回箭头」已被证伪：grid 留一列 + border 画 L 形即可，见 tpl_iterate 思路。
+
+  【怎么改】
+   1. 配色：本模板是 mono 纯黑白（默认族）。若用户手选 plain/modern，按 SKILL G.1/G.2 换
+      字体族与底色，⛔ 但 0.1 节两条硬约束不变（三族同守）。
+   2. 三级视觉重量（⛔ 层次靠字重+边框+底色，不靠字号——字号被 8pt 下限锁着）：
+        支撑节点 .n        细灰边 + 浅灰底 + 字重 400
+        主节点   .n.key    深边 1.5px + 白底 + 字重 700
+        判定节点 .n.gate   深边 1.5px + 白底 + 字重 700（⛔ 圆角矩形，不用菱形）
+        焦点     .n.focus  纯黑边 2.2px + 顶部 4px 横条 + 字重 800　⛔ 全图仅此一个
+   3. 分支：.fork 用 grid 两列等宽（⛔ 禁 flex 固定 px + fit-content 混搭，总宽会算错）。
+      每路 .plbl 标「是/否」，之后 .merge 横杆收拢回中轴再下接焦点。
+   4. 公式：节点内直接写 \( ... \)，出图必须带 --render-math。
+      ⛔ 除公式外禁写任何 LaTeX 排版命令（\scriptsize 等会原样显示成乱字）。
+   5. ⛔ 图内不写标题（交给 LaTeX \caption），也不写整段说明文字（属 caption，且会撑宽）。
+   6. ⛔ 出图后必过两道闸：--geom-check（溢出/重叠/对齐）+ --norm-check（字号/占页）。
+
+  【尺寸预算】节点正文 12px → 设计宽不得超 588px（宽/字号 ≤49）；本模板实测 558px。
+============================================================ -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+/* ⛔ 零灰改造（0.2 节）：原用 hsl 低饱和/十六进制灰做层次，已全部换成纯黑白。
+     「弱」改由线宽/虚线/纯黑底纹表达，⛔ 不靠调灰。
+     ⛔ 文字的「弱」只用字号差+字距+引导符：opacity 只能用在线/边框/底纹上——
+        黑字 opacity:.78 合成明度 56，落禁灰区间会被 --norm-check 拦（见 0.2 节）。 */
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; width: fit-content; height: fit-content; background: transparent; }
+  body { font-family: "Times New Roman","SimSun","Songti SC","Microsoft YaHei",serif; color: #141414; }
+  .fig { display: inline-block; padding: 22px 26px; width: fit-content; height: fit-content;
+         background: transparent; }
+  .col { display: flex; flex-direction: column; align-items: stretch; }
+
+  /* ===== 三级视觉重量（mono 族：零彩色，全靠黑白，⛔ 不用灰，见 SKILL 0.2 节）===== */
+  /* ⛔ min-width 是压比例的关键旋钮：主干竖排层数固定，加宽即降「高/宽」。
+     实测（本模板真实数据）：不设 min-width 时 312×511、比例 1.64、占页 85% → 不达标；
+     设 235px 得 548×511、比例 0.93、占页 53%。
+     ⛔ 补入起止终止符（ISO 5807，见 SKILL 0.5 节）后高度 511→601，占页升到 62% 撞闸；
+        按「比例 ≤1.05 且占页 ≤60%」反解出宽度须 ≥572px，故改 264px
+        → 606×601、比例 0.99、占页 56%、最小字 7.8pt（当时字号下限 7pt）。
+     ⛔ 字号下限改为 8pt 后 606px 过不了（12px 字须 ≤588px），故改 240px
+        → 558×508、比例 0.91、占页 52%、最小字 8.5pt → 两闸皆过。
+     宽度预算 588px（12px 字，见 0.1 节）。⛔ 加宽是治「太高」的首选手段，但别超这个预算；别改朝向。 */
+  .n { border: 0.9px solid #fff; background: #f7f7f7; border-radius: 0;
+       min-width: 240px;
+       padding: 8px 12px; font-size: 12px; font-weight: 400; line-height: 1.4;
+       color: #000; text-align: center;
+       display: flex; flex-direction: column; justify-content: center; }
+  .n.key  { border: 1.5px solid #2b2b2b; background: #fff; font-weight: 700; color: #141414; }
+  /* ⛔ 终止符（起点/终点）：ISO 5807 规定用胶囊形，与"处理"的矩形区分开。
+     见 SKILL 0.5 节形状语义表。宽度收窄 —— 终止符不承载信息，不该跟处理节点一样宽。 */
+  .term { align-self: center; border: 1.5px solid #000; background: #fff;
+          border-radius: 999px; padding: 5px 26px; font-size: 12px; font-weight: 700;
+          color: #000; text-align: center; }
+  /* 判定节点：圆角矩形 + 稍粗边。⛔ 绝不用旋转菱形（尖角会戳到相邻节点） */
+  .n.gate { border: 1.5px solid #000; background: #fff; font-weight: 700; color: #141414; }
+  /* 焦点：全图唯一。mono 族不加彩底，靠最粗黑边 + 顶横条 + 字重 800 跳出 */
+  .n.focus { border: 2.2px solid #000; border-top-width: 4px; background: #fff;
+             font-weight: 800; color: #000; }
+  /* 副标题承载参数/公式细节。⛔ 11px 是硬下限；mono/plain 族严格说禁用 .sub，
+     若走那两族请删掉本类、把细节移交 caption（见 SKILL D.1 ③） */
+  .n .sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 400;
+            color: #000; line-height: 1.35; }
+  .n.key .sub, .n.focus .sub, .n.gate .sub { color: #000; }
+
+  /* ===== 连线：全图统一一种箭头（⛔ 忌多种粗细/样式混用）===== */
+  .a { width: 1.5px; height: 18px; background: #000; align-self: center; position: relative; }
+  .a::after { content: ''; position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%);
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 6.5px solid #000; }
+
+  /* ===== 判定分支：grid 两列等宽，之后收拢汇合 ===== */
+  .fork { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+  .path { display: flex; flex-direction: column; align-items: stretch; }
+  .plbl { font-size: 12px; font-weight: 700; color: #2b2b2b; text-align: center; padding: 3px 0; }
+  /* 汇合横杆：两路收回中轴（纯 border 画，零 absolute 破坏布局） */
+  .merge { height: 14px; margin: 0 25%;
+           border-left: 1.5px solid #000; border-right: 1.5px solid #000;
+           border-bottom: 1.5px solid #000; }
+  .mtail { width: 1.5px; height: 16px; background: #000; align-self: center; position: relative; }
+  .mtail::after { content: ''; position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%);
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 6.5px solid #000; }
+</style>
+</head>
+<body>
+<div class="fig">
+ <!-- data-mh-col 声明主干应竖直对齐，--geom-check 会验证中轴成线 -->
+ <div class="col" data-mh-col="1">
+
+  <!-- ⛔ 起点终止符（胶囊形）：ISO 5807 要求流程图有明确起止，见 SKILL 0.5 节规则 7。
+       旧版模板没有起止节点，属规范违反，已补。 -->
+  <div class="term" data-mh-col="1">开始</div>
+  <div class="a"></div>
+
+  <!-- 输入（⛔ 填本题真实数据源，不写"输入数据"空词） -->
+  <div class="n">输入：实测轨迹与场地参数<span class="sub">采样 100 Hz · 剔除异常点</span></div>
+  <div class="a"></div>
+
+  <!-- 主节点：本题特有的方法名 -->
+  <div class="n key">牛顿法反解初值 \(\theta_0(t)\)<span class="sub">约束 \(\lVert p_i-p_j\rVert^2=L^2\)</span></div>
+  <div class="a"></div>
+
+  <!-- 判定：⛔ 圆角矩形。文字精简成一行，细节移副标题 -->
+  <div class="n gate">残差 \(\lVert r\rVert &lt; \varepsilon\) ？<span class="sub">\(\varepsilon=10^{-6}\)</span></div>
+
+  <!-- 两路分叉：各标是/否 -->
+  <div class="fork">
+    <div class="path">
+      <div class="plbl">否</div>
+      <div class="a"></div>
+      <div class="n">更新步长重解<span class="sub">阻尼因子 ×0.5</span></div>
+    </div>
+    <div class="path">
+      <div class="plbl">是</div>
+      <div class="a"></div>
+      <div class="n key">代入求解目标量<span class="sub">闭式积分</span></div>
+    </div>
+  </div>
+
+  <!-- 汇合回中轴 -->
+  <div class="merge"></div>
+  <div class="mtail"></div>
+
+  <!-- 焦点：全图唯一。⛔ 只写"得到什么量"，不塞具体结果数值（见 SKILL A.2） -->
+  <div class="n focus">输出最优解 \(\theta^\ast\) 与精度报告<span class="sub">单调性与收敛性双校验通过</span></div>
+  <div class="a"></div>
+
+  <!-- ⛔ 终点终止符（胶囊形），与"开始"配对 -->
+  <div class="term" data-mh-col="1">结束</div>
+
+ </div>
+</div>
+</body>
+</html>

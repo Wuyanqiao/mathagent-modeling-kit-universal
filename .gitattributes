@@ -1,0 +1,8 @@
+* text=auto eol=lf
+# Keep the original kit bytes, including hash-checked vendor files.
+packages/mathagent-kit/** -text
+logo/** -text
+*.ico binary
+*.icns binary
+*.png binary
+*.tgz binary

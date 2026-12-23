@@ -1,0 +1,67 @@
+.figures select { max-width: 100%; text-overflow: ellipsis }
+.figures :is(.stack, .row, article, code) { overflow-wrap: anywhere }
+.figures .row > input:not([type=checkbox]) { width: auto; min-width: 115px }
+.fig-heading { justify-content: space-between }
+.fig-actions { justify-content: flex-end }
+.fig-actions > span:first-child { margin-right: auto }
+.fig-grow, .fig-search { flex: 1 1 230px; min-width: 0 }
+.fig-search { position: relative }
+.fig-search > svg { pointer-events: none; position: absolute; left: 13px; top: calc(50% - 8px); color: var(--muted) }
+.fig-search input[type=search] { padding-left: 37px }
+.fig-controls select { max-width: 180px }
+.fig-pages { gap: 5px; font-size: 13px; margin-left: auto }
+.fig-pages button { padding: 9px }
+.fig-pages span { margin-right: 6px; font-variant-numeric: tabular-nums }
+.fig-shelf, .fig-palette-grid, .fig-candidates {
+  display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 254px), 1fr));
+}
+.fig-tile, .fig-content, .fig-palette, .fig-item { display: flex; flex-direction: column }
+.fig-tile { overflow: hidden; padding: 0; gap: 0; transition: border-color .18s, box-shadow .18s }
+.fig-tile:hover, .fig-item:hover { box-shadow: 0 7px 20px #2255b113; border-color: color-mix(in srgb, var(--accent) 36%, var(--border)) }
+.fig-thumb, .fig-thumb:hover:not(:disabled) {
+  background: white; border: 0; border-radius: 0; border-bottom: 1px solid var(--border);
+  color: var(--accent); height: clamp(140px, 12vw, 195px); padding: 10px; width: 100%;
+}
+.fig-thumb img { width: 100%; height: 100%; object-fit: contain; transition: transform .22s }
+.fig-thumb:hover img { transform: scale(1.035) }
+.fig-content { padding: 15px 17px 17px; gap: 8px; align-items: flex-start; flex-grow: 1 }
+.fig-content > :last-child { margin-top: auto }
+.fig-content .row { gap: 7px }
+.fig-content button { font-size: 13px }
+.fig-content > h3 { font-size: 16px; line-height: 1.45 }
+.fig-summary { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; margin-bottom: 6px }
+.fig-preview { width: 100%; max-height: 73vh; object-fit: contain; align-self: center; border-radius: 9px; background: white }
+.fig-panels { align-items: start }
+.fig-panels > .card { position: sticky; top: 12px }
+.fig-panels > .card > .fig-preview { max-height: 36vh }
+.fig-palette-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 192px), 1fr)); gap: 12px }
+.fig-palette, .fig-item { align-items: flex-start; justify-content: start; text-align: left; font-size: 13px; gap: 10px; line-height: 1.6 }
+.fig-palette { padding: 14px }
+.fig-item strong { font-size: 15px }
+.fig-palette[aria-pressed=true], .fig-picked { border-color: var(--accent); background: var(--tint); color: var(--accent) }
+.fig-swatches { display: flex; width: 100%; height: 42px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border) }
+.fig-swatches > span { flex: 1 }
+.row > .fig-swatches { width: auto; flex-grow: 1; height: 18px }
+.fig-colors { font-size: 12px; flex: 1 }
+.fig-form { margin: 0; padding: 0; border: 0; min-width: 0 }
+.fig-form > .card { gap: 13px }
+.fig-form .row:not(:first-child) { gap: 6px }
+.fig-form .row:not(:first-child) button { padding: 7px 10px; font-size: 13px }
+.fig-data { font-family: Consolas, monospace; tab-size: 4 }
+.fig-candidates { grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)) }
+.fig-candidate { position: relative; padding: 16px }
+.fig-candidate.chosen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--tint) }
+.fig-zoom { position: absolute; top: 10px; right: 12px; color: var(--muted) }
+.fig-candidate > button:last-child { margin-top: auto }
+.fig-grid-image { position: relative; cursor: crosshair; user-select: none; overflow: hidden; color: var(--accent) }
+.fig-grid-image > img { width: 100%; pointer-events: none }
+.fig-grid-image > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.fig-grid-image > span { position: absolute; transform: translate(-50%, -50%); background: var(--card); font-weight: 600; border: 1px solid; border-radius: 8px; padding: 2px 8px }
+.fig-frame { border: 1px solid var(--border) }
+.fig-formula { background: var(--soft); border-radius: 12px; padding: 6px 18px; overflow: auto; font-size: 1.2em }
+.fig-notes { white-space: pre-wrap }
+@media (max-width: 1080px) {
+  .fig-panels, .fig-form { grid-template-columns: minmax(0, 1fr) }
+  .fig-panels > .card { position: static }
+  .figures .tabs button { font-size: 13px; padding-inline: 9px }
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四象限 / SWOT 矩阵（雾蓝灰）</title>
+<!-- 模板画廊 37·四象限 / SWOT 矩阵（swot-matrix）· 配色：雾蓝灰（mist）
+     版式：论文插图宽 14cm（5.5 英寸）、字约小五号；画布宽 ÷ 最小字号 ≤ 47。
+     改法：直接改框里的字；连线是网格里的细条（data-edge 标着属于哪条线），框变高变宽线会跟着走；
+     颜色只改 :root 里的变量。由 tools/figure_gallery/build.py 按清单生成。 -->
+<style>
+:root{--text:#1A1A1A;--text2:#4D5A6E;--line:#3C4E69;--line2:#7D8BA0;--dep:#8E9AAE;--axis:#8E9AAE;--node-fill:#FFFFFF;--node-stroke:#8E9AAE;--alt-fill:#E6EBF0;--alt-stroke:#BDC3D2;--soft-fill:#FFFFFF;--soft-stroke:#BDC3D2;--out-fill:#DADFE6;--out-stroke:#8E9AAE;--group-fill:#EEF1F5;--group-stroke:transparent;--sep:#D5DBE3;--label-fill:#87C3E7;--label-stroke:transparent;--label-text:#1A1A1A;--accent:#3C4E69;--accent-fill:#E6EBF0;--accent-text:#3C4E69;--point:#D55E00;--point-text:#B84A00;--bar-base:#BDC3D2;--bar-base-stroke:transparent}
+html,body{margin:0;padding:0;width:fit-content;height:fit-content;background:transparent}
+.fig{width:fit-content;height:fit-content;background:transparent;padding:6px;color:var(--text);font-family:Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;font-size:13px;line-height:1.2;font-weight:400;-webkit-font-smoothing:antialiased}
+.fig,.fig *{box-sizing:border-box;font-style:normal!important}
+.fig .katex{font-size:1em}
+.g{display:grid;grid-template-columns:8px 20px 8px 150px 8px 150px 46px 150px 8px;grid-template-rows:8px minmax(17px,auto) 12px minmax(44px,auto) 8px minmax(44px,auto) 8px minmax(44px,auto) 8px minmax(44px,auto) 16px minmax(15px,auto) 8px}
+.grp{border-radius:6px;background:var(--group-fill);border:0}
+.n{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 8px;border:1px solid var(--node-stroke);border-radius:2px;background:var(--node-fill);color:var(--text)}
+.n.alt{background:var(--alt-fill);border-color:var(--alt-stroke)}
+.n.soft{background:var(--soft-fill);border-color:var(--soft-stroke)}
+.n.out{background:var(--out-fill);border-color:var(--out-stroke)}
+.n.key{border:2px solid var(--accent);background:var(--accent-fill);padding:4px 7px}
+.lab{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 4px;border:1px solid transparent;border-radius:0;background:var(--label-fill);color:var(--label-text)}
+.al{text-align:left}.ac{text-align:center}.ar{text-align:right}
+.n .s,.lab .s,.tx .s{display:block;font-size:12px;color:var(--text2);font-weight:400}
+.tx .s.si{display:inline;margin-left:.25em}
+.ln{display:block}
+.tx{display:flex;flex-direction:column;min-width:0}.tx.inl{display:block}
+.vt{justify-content:flex-start}.vm{justify-content:center}.vb{justify-content:flex-end}
+.lv-note{font-size:12px;color:var(--text2)}.lv-body{font-size:13px}.lv-title{font-size:14px}.lv-num{font-size:16px;font-weight:700;color:var(--point-text)}
+.c-text{color:var(--text)}.c-text2{color:var(--text2)}.c-accent{color:var(--accent-text)}.c-point{color:var(--point-text)}
+.rule.rh{align-self:center;height:0;border-top:1px solid var(--sep)}
+.rule.rv{justify-self:center;width:0;border-left:1px solid var(--sep)}
+.mini{display:block}
+.mbars{display:flex;align-items:flex-end;border-bottom:1px solid var(--axis)}
+.mbars>div{flex:none}
+.msq{display:grid}
+.mtab{display:grid;border-top:1px solid var(--axis);border-bottom:1px solid var(--axis);padding-bottom:3px}
+.mtab .th{font-size:12px;line-height:1.2;padding:1px 0;color:var(--text);text-align:center;border-bottom:1px solid var(--axis);white-space:nowrap}
+.mtab .sk{display:flex;justify-content:center;align-items:flex-end}
+.mtab .sk>div{background:var(--bar-base)}
+.e{position:relative;min-width:0;min-height:0}
+.bl{border-left:var(--w) var(--bs) var(--c)}.br{border-right:var(--w) var(--bs) var(--c)}
+.bt{border-top:var(--w) var(--bs) var(--c)}.bb{border-bottom:var(--w) var(--bs) var(--c)}
+.rtl{border-top-left-radius:4px}.rtr{border-top-right-radius:4px}.rbl{border-bottom-left-radius:4px}.rbr{border-bottom-right-radius:4px}
+.s-main{--w:1px;--bs:solid;--c:var(--line)}
+.s-minor{--w:1px;--bs:dashed;--c:var(--line2)}
+.s-dep{--w:1px;--bs:solid;--c:var(--dep)}
+.s-loop{--w:2px;--bs:solid;--c:var(--accent)}
+.s-stage{--w:3px;--bs:solid;--c:var(--line)}
+.e.s-stage.a-r::after{content:"";position:absolute;width:0;height:0;right:0;top:-6.15px;border-left:10.8px solid var(--c);border-top:4.65px solid transparent;border-bottom:4.65px solid transparent}
+</style>
+</head>
+<body>
+<div class="fig" data-mh-palette="template:swot-matrix/mist" data-mh-template="swot-matrix">
+<div class="g">
+<div class="grp" data-id="gq" style="grid-area:4/4/11/7;margin:-8px"></div>
+<div class="grp" data-id="gs" style="grid-area:4/8/11/9;margin:-8px"></div>
+<div class="n al" data-id="qs" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r3-5" style="grid-area:4/4/7/5">优势 S<span class="s">网点密度高、覆盖广<br>骑行订单数据完整<br>运维团队响应快</span></div>
+<div class="n al" data-id="qw" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r3-5" style="grid-area:4/6/7/7">劣势 W<span class="s">早晚高峰潮汐失衡<br>人工调度成本偏高<br>车辆损耗、故障率高</span></div>
+<div class="n al" data-id="qo" data-mh-node="true" data-mh-col="c3-3" data-mh-row="r7-9" style="grid-area:8/4/11/5">机会 O<span class="s">地铁接驳需求增长<br>慢行交通政策支持<br>电子围栏技术成熟</span></div>
+<div class="n al" data-id="qt" data-mh-node="true" data-mh-col="c5-5" data-mh-row="r7-9" style="grid-area:8/6/11/7">威胁 T<span class="s">同类平台竞争加剧<br>停放监管日趋严格<br>极端天气影响出行</span></div>
+<div class="n al" data-id="so" data-mh-node="true" data-mh-col="c7-7" style="grid-area:4/8/5/9">SO 增长型<span class="s">沿地铁线扩展站点</span></div>
+<div class="n key al" data-id="wo" data-mh-node="true" data-mh-focus="true" data-mh-col="c7-7" style="grid-area:6/8/7/9">WO 扭转型<span class="s">预测驱动夜间调度</span></div>
+<div class="n al" data-id="st" data-mh-node="true" data-mh-col="c7-7" style="grid-area:8/8/9/9">ST 多元化<span class="s">电子围栏规范停放</span></div>
+<div class="n al" data-id="wt" data-mh-node="true" data-mh-col="c7-7" style="grid-area:10/8/11/9">WT 防御型<span class="s">收缩低效站点</span></div>
+<div class="e s-stage bt a-r" data-edge="comb" style="grid-area:4/7/11/8;align-self:center;height:0;margin-left:8px;margin-right:8px"></div>
+<div class="tx lv-title ac vm" data-id="h_good" style="grid-area:2/4/3/5">有利因素</div>
+<div class="tx lv-title ac vm" data-id="h_bad" style="grid-area:2/6/3/7">不利因素</div>
+<div class="tx lv-title ac inl" data-id="h_st" style="grid-area:2/8/3/9">策略组合<span class="s si">（TOWS）</span></div>
+<div class="tx lv-note ac vm" data-id="v_in" style="grid-area:4/2/7/3">内<span class="ln">部</span><span class="ln">条</span><span class="ln">件</span></div>
+<div class="tx lv-note ac vm" data-id="v_out" style="grid-area:8/2/11/3">外<span class="ln">部</span><span class="ln">环</span><span class="ln">境</span></div>
+<div class="tx lv-note ac vb" data-id="comb_l" style="grid-area:6/7/7/8;padding:0px 0px 4px 0px">两两<span class="ln">组合</span></div>
+<div class="tx lv-note al vm" data-id="foot" style="grid-area:12/2/13/9">横向看对目标有利还是不利，纵向看来自内部还是外部；右侧把四格两两组合成策略（示意）</div>
+</div>
+</div>
+</body>
+</html>

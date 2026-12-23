@@ -1,0 +1,43 @@
+{
+  "id": "fig_flow_q2",
+  "kind": "method",
+  "grammar": "iteration_loop",
+  "candidates": ["iteration_loop", "model_optimizer_tiers", "nested_scales", "pipeline_row"],
+  "palette": ["#4389A3", "#EDF5F7"],
+  "intent": "Q2 executes the Q1 plan under five random failure mechanisms in a monthly Monte Carlo and enlarges a schedule buffer until the chance constraint on the deadline holds, then validates the chosen plan on fresh replications.",
+  "description": "Method figure for Problem 2, drawn as one connected closed loop with all arrows going clockwise. Entering the loop from the left, a box \"Q1 combined plan\" holding a small grid of cells sends a solid arrow labelled \"plan x*\" into the first loop step. Loop step 1 at the top left: box \"Derated MILP\" holding the formula \"Q_E ← A·Q_E\" and the text \"buffer Δ on deadline\". A solid arrow points right into loop step 2 at the top right: a large box \"Monthly Monte Carlo\" holding a small flat illustration of a tether with a climber next to a small rocket on a pad, and a column of five small labelled chips \"tether sway\", \"elevator breakdown\", \"tether severance\", \"apex-leg loss\", \"launch failure\". A solid arrow points down into loop step 3 at the bottom right: box \"State recursion\" holding a few offset stacked sheets for the replications and the formula \"R_k = R_(k−1) − D_k\". A solid arrow labelled \"T, C samples\" points left into loop step 4 at the bottom left: a labelled gate \"Reliability target met?\" holding the formula \"Pr(T ≤ deadline) ≥ p\". From this gate a dashed arrow labelled \"no: increase Δ\" points up into \"Derated MILP\", closing the loop. One exit arrow labelled \"yes\" leaves the gate to the right of the loop's bottom edge and points into an outside box \"Fresh validation\" holding the capsule label \"Wilson interval\" and the text \"new random seed\", outlined in the highlight colour. Below the loop, a small dashed side card \"Sobol indices, 8 factors\" is joined to \"Monthly Monte Carlo\" by a short dashed line. Along the bottom edge, a one-row legend strip: a short solid line followed by \"main flow\" and a short dashed line followed by \"re-plan\". Write every label exactly as given. No other text.",
+  "strings": [
+    "Q1 combined plan",
+    "plan x*",
+    "Derated MILP",
+    "Q_E ← A·Q_E",
+    "buffer Δ on deadline",
+    "Monthly Monte Carlo",
+    "tether sway",
+    "elevator breakdown",
+    "tether severance",
+    "apex-leg loss",
+    "launch failure",
+    "State recursion",
+    "R_k = R_(k−1) − D_k",
+    "T, C samples",
+    "Reliability target met?",
+    "Pr(T ≤ deadline) ≥ p",
+    "no: increase Δ",
+    "yes",
+    "Fresh validation",
+    "Wilson interval",
+    "new random seed",
+    "Sobol indices, 8 factors",
+    "main flow",
+    "re-plan"
+  ],
+  "relations": [
+    "an arrow labelled \"plan x*\" points from \"Q1 combined plan\" into \"Derated MILP\"",
+    "an arrow points from \"Derated MILP\" into \"Monthly Monte Carlo\"",
+    "an arrow points from \"Monthly Monte Carlo\" into \"State recursion\"",
+    "an arrow labelled \"T, C samples\" points into \"Reliability target met?\"",
+    "the dashed arrow labelled \"no: increase Δ\" points into \"Derated MILP\"",
+    "an arrow labelled \"yes\" points into \"Fresh validation\""
+  ]
+}

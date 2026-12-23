@@ -1,0 +1,44 @@
+{
+  "id": "fig_flow_q1",
+  "kind": "method",
+  "grammar": "model_optimizer_tiers",
+  "candidates": [
+    "model_optimizer_tiers",
+    "pipeline_row",
+    "stage_strip",
+    "iteration_loop"
+  ],
+  "palette": [
+    "#A3434C",
+    "#F7EDEE"
+  ],
+  "intent": "Task 1 couples an hourly shadow-and-RC zone simulator with an exact per-facade enumeration that picks the feasible minimum of J1, then refines it and toggles roof and mass options.",
+  "description": "Method figure for Task 1, drawn as one connected diagram in two tiers. Upper tier, a group titled \"Zone simulator\": four boxes in a left-to-right chain joined by short right-pointing arrows. Box \"Device polygons\" holds a small flat front-elevation drawing of one window with a horizontal overhang bar above it and a darker shadow parallelogram over the top of the glass, drawn straight-on in 2D. Box \"Sunlit fraction f_sl(t)\" holds a small row of cells in the main colour steps shading from light to dark, standing for time steps. Box \"RC zone-year\" holds a small flat cross-section glyph of a column of thin horizontal bars like slab cells next to one circle node. Box \"Q_c, Q_h, UDI, DA300\" holds a small table grid glyph. Lower tier, a full-width group titled \"Per-facade enumeration\": four boxes in a left-to-right chain joined by short right-pointing arrows. Box \"x_k = (family, geometry, glazing)\" holds a small row of five flat facade glyphs with different shade types: overhang, louvre, fins, screen, trellis. Box \"Daylight filter: UDI, DA300\" holds a small funnel outline. Box \"argmin J₁ = Q_c + w_h Q_h\" sits in a small white formula box with a thin light-gray outline. Box \"Local refinement of P, F\" holds a small grid of dots around one dot. To the right of the lower tier, a capsule labelled \"Cool roof × exposed mass\" receives a right-pointing arrow from \"Local refinement of P, F\", and a right-pointing arrow from the capsule points into a small star in the highlight colour labelled \"x*\". One vertical arrow labelled \"simulate x_k\" points up from \"x_k = (family, geometry, glazing)\" into \"Device polygons\". Exactly one arrow leaves the upper tier downward: it starts at the bottom edge of the rightmost upper box \"Q_c, Q_h, UDI, DA300\", runs straight down to the lower tier, turns left along a thin elbow path and points into the top of \"Daylight filter: UDI, DA300\"; this elbow arrow is labelled \"J₁, UDI\". The boxes \"Sunlit fraction f_sl(t)\" and \"RC zone-year\" connect only to their left and right neighbours, plus the dashed feedback described next. One curved dashed arrow labelled \"re-simulate\" goes from \"Local refinement of P, F\" up into \"RC zone-year\". Along the bottom edge, a one-row legend strip: a short solid dark gray line followed by \"main flow\" and a short dashed line followed by \"feedback\". Every pictogram is a flat 2D line drawing seen straight-on. No other text.",
+  "strings": [
+    "Zone simulator",
+    "Device polygons",
+    "Sunlit fraction f_sl(t)",
+    "RC zone-year",
+    "Q_c, Q_h, UDI, DA300",
+    "Per-facade enumeration",
+    "x_k = (family, geometry, glazing)",
+    "Daylight filter: UDI, DA300",
+    "argmin J₁ = Q_c + w_h Q_h",
+    "Local refinement of P, F",
+    "Cool roof × exposed mass",
+    "x*",
+    "simulate x_k",
+    "J₁, UDI",
+    "re-simulate",
+    "main flow",
+    "feedback"
+  ],
+  "relations": [
+    "an arrow labelled \"simulate x_k\" points up into \"Device polygons\"",
+    "the arrow labelled \"J₁, UDI\" starts at the box \"Q_c, Q_h, UDI, DA300\"",
+    "the arrow labelled \"J₁, UDI\" points into \"Daylight filter: UDI, DA300\"",
+    "an arrow from \"Device polygons\" points into \"Sunlit fraction f_sl(t)\"",
+    "the dashed arrow labelled \"re-simulate\" points into \"RC zone-year\"",
+    "an arrow from \"Cool roof × exposed mass\" points into the star labelled \"x*\""
+  ]
+}

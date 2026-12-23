@@ -1,0 +1,1116 @@
+[
+  {
+    "id": "opt_lp",
+    "subdomain": "linear_programming",
+    "name": "线性规划 (LP)",
+    "en": "Linear Programming",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "资源分配",
+      "配料",
+      "线性约束",
+      "生产计划",
+      "allocation",
+      "linear"
+    ],
+    "baseline_pair": "opt_lp",
+    "upgrade_paths": [
+      "opt_milp",
+      "opt_robust",
+      "opt_stochastic"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "sensitivity",
+    "diagnostic_refs": [
+      "linear_proofs.recover",
+      "allocation.audit_linear"
+    ],
+    "knowledge": {
+      "essence": "在多面体上找线性目标的支撑面",
+      "applicability": "投入可分、边际消耗固定、总量可相加",
+      "exclusions": "开停固定费或整批选择尚未建模",
+      "formula": "min c^T x  s.t. Ax <= b, x >= 0",
+      "derivation": "把每种活动对同一资源的单位占用按活动量相加。用非负价格合成目标的对偶界",
+      "estimation": "按同一计划期估单位消耗，逐行标单位、上下界和容差",
+      "solver": {
+        "tier": "T1",
+        "entry": "allocation.linear",
+        "scope": "线性连续行，可给双边界。精确证书另转成标准形"
+      },
+      "selection_validation": "重算原单位松弛，改变紧约束右端核对边际价格，必要时枚举小例顶点",
+      "strong_baseline": "原可执行调度与同边界下的贪心补足，另给对偶界",
+      "diagnostics": "查原对偶差、互补松弛和最优面宽度",
+      "failure_conditions": "存在可行改进射线或影子价格跨越换基点",
+      "improvement": "引入批量整数，或对不确定资源逐行设预算",
+      "visualization": "右端改变时的目标斜率、换基点和缺口",
+      "writing": "分别陈述可行解、数值最优状态与严格证明，报价只在有效区间解释",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_lp",
+        "checks": [
+          "tests/test_allocation_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_milp",
+    "subdomain": "integer_programming",
+    "name": "混合整数线性规划 (MILP)",
+    "en": "Mixed-Integer Linear Programming",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "排班",
+      "选址",
+      "整数决策",
+      "开闭开关",
+      "投资组合",
+      "milp",
+      "integer",
+      "scheduling"
+    ],
+    "baseline_pair": "opt_lp",
+    "upgrade_paths": [
+      "opt_bilevel",
+      "opt_robust",
+      "opt_colgen"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "convergence",
+    "diagnostic_refs": [
+      "allocation.audit_linear"
+    ],
+    "knowledge": {
+      "essence": "连续资源分配叠加离散逻辑",
+      "applicability": "有容量、整批数、固定启用成本或互斥选择",
+      "exclusions": "非线性未给等价变换或有界近似",
+      "formula": "min c^T x + d^T y  s.t. Ax + By <= b, y in {0,1}^m",
+      "derivation": "以二元变量控制可行域，用真实容量连接流量和开关。松弛整数得界",
+      "estimation": "从每行变量盒推出最小足够的大常数，分开数量与金额单位",
+      "solver": {
+        "tier": "T1",
+        "entry": "allocation.linear",
+        "scope": "有限规模线性混合变量和整数行，另查原约束"
+      },
+      "selection_validation": "同一时限报告可行上界和松弛下界，小例逐个开关固定再解连续子问题",
+      "strong_baseline": "连续松弛加可行修复，对比确定规则方案",
+      "diagnostics": "查未开即用、整数误差、最坏违反行与剩余间隙",
+      "failure_conditions": "只有松弛解，或四舍五入后破坏等式",
+      "improvement": "增加有效不等式、分解共享资源或细化逻辑约束",
+      "visualization": "同轴记录可行界、对偶界、首次可行时刻和停机原因",
+      "writing": "用原业务单位报告每项约束余量，说明到时未证最优的部分",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_milp",
+        "checks": [
+          "tests/test_allocation_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_nlp_sqp",
+    "subdomain": "nonlinear_programming",
+    "name": "非线性规划 (SQP / 内点法)",
+    "en": "Nonlinear Programming (SLSQP / Interior Point)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "非线性目标",
+      "非线性约束",
+      "连续参数寻优",
+      "工程设计",
+      "nonlinear",
+      "sqp"
+    ],
+    "baseline_pair": "opt_lp",
+    "upgrade_paths": [
+      "opt_nsga2",
+      "opt_robust"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "surface",
+    "diagnostic_refs": [
+      "comparison.constraints"
+    ],
+    "knowledge": {
+      "essence": "在当前点解带线性化约束的二次近似",
+      "applicability": "响应平滑，变量有明确尺度与局部可行邻域",
+      "exclusions": "跳变、离散开关或非光滑罚损支配",
+      "formula": "min f(x)  s.t. g(x) <= 0, h(x) = 0, l <= x <= u",
+      "derivation": "展开目标至二阶、约束至一阶，用拉格朗日函数近似曲率，沿可行改进步更新",
+      "estimation": "按物理量级缩放变量，差分步与数据分辨率分开设",
+      "solver": {
+        "tier": "T2",
+        "entry": "planning_templates.constrained",
+        "scope": "填光滑标量目标和约束，SLSQP 多起点，只给局部候选"
+      },
+      "selection_validation": "多起点和不同步长复算，独立查活动约束梯度及最优性残差",
+      "strong_baseline": "解析可解特例与有界小维网格精化",
+      "diagnostics": "核方向导数、站立性、互补项和活动梯度秩",
+      "failure_conditions": "不同起点收敛到显著不同目标或违反原约束",
+      "improvement": "消去等式、变量重参数化，必要时做分支界",
+      "visualization": "可行域内叠加目标等高线、不同吸引域和约束切点",
+      "writing": "说明收敛条件与局部性，若称全局须另证凸性或构造匹配下界",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_nlp_sqp",
+        "checks": [
+          "tests/test_planning_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "opt_eps_constraint",
+    "subdomain": "multi_objective",
+    "name": "ε-约束法多目标规划",
+    "en": "Epsilon-Constraint Multi-Objective Optimization",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "双目标",
+      "多目标",
+      "帕累托前沿",
+      "成本与碳排",
+      "成本与风险",
+      "pareto",
+      "tradeoff"
+    ],
+    "baseline_pair": "opt_milp",
+    "upgrade_paths": [
+      "opt_nsga2",
+      "opt_robust"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "pareto_front",
+    "diagnostic_refs": [
+      "frontier.enumerate_program",
+      "frontier.preference_intervals"
+    ],
+    "knowledge": {
+      "essence": "以另一个目标的上限刻画允许的牺牲",
+      "applicability": "两项目标冲突，有明确单位与离散范围",
+      "exclusions": "连续非凸问题却要求有限步穷尽前沿",
+      "formula": "min f_1(x)  s.t. f_2(x) <= eps_k, x in X",
+      "derivation": "固定次指标预算解主目标，在主目标并列时再优化次指标，收紧预算",
+      "estimation": "统一最大最小方向，按次目标可达格距定推进量",
+      "solver": {
+        "tier": "T1",
+        "entry": "frontier.epsilon_program",
+        "scope": "有界双目标整数线性问题，按可达值推进"
+      },
+      "selection_validation": "小范围枚举非支配集，核对端点、并列及中止条件",
+      "strong_baseline": "加权和扫权重并标明其无法支持的点",
+      "diagnostics": "回代每个预算，检查弱有效点、重复点和未覆盖段",
+      "failure_conditions": "步长跨越可达值或子问题到时无界证",
+      "improvement": "自适应细分决策切换附近的预算",
+      "visualization": "标出不受线性权重支持的点、端点与未核区间",
+      "writing": "说明前沿完整性只对核准的离散问题成立，按增量回报解释折中",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_eps_constraint",
+        "checks": [
+          "tests/test_allocation_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_nsga2",
+    "subdomain": "multi_objective",
+    "name": "NSGA-II / NSGA-III 多目标进化优化",
+    "en": "NSGA-II Multi-Objective Evolutionary Algorithm",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "多目标",
+      "非凸帕累托",
+      "复杂非线性",
+      "多目标调度",
+      "nsga",
+      "pareto",
+      "evolutionary"
+    ],
+    "baseline_pair": "opt_eps_constraint",
+    "upgrade_paths": [
+      "opt_robust",
+      "game_sobol"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "pareto_front",
+    "diagnostic_refs": [
+      "frontier.compare_program",
+      "frontier.pareto"
+    ],
+    "knowledge": {
+      "essence": "按支配层级和目标空间拥挤距离维持候选多样性",
+      "applicability": "多目标冲突且每个方案能稳定评估约束与代价",
+      "exclusions": "要求小离散题的全局证书，或不可行性无法判定",
+      "formula": "x≺y ⇔ ∀j f_j(x)≤f_j(y) 且 ∃j f_j(x)<f_j(y)",
+      "derivation": "在同代父子并集上逐层移掉非支配点，截断层按邻距保留稀疏区域",
+      "estimation": "预设方向、整数位置、种群、种子与固定超体积参照点",
+      "solver": {
+        "tier": "T1",
+        "entry": "frontier.nsga2",
+        "scope": "仅双目标 NSGA-II 有界实数与指定整数维，需本题评价函数。未实现 NSGA-III"
+      },
+      "selection_validation": "固定总评价次数，跨种子报告超体积和可行率，在小题对拍精确前沿",
+      "strong_baseline": "同预算随机可行搜索与 ε 约束解集",
+      "diagnostics": "检查违规残差、重复个体、参照点是否被有效点支配",
+      "failure_conditions": "超体积比较换了量尺或可行集为空",
+      "improvement": "设计保可行交叉，按约束结构修复并计入预算",
+      "visualization": "叠加精确前沿、不同种子缺口和不可行边界",
+      "writing": "称近似非支配解集，给评价预算及被漏掉的区域",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_nsga2",
+        "checks": [
+          "tests/test_allocation_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_vrptw",
+    "subdomain": "routing",
+    "name": "带时间窗车辆路径规划 (VRPTW)",
+    "en": "Vehicle Routing Problem with Time Windows",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "路径优化",
+      "物流配送",
+      "冷链",
+      "无人机协同",
+      "时间窗",
+      "vrp",
+      "routing",
+      "delivery"
+    ],
+    "baseline_pair": "opt_tsp_aco",
+    "upgrade_paths": [
+      "opt_stochastic",
+      "opt_nsga2",
+      "opt_colgen"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "route",
+    "diagnostic_refs": [
+      "allocation.check_routes"
+    ],
+    "knowledge": {
+      "essence": "在客户分配、访问次序和允许到达时刻间联立决策",
+      "applicability": "有车辆容量、行驶时间、服务时长、营业窗和车场",
+      "exclusions": "取送依赖、路况时变或分批服务未编码",
+      "formula": "每客恰访一次，t_j≥t_i+s_i+τ_ij−M_ij(1−x_ij)，a_i≤t_i≤b_i",
+      "derivation": "先守恒车流，以回路约束排除断开的子环，再递推等待、服务开始和回程时间",
+      "estimation": "分别估时间和费用矩阵，明确等待、回场、服务开始与结束口径",
+      "solver": {
+        "tier": "T1",
+        "entry": "allocation.vrptw",
+        "scope": "单车场、每车至多一趟、带容量与单服务开始窗，输入须使用同一整数时钟，独立回放每条路线"
+      },
+      "selection_validation": "逐车重放原钟和原里程，枚举小例客户排列与分车",
+      "strong_baseline": "按最早截止插入并局部换边，使用同样的车辆优先级",
+      "diagnostics": "查重复、遗漏、最小余窗、回场超限与时间离散误差",
+      "failure_conditions": "只按路程可行或四舍五入导致越窗",
+      "improvement": "用迟到情景核稳健性，必要时改动态行程矩阵",
+      "visualization": "以路线和同编号服务窗时间线共同定位最紧客户",
+      "writing": "分别列车数、总成本、等待和最小余窗，注明先后目标及整数化损失",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_vrptw",
+        "checks": [
+          "tests/test_allocation_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_tsp_aco",
+    "subdomain": "routing",
+    "name": "旅行商与蚁群/模拟退火路径优化",
+    "en": "TSP with Ant Colony / Simulated Annealing",
+    "role_tier": "baseline",
+    "problem_signatures": [
+      "巡检路线",
+      "最短环路",
+      "旅行商",
+      "tsp",
+      "tour",
+      "simulated annealing"
+    ],
+    "baseline_pair": "opt_tsp_aco",
+    "upgrade_paths": [
+      "opt_vrptw",
+      "opt_milp"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "route",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "以置换表示单车闭合遍历",
+      "applicability": "每处恰到一次、无容量时间窗、成本已知",
+      "exclusions": "分车、时间依赖、服务顺序有硬限制",
+      "formula": "min sum c_{pi(k), pi(k+1)} over permutations pi",
+      "derivation": "把起点固定去掉循环对称，交换或反转子段，用温度控制接受劣解概率",
+      "estimation": "按典型换边代价选择初温，明确距离和方向",
+      "solver": {
+        "tier": "T2",
+        "entry": "planning_templates.tour",
+        "scope": "对称完备费用表，NetworkX 模拟退火，九点内穷举。没有蚁群实现"
+      },
+      "selection_validation": "多种子同预算对比，并复核末点回起点的费用",
+      "strong_baseline": "最近邻加二边交换，小例枚举闭环",
+      "diagnostics": "检查访问集合、重复、闭合及路径交叉",
+      "failure_conditions": "最短路闭包穿越了禁止重复访问的站点",
+      "improvement": "声明路网中途过站规则，再决定是否回到原图求解",
+      "visualization": "标出改变的边及相对基线路程差",
+      "writing": "分开描述访问顺序与实际道路，报告种子差异和已知界",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_tsp_aco",
+        "checks": [
+          "tests/test_planning_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "opt_min_cost_flow",
+    "subdomain": "network_opt",
+    "name": "网络流与最小费用最大流",
+    "en": "Min-Cost Max-Flow Network Optimization",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "调水",
+      "管网",
+      "运输网络",
+      "电力潮流简化",
+      "流量平衡",
+      "network flow",
+      "max flow"
+    ],
+    "baseline_pair": "opt_lp",
+    "upgrade_paths": [
+      "opt_milp",
+      "opt_robust"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "sankey",
+    "diagnostic_refs": [
+      "network_lab.check_flow"
+    ],
+    "knowledge": {
+      "essence": "在节点净收支平衡的网络上定量输送",
+      "applicability": "货物同质、容量可分、边单位成本固定",
+      "exclusions": "有固定费、跨品类共享或流量改变单位成本",
+      "formula": "min sum c_e f_e  s.t. B f = b, 0 <= f_e <= u_e",
+      "derivation": "由节点平衡得到关联矩阵。残量网络无负费用环给出固定流量最优性条件",
+      "estimation": "统一流量刻度，源汇需求同额，核反向边成本",
+      "solver": {
+        "tier": "T1",
+        "entry": "network_lab.flow",
+        "scope": "源汇整数容量，固定流量最低费用或最小费用最大流"
+      },
+      "selection_validation": "逐点查守恒与容量，核最大流最小割及费用势，小例枚举边流",
+      "strong_baseline": "同运量下最短增广路径方案和独立线性规划",
+      "diagnostics": "找瓶颈割、负费用改进环与正价格饱和边",
+      "failure_conditions": "目标流不可达或把最大流当最低费",
+      "improvement": "以分段增量表示边际拥堵，启用费另加开关",
+      "visualization": "以守恒流量定宽，单独标记割上余量和绕行成本",
+      "writing": "说明先最大化流量还是固定需求，分别报告缺口与费用",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_min_cost_flow",
+        "checks": [
+          "tests/test_network_lab.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_dp",
+    "subdomain": "dynamic_programming",
+    "name": "动态规划 (DP / 近似动态规划)",
+    "en": "Dynamic Programming",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "多阶段决策",
+      "库存控制",
+      "背包",
+      "资源跨期分配",
+      "dynamic programming",
+      "multistage"
+    ],
+    "baseline_pair": "opt_lp",
+    "upgrade_paths": [
+      "opt_mpc",
+      "opt_stochastic"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "state_raster",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "当前状态压缩与未来收益相关的全部历史",
+      "applicability": "能定义阶段、合法动作、转移律和终值",
+      "exclusions": "未观测信息影响行动或收益跨期不可加且未扩展状态",
+      "formula": "V_t(s)=max_a[r_t(s,a)+γΣ_u P_t(u∣s,a)V_{t+1}(u)]",
+      "derivation": "按下一状态作条件期望，利用从该状态起的最优子结构从终期逆推",
+      "estimation": "估计转移概率时保留动作条件，折扣须匹配阶段长度",
+      "solver": {
+        "tier": "T1",
+        "entry": "finite_decisions.backward",
+        "scope": "小型有限状态、已知转移、有限期完全观测，可精确重放"
+      },
+      "selection_validation": "枚举小策略，按策略正向传播占用率并累加折现价值",
+      "strong_baseline": "固定规则与短视策略，在同一初始分布比较",
+      "diagnostics": "核每行概率和、终值、不可达状态及并列动作机会损失",
+      "failure_conditions": "相同状态在不同历史下的后续分布不同",
+      "improvement": "加入记忆、资源余额或信念状态并量化状态压缩误差",
+      "visualization": "标出策略切换线、近并列动作与实际占用",
+      "writing": "给出状态充分性理由和终端处理，勿以代表性路径代替期望",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_dp",
+        "checks": [
+          "tests/test_finite_decisions.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_bilevel",
+    "subdomain": "hierarchical",
+    "name": "双层规划 (主从博弈优化)",
+    "en": "Bi-level Optimization",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "政府与企业",
+      "定价与需求响应",
+      "补贴策略",
+      "主从决策",
+      "bilevel",
+      "pricing"
+    ],
+    "baseline_pair": "opt_milp",
+    "upgrade_paths": [
+      "game_stackelberg",
+      "opt_robust"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "surface",
+    "diagnostic_refs": [
+      "finite_decisions.commitment"
+    ],
+    "knowledge": {
+      "essence": "上层决策改变下层的最优反应集合",
+      "applicability": "行动有先后，两方目标不同且下层可观察承诺",
+      "exclusions": "同一决策者两阶段补救或双方同时行动",
+      "formula": "min_x F(x, y*(x))  s.t. y*(x) in argmin_y {f(x,y) : g(x,y) <= 0}",
+      "derivation": "先固定上层量求下层全体最优解，再声明上层对并列反应采用何种选择",
+      "estimation": "分别标定两层成本与信息，给互补项界的来源",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "仅核离散承诺的跟随者并列。连续或整数双层须推导两层可行域"
+      },
+      "selection_validation": "小型网格逐层枚举，对比乐观和悲观值，随机复核下层偏离收益",
+      "strong_baseline": "分权顺序决策与集中最优界",
+      "diagnostics": "查下层全局性、约束资格、互补残差与多解",
+      "failure_conditions": "非凸下层直接以一阶条件替代，或跟随规则未定",
+      "improvement": "在可证凸性后用强对偶，离散反应分支比较",
+      "visualization": "反应曲线的跳跃和上层损失上下包络",
+      "writing": "说明谁先行动、能看到什么、并列选择怎样改变建议",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_bilevel",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "opt_stochastic",
+    "subdomain": "uncertainty_opt",
+    "name": "两阶段随机规划 (SAA)",
+    "en": "Two-Stage Stochastic Programming (SAA)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "随机需求",
+      "不确定风光出力",
+      "应急物资预置",
+      "情景树",
+      "stochastic",
+      "scenario"
+    ],
+    "baseline_pair": "opt_milp",
+    "upgrade_paths": [
+      "opt_robust",
+      "opt_chance"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "raincloud",
+    "diagnostic_refs": [
+      "allocation.audit_linear"
+    ],
+    "knowledge": {
+      "essence": "把不可提前知晓的信息限制写入决策变量",
+      "applicability": "先做不可撤回选择，观察完整情景后才能补救",
+      "exclusions": "在做补救时仍无法观察整条未来路径",
+      "formula": "min c^T x + E_xi[Q(x, xi)]  approx  c^T x + sum p_s q_s^T y_s",
+      "derivation": "所有情景共享第一阶段变量，各自复制补救变量与资源行，按情景概率加总",
+      "estimation": "说明情景相关性与概率来源，按成本发生时刻折算",
+      "solver": {
+        "tier": "T1",
+        "entry": "allocation.recourse",
+        "scope": "已知有限联合情景，两阶段整数或连续补救。多期树需另外推导"
+      },
+      "selection_validation": "独立重抽整段情景，并与逐情景完美信息界区分",
+      "strong_baseline": "按均值选定再补救的固定方案，回放同一批情景",
+      "diagnostics": "查首阶段唯一性、补救不可行概率和尾部损失",
+      "failure_conditions": "情景专有前置决策偷看未来或删去昂贵失败情景",
+      "improvement": "调整补救容量，引入尾部损失或多期非预见性约束",
+      "visualization": "配对展示同情景差额、违约点与尾部条件均值",
+      "writing": "分开写随机解价值与完美信息价值，注明独立检验情景",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_stochastic",
+        "checks": [
+          "tests/test_scenario_plans.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_robust",
+    "subdomain": "uncertainty_opt",
+    "name": "鲁棒优化 (Bertsimas-Sim 预算不确定集)",
+    "en": "Robust Optimization (Budget Uncertainty)",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "最坏情况",
+      "极端波动",
+      "分布未知",
+      "保守度权衡",
+      "robust",
+      "worst-case",
+      "uncertainty"
+    ],
+    "baseline_pair": "opt_milp",
+    "upgrade_paths": [
+      "opt_stochastic",
+      "opt_nsga2"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "sensitivity",
+    "diagnostic_refs": [
+      "allocation.audit_linear"
+    ],
+    "knowledge": {
+      "essence": "以可解释的扰动集合保护约束",
+      "applicability": "知道系数最大增幅和可同时恶化的份额",
+      "exclusions": "需要给违约概率却只有区间信息",
+      "formula": "aᵀx+max{Σd_j x_j u_j: 0≤u≤1, Σu≤Γ}≤b",
+      "derivation": "固定决策后最坏代价是最大的若干贡献及下一项分数。用上界及预算对偶价格线性化",
+      "estimation": "以历史偏差或审定工况给 d 和 Γ，保留原量纲",
+      "solver": {
+        "tier": "T1",
+        "entry": "allocation.budgeted",
+        "scope": "非负受扰变量、线性上界行、逐行系数增量预算"
+      },
+      "selection_validation": "从零预算扫至最大，用极点枚举和对抗排序核每行",
+      "strong_baseline": "标称计划及全区间最坏计划，同一情景回放",
+      "diagnostics": "查保护溢价、紧行切换、跨行相关与符号",
+      "failure_conditions": "实际偏差超出集合或把预算误说成置信度",
+      "improvement": "拆分共同冲击与局部扰动，重新推导支撑函数",
+      "visualization": "保护代价随预算变化的折点和最坏余量",
+      "writing": "区分集合内可行性与集合外经验表现，不承诺未校准概率",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_robust",
+        "checks": [
+          "tests/test_scenario_plans.py"
+        ],
+        "status": "bounded_solver_check",
+        "references": [
+          {
+            "url": "https://web.mit.edu/~dbertsim/www/papers/melvyn/The-Price-Of-Robustness-OR52.pdf",
+            "title": "The Price of Robustness",
+            "section": "Theorem 1",
+            "page": 4
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "opt_chance",
+    "subdomain": "uncertainty_opt",
+    "name": "机会约束规划 (Chance-Constrained)",
+    "en": "Chance-Constrained Programming",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "可靠性约束",
+      "服务水平95%",
+      "失负荷概率",
+      "chance constraint",
+      "reliability"
+    ],
+    "baseline_pair": "opt_milp",
+    "upgrade_paths": [
+      "opt_robust",
+      "opt_stochastic"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "heatmap",
+    "diagnostic_refs": [
+      "allocation.audit_linear"
+    ],
+    "knowledge": {
+      "essence": "限制至少一条行约束被破坏的总概率",
+      "applicability": "有联合情景和可解释的违约预算",
+      "exclusions": "只有各指标边际分布却假定独立",
+      "formula": "min f(x)  s.t. P(g(x, xi) <= 0) >= 1 - alpha",
+      "derivation": "每个情景用一个共同开关释放该情景全部行，限制释放情景的概率和",
+      "estimation": "用变量盒逐行推松弛上界，保留精确概率质量",
+      "solver": {
+        "tier": "T1",
+        "entry": "allocation.joint_chance",
+        "scope": "有界决策、给定有限情景、上界约束的联合违约概率"
+      },
+      "selection_validation": "逐情景重放实际违反的并集，在未用情景上另估置信上界",
+      "strong_baseline": "相同代价口径的全情景可行解与期望值计划",
+      "diagnostics": "查最坏超限、并集和逐项违约率差别",
+      "failure_conditions": "概率口径错置或有限场景遗漏大损失",
+      "improvement": "补充缺失尾部并比较尾损失约束",
+      "visualization": "情景与约束交叉标违约幅度，按联合质量排序",
+      "writing": "写清约束是联合还是逐条，分开训练情景与总体风险",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_chance",
+        "checks": [
+          "tests/test_scenario_plans.py"
+        ],
+        "status": "bounded_solver_check"
+      }
+    }
+  },
+  {
+    "id": "opt_colgen",
+    "subdomain": "decomposition",
+    "name": "列生成 / Benders 分解",
+    "en": "Column Generation / Benders Decomposition",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "超大规模排班",
+      "下料问题",
+      "机组组合",
+      "耦合子问题",
+      "column generation",
+      "benders"
+    ],
+    "baseline_pair": "opt_milp",
+    "upgrade_paths": [
+      "opt_robust"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "convergence",
+    "diagnostic_refs": [
+      "allocation.audit_linear"
+    ],
+    "knowledge": {
+      "essence": "在稀疏可行结构上按需补列或补切面",
+      "applicability": "变量或约束极多且有可精确定价或给割的分解",
+      "exclusions": "没有可定界的子问题却需要最优性证明",
+      "formula": "r_j=c_j−a_jᵀπ。最小化标准形中 r_j<0 给改进候选",
+      "derivation": "从受限主问题取对偶价格，求所有省略列中的最小约化成本。对偶割则在参数化子问题上推导",
+      "estimation": "按业务定义列的覆盖向量和成本，给可行初始基",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "只核已生成列的原始计划。须为本题定义主问题及定价或分离子问题"
+      },
+      "selection_validation": "小例同全列模型对拍，对稳定化价格再用原价格核终止",
+      "strong_baseline": "完整 LP 松弛与启发式可行计划",
+      "diagnostics": "查对偶震荡、重复列、定价下界与松弛后整数间隙",
+      "failure_conditions": "仅靠启发式没找到列就宣称全局最优",
+      "improvement": "用精确定价终检，必要时加入分支规则或可行割",
+      "visualization": "标出受限值、有效界与各轮定价改进",
+      "writing": "说明是在补列还是补割，线性松弛收敛不代表整数最优",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_colgen",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  },
+  {
+    "id": "opt_facility",
+    "subdomain": "location",
+    "name": "设施选址 (p-中位 / 最大覆盖 / 集合覆盖)",
+    "en": "Facility Location (p-Median / MCLP)",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "选址",
+      "应急仓库",
+      "充电桩布局",
+      "基站覆盖",
+      "facility",
+      "location",
+      "coverage"
+    ],
+    "baseline_pair": "opt_lp",
+    "upgrade_paths": [
+      "opt_vrptw",
+      "opt_robust"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "layer_map",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "在给定设施数量下最小化总服务负担",
+      "applicability": "站址离散、需求已知、客户可就近分配",
+      "exclusions": "站点有容量、服务公平为硬约束或覆盖率为唯一目标",
+      "formula": "min sum w_i d_ij y_ij  s.t. sum_j x_j = p, y_ij <= x_j",
+      "derivation": "固定开点后每个客户独立选最小费用点，因此可放松分配份额并回代完整指派",
+      "estimation": "以可达路径代价构建矩阵，区分单向时间与往返费用",
+      "solver": {
+        "tier": "T2",
+        "entry": "planning_templates.p_median",
+        "scope": "无容量加权 p 中位模板，需填写服务成本与需求。非覆盖模型"
+      },
+      "selection_validation": "枚举小站址子集，扫描开点数与需求偏移，核最偏远客户",
+      "strong_baseline": "贪心加点加单点交换",
+      "diagnostics": "查未覆盖需求、平局、平均和最坏服务时间",
+      "failure_conditions": "用直线距离跨不可达障碍或发生容量超载",
+      "improvement": "加容量流量行或最大服务时长上限",
+      "visualization": "以服务联系、未覆盖点和边际站址收益定位盲区",
+      "writing": "阐明为何平均服务代价适合目标，并交代受损群体",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_facility",
+        "checks": [
+          "tests/test_planning_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "opt_jobshop",
+    "subdomain": "scheduling",
+    "name": "车间/流水线排程 (FJSP / Gantt)",
+    "en": "Job-Shop & Flow-Shop Scheduling",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "排产",
+      "车间调度",
+      "甘特图",
+      "完工时间",
+      "makespan",
+      "job shop",
+      "schedule"
+    ],
+    "baseline_pair": "opt_milp",
+    "upgrade_paths": [
+      "opt_nsga2",
+      "opt_stochastic"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "gantt",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "工序先后图与机器互斥次序共同决定工期",
+      "applicability": "加工时长确定、机器一次仅加工一件",
+      "exclusions": "维护日历、切换损失或批处理尚未表示",
+      "formula": "min C_max  s.t. precedence, non-overlapping machine intervals",
+      "derivation": "每道工序建立半开占用区间，以先后约束连接同一作业，并对同机区间禁止重叠",
+      "estimation": "用统一时钟离散持续时间，记录换算误差与释放时刻",
+      "solver": {
+        "tier": "T2",
+        "entry": "planning_templates.job_shop",
+        "scope": "固定机器、不可抢占、全部零时刻到达。柔性选机和准备时间需另建模"
+      },
+      "selection_validation": "回放占用并核每台机器总负载和最长作业下界",
+      "strong_baseline": "最长剩余加工时长优先的可行排程",
+      "diagnostics": "查空档、拥堵、未满足前序与求解界",
+      "failure_conditions": "同机重叠、遗漏工序或把最长路径当有资源工期",
+      "improvement": "增加可选机器区间和准备代价",
+      "visualization": "对齐机器占用、关键等待和剩余可压缩时长",
+      "writing": "写明不可抢占假设及达到何种工期界，单列换算误差",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_jobshop",
+        "checks": [
+          "tests/test_planning_templates.py"
+        ],
+        "status": "template_calibration"
+      }
+    }
+  },
+  {
+    "id": "opt_portfolio_cvar",
+    "subdomain": "finance_opt",
+    "name": "均值-方差 / CVaR 投资组合优化",
+    "en": "Mean-Variance / CVaR Portfolio Optimization",
+    "role_tier": "primary",
+    "problem_signatures": [
+      "资产配置",
+      "风险收益",
+      "投资组合",
+      "cvar",
+      "markowitz",
+      "portfolio",
+      "sharpe"
+    ],
+    "baseline_pair": "opt_lp",
+    "upgrade_paths": [
+      "opt_robust",
+      "opt_eps_constraint"
+    ],
+    "data_requirements": {
+      "min_n": 30,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "waterfall",
+    "diagnostic_refs": [],
+    "knowledge": {
+      "essence": "控制固定尾质量承担的平均损失",
+      "applicability": "非对称损失、有联合情景且尾质量可说明",
+      "exclusions": "只有均值与方差却要无假设还原尾部",
+      "formula": "CVaR_{1−a}(L)=min_z[z+Σp_s max(L_s−z,0)/a]",
+      "derivation": "把每个超额写成非负辅助变量。分位点有概率原子时只取填满尾部所需份额",
+      "estimation": "明确收益转损失的符号、尾质量和交易成本单位",
+      "solver": {
+        "tier": "T1",
+        "entry": "allocation.tail_plan",
+        "scope": "给定离散情景线性损失的上尾 CVaR，用户提供约束。无二次均值方差实现"
+      },
+      "selection_validation": "排序回算原情景损失，按时间整段留出，比较极端相关和成本冲击",
+      "strong_baseline": "等份方案及同收益底线的最小最大损失",
+      "diagnostics": "核尾部有效情景数、并列分位点和换手",
+      "failure_conditions": "尾部仅由单一情景主导或独立性错配",
+      "improvement": "比较尾质量区间，加入调仓预算与压力情景",
+      "visualization": "按情景展示尾质量及其风险贡献并标基准",
+      "writing": "说明目标是期望成本加权风险还是单独尾损失，不作样本外保证",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_portfolio_cvar",
+        "checks": [
+          "tests/test_scenario_plans.py"
+        ],
+        "status": "bounded_solver_check",
+        "references": [
+          {
+            "url": "https://sites.math.washington.edu/~rtr/papers/rtr187-CVaR2.pdf",
+            "title": "Conditional Value-at-Risk for General Loss Distributions",
+            "section": "Theorem 10",
+            "page": 14
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "opt_mpc",
+    "subdomain": "control",
+    "name": "模型预测控制 / 最优控制 (MPC)",
+    "en": "Model Predictive Control / Optimal Control",
+    "role_tier": "advanced",
+    "problem_signatures": [
+      "动态控制",
+      "储能充放电",
+      "滚动时域",
+      "温度调控",
+      "轨迹控制",
+      "mpc",
+      "optimal control"
+    ],
+    "baseline_pair": "opt_dp",
+    "upgrade_paths": [
+      "opt_robust",
+      "mech_ode_fit"
+    ],
+    "data_requirements": {
+      "min_n": 0,
+      "requires_time_index": false,
+      "requires_panel": false,
+      "requires_spatial": false,
+      "requires_labeled_y": false
+    },
+    "chart_group": "prediction",
+    "diagnostic_refs": [
+      "comparison.constraints"
+    ],
+    "knowledge": {
+      "essence": "每轮优化一段未来，只执行第一个动作再反馈",
+      "applicability": "能按固定节拍观测并重新求解有限时域问题",
+      "exclusions": "缺执行反馈、控制延迟未知或无可行应急动作",
+      "formula": "min sum_{k=0}^{H-1} l(x_k, u_k)  s.t. x_{k+1} = f(x_k, u_k), u_k in U",
+      "derivation": "离散化状态转移，把状态限制沿预测时域展开，执行首步后用新观测重置初态",
+      "estimation": "标定采样时间、代价比例、输入变化率和终端条件",
+      "solver": {
+        "tier": "T3",
+        "entry": null,
+        "scope": "可核约束轨迹，需建状态估计、预测方程、执行器及闭环滚动优化"
+      },
+      "selection_validation": "用不同于预测器的对象回放扰动和求解延迟，检查递归可行性",
+      "strong_baseline": "相同执行器限制下的反馈规则或固定时域计划",
+      "diagnostics": "查状态估计误差、饱和比例、超时率与边界余量",
+      "failure_conditions": "下一周期无可行输入或计算超过控制周期",
+      "improvement": "增加终端不变集、扰动管束和安全后备控制",
+      "visualization": "将逐时预测带、实际轨迹、执行动作和越界区对齐",
+      "writing": "分别说明开环预测误差与闭环稳定依据，不以短窗口代替长期证明",
+      "provenance": {
+        "kind": "independent_method_note",
+        "verified": false,
+        "page": null,
+        "locator": "scripts/methods/optimization.json#opt_mpc",
+        "checks": [],
+        "status": "reasoning_only"
+      }
+    }
+  }
+]
