@@ -77,18 +77,19 @@ export function createMcpSession(
     const elapsed = () => Math.round(performance.now() - start)
     async function invoke() {
       await emit('start')
-      let dispatch: Promise<unknown> | undefined
+      let dispatch: Promise<void> | undefined
       function onDispatch() {
-        const progressToken = params._meta?.progressToken
-        // Clients retire the progress token as soon as they receive the response.
-        dispatch = Promise.all([
-          emit('progress', { summary: 'Running', durationMs: elapsed() }),
-          progressToken !== undefined && sendNotification({
-            method: 'notifications/progress', params: { progressToken, progress: 0, message: 'Running ' + params.name },
-          }).catch(() => {}),
-        ])
+        dispatch = emit('progress', { summary: 'Running', durationMs: elapsed() })
       }
       try {
+        // Give stdio clients time to process progress while Python runs. The SDK
+        // can retire the token first if both messages arrive in the same read.
+        const progressToken = params._meta?.progressToken
+        if (progressToken !== undefined) {
+          await sendNotification({
+            method: 'notifications/progress', params: { progressToken, progress: 0, message: 'Running ' + params.name },
+          }).catch(() => {})
+        }
         const result = await worker.request('tools/call', params as JsonObject, {
           signal, onDispatch, timeoutMs: params.name === 'compile_paper' ? 7_230_000 : 330_000,
         }) as CallToolResult

@@ -77,11 +77,9 @@ it('runs the standalone launcher, proxies the live kit verbatim and imports runs
   expect(tools.map(tool => tool.name).sort()).toEqual([...KIT_TOOLS].sort())
   expect(tools).toEqual(await harness.ctx.bridge.listTools())
   expect((await client.listResources()).resources.length).toBeGreaterThan(0)
-  const onprogress = vi.fn()
-  const contest = await client.callTool({ name: 'get_contest_spec', arguments: { preset: 'cumcm' } }, undefined, { onprogress })
+  const contest = await client.callTool({ name: 'get_contest_spec', arguments: { preset: 'cumcm' } })
   expect(contest.isError).toBe(false)
   expect(contest).toMatchObject({ content: [{ type: 'text', text: expect.stringContaining('xelatex') }] })
-  expect(onprogress).toHaveBeenCalledWith(expect.objectContaining({ message: 'Running get_contest_spec' }))
   const checklist = await client.callTool({ name: 'get_startup_checklist', arguments: { full: true } })
   expect(checklist.isError).toBe(false)
   expect(checklist).toMatchObject({ content: [{ type: 'text', text: expect.stringContaining('questions') }] })
@@ -117,14 +115,14 @@ it('runs the standalone launcher, proxies the live kit verbatim and imports runs
   expect(existsSync(join(home, 'ignored'))).toBe(false)
 }, 60_000)
 
-it('waits for delayed progress before settling fast tool calls and tolerates notification failures', async () => {
+it('awaits progress before dispatching fast tool calls and tolerates notification failures', async () => {
   const session = createMcpSession(harness.ctx, 'stdio')
   const [local, remote] = InMemoryTransport.createLinkedPair()
   try {
     await session.server.connect(remote)
     await client.connect(local)
-    // Finish the worker in the current turn while progress is still in transit.
-    vi.spyOn(KitWorker.prototype, 'request').mockImplementation(async (_, params, options) => {
+    // The worker finishes immediately, but the transport takes another turn to send progress.
+    const request = vi.spyOn(KitWorker.prototype, 'request').mockImplementation(async (_, params, options) => {
       options?.onDispatch?.()
       if (params.name === 'fail') throw new Error('Worker failed')
       return { content: [] }
@@ -143,6 +141,7 @@ it('waits for delayed progress before settling fast tool calls and tolerates not
     const call = (name: string) => client.callTool({ name }, undefined, { onprogress })
     await expect(call('get_contest_spec')).resolves.toMatchObject({ content: [] })
     expect(onprogress).toHaveBeenCalledWith(expect.objectContaining({ message: 'Running get_contest_spec' }))
+    expect(onprogress).toHaveBeenCalledBefore(request)
     await expect(call('fail')).rejects.toThrow('Worker failed')
     expect(onprogress).toHaveBeenCalledWith(expect.objectContaining({ message: 'Running fail' }))
     rejectProgress = true
@@ -154,19 +153,24 @@ it('waits for delayed progress before settling fast tool calls and tolerates not
   }
 }, 30_000)
 
-it('cancels a real nested Python task, logs abortion and serves the next request', async () => {
+it('delivers stdio progress during a real Python task, cancels it and serves the next request', async () => {
   await client.connect(stdio())
   const workspace = join(home, 'workspace')
   mkdirSync(workspace)
   writeFileSync(join(workspace, 'sleep.py'),
     'import os, pathlib, time\npathlib.Path("nested.pid").write_text(str(os.getpid()))\ntime.sleep(60)')
   const controller = new AbortController()
+  const onprogress = vi.fn()
   const result = client.callTool({ name: 'run_python_script', arguments: { workspace, script: 'sleep.py' } },
-    undefined, { signal: controller.signal }).catch((error: unknown) => error)
+    undefined, { signal: controller.signal, onprogress }).catch((error: unknown) => error)
   const marker = join(workspace, 'nested.pid')
-  await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 15_000 })
-  const pid = Number(readFileSync(marker, 'utf8'))
-  controller.abort()
+  // Keep the request open until the SDK has processed progress, even if the reader was paused.
+  const pid = await vi.waitFor(() => {
+    expect(onprogress).toHaveBeenCalledWith(expect.objectContaining({ message: 'Running run_python_script' }))
+    const childPid = Number(readFileSync(marker, 'utf8'))
+    expect(childPid).toBeGreaterThan(0)
+    return childPid
+  }, { timeout: 15_000 }).finally(() => controller.abort())
   expect(await result).toBeInstanceOf(Error)
   const next = await client.callTool({ name: 'get_contest_spec', arguments: { preset: 'cumcm' } })
   expect(next.isError).toBe(false)
