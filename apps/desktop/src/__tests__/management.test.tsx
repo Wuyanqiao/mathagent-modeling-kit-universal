@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/// <reference lib="es2024.promise" />
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -27,12 +28,6 @@ async function setup(infoPatch: Partial<AppInfo> = {}) {
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const click = (name: string | RegExp) => fireEvent.click(button(name))
 const enter = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-
-function pending<T>() {
-  let resolve!: (result: T) => void
-  const promise = new Promise<T>(complete => { resolve = complete })
-  return { promise, resolve }
-}
 
 describe('settings', () => {
   it('adds a BYOK provider without putting its secret in the config, tests the selected model and sets defaults', async () => {
@@ -100,7 +95,7 @@ describe('settings', () => {
 
   it('applies Python and mirror choices, streams uv output, aborts and shows package diagnostics', async () => {
     const { api, show } = await setup()
-    const operation = pending<RuntimeDiagnostic[]>()
+    const operation = Promise.withResolvers<RuntimeDiagnostic[]>()
     vi.mocked(api.runtime.setup).mockReturnValue(operation.promise)
     show(<Settings initialTab="runtime"/>)
     await waitFor(() => expect(button('环境体检')).toBeEnabled())
@@ -299,9 +294,10 @@ describe('run history', () => {
   }
   it('preserves events racing the initial snapshot and updates the open drawer without duplicates', async () => {
     const { api, show } = await setup()
-    const snapshot = pending<RunRecord[]>()
+    const snapshot = Promise.withResolvers<RunRecord[]>()
     vi.mocked(api.runs.list).mockReturnValue(snapshot.promise)
     show(<Runs/>)
+    await waitFor(() => expect(api.runs.list).toHaveBeenCalled())
     act(() => api.emit('runs.changed', solving))
     click(/run_python_script/)
     expect(screen.getByText(/solve\.py/)).toBeInTheDocument()

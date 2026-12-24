@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/// <reference lib="es2024.promise" />
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -31,19 +32,17 @@ async function mount() {
 describe('desktop shell and home', () => {
   it('keeps a release badge when a stale initial snapshot resolves after the announcement', async () => {
     const api = mockApi()
-    let complete!: () => void
-    vi.mocked(api.updater.state).mockImplementationOnce(() => new Promise(resolve => {
-      complete = () => resolve({ status: 'idle' })
-    }))
+    const snapshot = Promise.withResolvers<{ status: 'idle' }>()
+    vi.mocked(api.updater.state).mockReturnValueOnce(snapshot.promise)
     render(<App/>)
-    await screen.findByText('开始一场比赛')
+    await waitFor(() => expect(api.updater.state).toHaveBeenCalled())
     const asset = { kind: 'nsis', platform: 'win32', arch: 'x64', name: 'Modus.exe', size: 100,
       url: 'https://example.test/Modus.exe', sha256: 'a'.repeat(64) } as const
     await act(async () => {
       api.emit('updater.changed', { status: 'available', asset, manifest: {
         version: 'v0.0.2', semver: '0.0.2', releaseNotes: 'New release', publishedAt: '', assets: [asset],
       } })
-      complete()
+      snapshot.resolve({ status: 'idle' })
     })
     expect(button('通知').querySelector('i')).toBeTruthy()
     click('通知')
