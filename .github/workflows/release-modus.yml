@@ -10,11 +10,11 @@ on:
         description: macOS runner for building both DMGs and testing the host architecture
         required: false
         type: choice
-        default: macos-latest
+        default: macos-15-intel
         options:
+          - macos-15-intel
           - macos-latest
           - macos-15
-          - macos-15-intel
           - macos-26-intel
 
 permissions:
@@ -62,8 +62,9 @@ jobs:
           compression-level: 0
 
   build-macos:
-    # Pushes use macos-latest. Manual runs can switch to another Apple silicon or Intel runner.
-    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
+    # Default to Intel to avoid GitHub's arm64 runner queue timeouts. Either host
+    # builds both arm64 and x64 DMGs with ad hoc signed apps and smoke-tests its native app.
+    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,9 +79,11 @@ jobs:
         id: python
         with:
           python-version: '3.11'
-          cache: pip
-          cache-dependency-path: packages/mathagent-kit/requirements.txt
-      - run: python -m pip install -r packages/mathagent-kit/requirements.txt
+      # Python only runs the packaged checks. Keep geospatial builds out of this job.
+      - name: Install smoke test dependencies from wheels
+        run: >-
+          python -m pip install --only-binary=:all:
+          "psutil>=5.9" "numpy>=1.26" "matplotlib>=3.8" "Pillow>=10.0" "python-docx>=1.1"
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
       - run: pnpm package:mac
