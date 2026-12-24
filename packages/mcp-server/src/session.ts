@@ -77,15 +77,16 @@ export function createMcpSession(
     const elapsed = () => Math.round(performance.now() - start)
     async function invoke() {
       await emit('start')
-      let dispatch: Promise<void> | undefined
+      let dispatch: Promise<unknown> | undefined
       function onDispatch() {
-        dispatch = emit('progress', { summary: 'Running', durationMs: elapsed() })
         const progressToken = params._meta?.progressToken
-        if (progressToken !== undefined) {
-          void sendNotification({
+        // Clients retire the progress token as soon as they receive the response.
+        dispatch = Promise.all([
+          emit('progress', { summary: 'Running', durationMs: elapsed() }),
+          progressToken !== undefined && sendNotification({
             method: 'notifications/progress', params: { progressToken, progress: 0, message: 'Running ' + params.name },
-          }).catch(() => {})
-        }
+          }).catch(() => {}),
+        ])
       }
       try {
         const result = await worker.request('tools/call', params as JsonObject, {

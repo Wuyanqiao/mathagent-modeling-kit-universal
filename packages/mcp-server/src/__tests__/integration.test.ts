@@ -2,17 +2,20 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { MemorySecretStore, type ModusHarness, type HarnessEvent } from '@modus/harness-core'
+import { KitWorker } from '@modus/harness-core/kit'
 import { KIT_TOOLS, type McpBridgeEvent, type McpHttpConfig } from '@modus/shared'
 import { createDesktopHarness } from '../../../../apps/desktop/src/index'
-import { locateMcpFiles } from '../index'
+import { createMcpSession, locateMcpFiles } from '../index'
 
 const { kitRoot, launcherPath } = locateMcpFiles()
 const identity = { name: 'integration-client', version: '1.2.3' }
@@ -113,6 +116,43 @@ it('runs the standalone launcher, proxies the live kit verbatim and imports runs
   await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
   expect(existsSync(join(home, 'ignored'))).toBe(false)
 }, 60_000)
+
+it('waits for delayed progress before settling fast tool calls and tolerates notification failures', async () => {
+  const session = createMcpSession(harness.ctx, 'stdio')
+  const [local, remote] = InMemoryTransport.createLinkedPair()
+  try {
+    await session.server.connect(remote)
+    await client.connect(local)
+    // Finish the worker in the current turn while progress is still in transit.
+    vi.spyOn(KitWorker.prototype, 'request').mockImplementation(async (_, params, options) => {
+      options?.onDispatch?.()
+      if (params.name === 'fail') throw new Error('Worker failed')
+      return { content: [] }
+    })
+    const send = remote.send.bind(remote)
+    let rejectProgress = false
+    remote.send = async (message, options) => {
+      if ('method' in message && message.method === 'notifications/progress') {
+        await setImmediate()
+        if (rejectProgress) throw new Error('Progress unavailable')
+      }
+      await send(message, options)
+    }
+
+    const onprogress = vi.fn()
+    const call = (name: string) => client.callTool({ name }, undefined, { onprogress })
+    await expect(call('get_contest_spec')).resolves.toMatchObject({ content: [] })
+    expect(onprogress).toHaveBeenCalledWith(expect.objectContaining({ message: 'Running get_contest_spec' }))
+    await expect(call('fail')).rejects.toThrow('Worker failed')
+    expect(onprogress).toHaveBeenCalledWith(expect.objectContaining({ message: 'Running fail' }))
+    rejectProgress = true
+    await expect(call('get_contest_spec')).resolves.toMatchObject({ content: [] })
+    expect(onprogress).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.restoreAllMocks()
+    await session.dispose()
+  }
+}, 30_000)
 
 it('cancels a real nested Python task, logs abortion and serves the next request', async () => {
   await client.connect(stdio())
