@@ -1,7 +1,7 @@
 export const MODUS_NAME = 'MODUS'
 export const MODUS_TAGLINE = 'Math Modeling Harness'
-export const MODUS_VERSION = 'v0.0.1rc1'
-export const MODUS_SEMVER = '0.0.1-rc.1'
+export const MODUS_VERSION = 'v0.0.1rc2'
+export const MODUS_SEMVER = '0.0.1-rc.2'
 export const GITHUB_REPO = 'Wuyanqiao/mathagent-modeling-kit-universal'
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`
 

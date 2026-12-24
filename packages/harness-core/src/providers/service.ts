@@ -1,12 +1,27 @@
-import type { ConnectionTest, McpToolDefinition } from '@modus/shared'
+import {
+  LLM_PROVIDERS, type ConnectionTest, type DiscoverModelsInput, type McpToolDefinition, type ProviderConfig,
+  type TestDraftInput,
+} from '@modus/shared'
+import type { Storage } from '../plugins/storage'
+import { discoverModels } from './discovery'
 import { requestBody } from './request'
 import { ResponseDecoder } from './response'
-import { request } from './transport'
+import { providerOrigin, request } from './transport'
 import { protocol } from './types'
 import type { LlmConfig, LlmMessage, LlmStreamEvent } from './types'
 
+export function maskApiKey(key?: string) {
+  const value = key?.trim()
+  if (!value) return undefined
+  const mask = '••••••••'
+  return value.length <= 10 ? mask : value.slice(0, 4) + mask + value.slice(-4)
+}
+
 export class LlmProviders {
   private readonly shutdown = new AbortController()
+
+  // Storage can be hot-reloaded independently of an active model stream.
+  constructor(private readonly storage?: () => Pick<Storage, 'readSecret' | 'getConfig'> | undefined) {}
 
   dispose() {
     this.shutdown.abort()
@@ -29,7 +44,8 @@ export class LlmProviders {
     signal.throwIfAborted()
     if (!config.model.trim()) throw new Error('A model ID is required')
     if (!messages.length) throw new Error('At least one message is required')
-    if (config.maxTokens !== undefined && (!Number.isSafeInteger(config.maxTokens) || config.maxTokens < 1)) {
+    const limit = config.profile?.maxOutputTokens ?? config.maxTokens
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
       throw new Error('Invalid model output token limit')
     }
     const format = protocol(config)
@@ -55,19 +71,58 @@ export class LlmProviders {
     }
   }
 
-  async listOllamaModels(config: Partial<LlmConfig> = {}, signal?: AbortSignal): Promise<string[]> {
-    const options: LlmConfig = { ...config, provider: 'ollama', model: '', stream: false }
-    for await (const frame of request('ollama', options, this.signal(signal))) {
-      if (!Array.isArray(frame?.models)) break
-      const names = new Set<string>()
-      for (const item of frame.models) {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) continue
-        const name = item.name ?? item.model
-        if (typeof name === 'string' && name) names.add(name)
-      }
-      return [...names]
+  private async draft({ provider, baseUrl, providerId, apiKey }: DiscoverModelsInput) {
+    this.shutdown.signal.throwIfAborted()
+    if (!LLM_PROVIDERS.includes(provider) || typeof baseUrl !== 'string' || /[?#]/.test(baseUrl)
+      || (providerId !== undefined && (typeof providerId !== 'string' || !providerId.trim()))) {
+      throw new Error('Invalid model provider or base URL')
     }
-    throw new Error('Invalid Ollama model list')
+    const origin = providerOrigin(provider, baseUrl)
+    const options: LlmConfig = { provider, baseUrl, model: '' }
+    if (apiKey !== undefined) {
+      if (apiKey?.action === 'clear') return options
+      if (apiKey?.action !== 'set' || typeof apiKey.value !== 'string' || !apiKey.value.trim()) {
+        throw new Error('Invalid credential change')
+      }
+      options.apiKey = apiKey.value.trim()
+    } else if (providerId !== undefined) {
+      const storage = this.storage?.()
+      const id = 'provider:' + providerId
+      const saved = storage?.getConfig<ProviderConfig>(id)
+      if (!storage || !saved) throw new Error('Unknown model provider')
+      try {
+        options.apiKey = await storage.readSecret(id)
+      } catch {
+        throw new Error('Unable to read saved provider credentials')
+      }
+      if (options.apiKey && (saved.provider !== provider || providerOrigin(saved.provider, saved.baseUrl) !== origin)) {
+        throw new Error('Re-enter or clear the API key when changing the provider or server')
+      }
+    }
+    return options
+  }
+
+  async discover(input: DiscoverModelsInput, signal?: AbortSignal) {
+    return discoverModels(await this.draft(input), this.signal(signal))
+  }
+
+  async testDraft(input: TestDraftInput, signal?: AbortSignal): Promise<ConnectionTest> {
+    try {
+      const { model, openaiApi } = input
+      if (typeof model !== 'string' || !model.trim()) throw new Error('A model ID is required')
+      if (openaiApi !== undefined && openaiApi !== 'responses' && openaiApi !== 'chat-completions') {
+        throw new Error('Invalid OpenAI API selection')
+      }
+      const config = await this.draft(input)
+      return this.testConnection({ ...config, model: model.trim(), openaiApi }, signal)
+    } catch (error) {
+      return { ok: false, latencyMs: 0, message: error instanceof Error ? error.message : 'Connection test failed' }
+    }
+  }
+
+  async listOllamaModels(config: Partial<LlmConfig> = {}, signal?: AbortSignal): Promise<string[]> {
+    const models = await discoverModels({ ...config, provider: 'ollama' }, this.signal(signal))
+    return models.map(model => model.id)
   }
 
   async testConnection(config: LlmConfig, signal?: AbortSignal): Promise<ConnectionTest> {
@@ -81,7 +136,9 @@ export class LlmProviders {
           throw new Error('Ollama is reachable but the requested model is not installed')
         }
       } else {
-        const options = { ...config, stream: false, maxTokens: 32, thinking: false, timeoutMs }
+        // Diagnostics consume a bounded number of tokens even with a large saved output limit.
+        const { profile, ...connection } = config
+        const options = { ...connection, stream: false, maxTokens: 32, thinking: false, timeoutMs }
         const prompt: LlmMessage = { role: 'user', content: 'Reply OK.' }
         for await (const event of this.generate(options, [prompt], [], this.signal(signal), true)) {
           if (event.type === 'tool') throw new Error('Unexpected tool call in provider diagnostic')

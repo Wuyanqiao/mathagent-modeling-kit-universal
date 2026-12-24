@@ -6,6 +6,7 @@ import {
 import { t as translate, type AppInfo, type AppSettings, type Workspace, type TranslationKey, type McpToolResult } from '@modus/shared'
 import brand from '../../resources/branding/modus-wordmark.png'
 import { ModusContext, Modal, Result, useModus, type UI } from './ui'
+import { useAction } from './management'
 import { Workbench } from './Workbench'
 import { Gallery } from './Gallery'
 import { Studio } from './Studio'
@@ -24,6 +25,7 @@ export function App() {
   const [info, setInfo] = useState<AppInfo>()
   const [prefs, setPrefs] = useState<AppSettings>()
   const [tab, setTab] = useState('providers')
+  const [settingsVisit, visit] = useState(0)
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [workspace, setWorkspace] = useState<Workspace>()
   const [recipe, setRecipe] = useState<string>()
@@ -36,6 +38,34 @@ export function App() {
   const toast = useCallback((text: string) => setMessage(text), [])
   const report = useCallback((error: unknown) => toast(error instanceof Error ? error.message : String(error)), [toast])
   const refresh = useCallback(() => files.list().then(setWorkspaces, report), [files, report])
+  const configure = useCallback((key: string) => {
+    setTab(key)
+    visit(n => n + 1)
+    navigate('settings')
+  }, [])
+  const show = useCallback((ws: Workspace, sessionId?: string) => {
+    setWorkspace(ws)
+    setActive(true)
+    setTarget(sessionId)
+    setRecipe(undefined)
+    setDraft('')
+    navigate('workbench')
+    void refresh()
+  }, [refresh])
+  const home = useCallback(() => {
+    navigate('workbench')
+    setRecipe(undefined)
+    setActive(false)
+    setDraft('')
+    setTarget(undefined)
+    reset(i => i + 1)
+  }, [])
+  const openSession = useCallback(async (sessionId: string) => {
+    const [sessions, projects] = await Promise.all([window.modus.agent.list(), files.list()])
+    const session = sessions.find(item => item.id === sessionId)
+    const ws = projects.find(item => item.id === session?.workspaceId)
+    if (ws) show(ws, sessionId)
+  }, [files, show])
 
   useEffect(() => {
     if (!message) return
@@ -50,13 +80,18 @@ export function App() {
     void refresh()
     const off = [
       on('app.changed', setInfo), on('settings.changed', setPrefs),
+      on('app.navigate', target => {
+        if (target.page === 'session') void openSession(target.sessionId).catch(report)
+        else if (target.page === 'new-task') home()
+        else configure('updates')
+      }),
       on('workspace.changed', ws => {
         void refresh()
         setWorkspace(current => current?.id === ws.id ? ws : current)
       }),
     ]
     return () => off.forEach(fn => fn())
-  }, [app, settings, on, refresh])
+  }, [app, settings, on, refresh, configure, home, openSession, report])
 
   const dark = prefs?.theme === 'system' ? info?.prefersDark : prefs?.theme === 'dark'
   useEffect(() => {
@@ -85,26 +120,9 @@ export function App() {
   if (!prefs || !info) return <main className="launch"><img src={brand} alt="MODUS"/></main>
   const t = (key: TranslationKey) => translate(prefs.locale, key)
   const l = (zh: string, en: string) => prefs.locale === 'zh-CN' ? zh : en
-  function show(ws: Workspace, sessionId?: string) {
-    setWorkspace(ws)
-    setActive(true)
-    setTarget(sessionId)
-    setRecipe(undefined)
-    setDraft('')
-    navigate('workbench')
-    void refresh()
-  }
-  function home() {
-    navigate('workbench')
-    setRecipe(undefined)
-    setActive(false)
-    setDraft('')
-    setTarget(undefined)
-    reset(i => i + 1)
-  }
   const context: UI = {
     info, t, l, settings: prefs, update, workspace, workspaces, openWorkspace, toast, report, home,
-    configure: key => { setTab(key); navigate('settings') },
+    configure,
     studio: (id = '') => { navigate('workbench'); setRecipe(id) },
     compose: (text, opened) => { navigate('workbench'); setRecipe(undefined); setDraft(text); setActive(!!(opened ?? workspace)) },
   }
@@ -114,11 +132,7 @@ export function App() {
     navigate(key)
   }
   async function viewNotice(item: Notice) {
-    if (item.sessionId) {
-      const session = (await window.modus.agent.list()).find(s => s.id === item.sessionId)
-      const ws = workspaces.find(w => w.id === session?.workspaceId)
-      if (ws) return show(ws, item.sessionId)
-    }
+    if (item.sessionId) return openSession(item.sessionId)
     if (item.goto === 'settings') context.configure('updates')
     else go(item.goto)
   }
@@ -136,7 +150,7 @@ export function App() {
         {page === 'workbench' && recipe !== undefined && <Studio recipe={recipe}/>}
         {page === 'research' && <Research/>}
         {page === 'gallery' && <Gallery/>}
-        {page === 'settings' && <Settings key={tab} initialTab={tab}/>}
+        {page === 'settings' && <Settings key={tab + settingsVisit} initialTab={tab}/>}
         {page === 'plugins' && <Plugins/>}
         {page === 'runs' && <Runs/>}
       </main>
@@ -207,6 +221,9 @@ function Chrome({ dark, view }: { dark: boolean; view: (item: Notice) => void })
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Notice[]>([])
   const [unread, setUnread] = useState(false)
+  const [ready, setReady] = useState('')
+  const [dismissed, dismiss] = useState('')
+  const { run, busy } = useAction()
   const bell = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let active = true
@@ -215,7 +232,9 @@ function Chrome({ dark, view }: { dark: boolean; view: (item: Notice) => void })
       if (!remove) setUnread(true)
     }
     const updateNotice = (state: Awaited<ReturnType<typeof window.modus.updater.state>>) => {
-      if (active) add({ id: 'update', goto: 'settings', text: translate(settings.locale, `updater.${state.status}`) },
+      if (!active) return
+      setReady(state.status === 'ready' && state.verified ? state.manifest.version : '')
+      add({ id: 'update', goto: 'settings', text: translate(settings.locale, `updater.${state.status}`) },
         !['error', 'available', 'ready'].includes(state.status))
     }
     // A release can be announced while the initial state request is in flight.
@@ -237,7 +256,7 @@ function Chrome({ dark, view }: { dark: boolean; view: (item: Notice) => void })
     document.addEventListener('mousedown', outside)
     return () => { active = false; off.forEach(fn => fn()); document.removeEventListener('mousedown', outside) }
   }, [on, settings.locale, report])
-  return <header className="chrome">
+  return <><header className="chrome">
     <button className="icon" title={t('settings.language')} aria-label={t('settings.language')}
       onClick={() => update({ locale: settings.locale === 'zh-CN' ? 'en-US' : 'zh-CN' })}><Languages/></button>
     <button className="icon" data-theme-toggle="" title={t('settings.theme')} aria-label={t('settings.theme')}
@@ -273,5 +292,10 @@ function Chrome({ dark, view }: { dark: boolean; view: (item: Notice) => void })
       </div>
     </Modal>}
   </header>
+  {ready && ready !== dismissed && <div className="update-banner" role="status">
+    <span>MODUS {ready} · {t('tray.updateReady')}</span>
+    <button disabled={busy} onClick={() => run(window.modus.updater.install)}>{t('updater.overwrite')}</button>
+    <Icon label={l('关闭更新提示', 'Dismiss update')} onClick={() => dismiss(ready)}><X/></Icon>
+  </div>}</>
 }
 

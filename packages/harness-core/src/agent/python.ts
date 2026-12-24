@@ -1,19 +1,55 @@
 import { mkdirSync, statSync } from 'node:fs'
 import { delimiter, dirname, extname } from 'node:path'
-import type { Attachment, JsonObject, McpToolResult } from '@modus/shared'
+import type { Attachment, JsonObject, McpToolResult, ModelInputType } from '@modus/shared'
 import type { HarnessContext } from '../plugin'
 import { runProcess } from '../process'
 import type { LlmAttachment } from '../plugins/llm-providers'
 import type { WorkspaceInspector } from '../workspace'
 
 const extract = String.raw`
-import sys, itertools
+import sys, itertools, os
+from pathlib import Path
 path, kind = sys.argv[1:]
-if kind == ".pdf":
+
+# Only use installed, local OCR data. Never launch a program from the workspace.
+def ocr_data():
+    for folder in (os.environ.get('TESSDATA_PREFIX'), Path(sys.prefix) / "share/tessdata",
+                   Path(sys.prefix) / "Library/share/tessdata", "/usr/share/tesseract-ocr/5/tessdata",
+                   "/opt/homebrew/share/tessdata", "/usr/local/share/tessdata",
+                   "C:/Program Files/Tesseract-OCR/tessdata"):
+        if folder and Path(folder).is_absolute():
+            languages = [lang for lang in ("chi_sim", "eng") if (Path(folder) / (lang + ".traineddata")).is_file()]
+            if languages:
+                return dict(tessdata=str(folder), language="+".join(languages))
+
+if kind == "image":
+    from PIL import Image
+    with Image.open(path, formats=("PNG", "JPEG", "GIF", "WEBP", "BMP", "TIFF")) as image:
+        print(image.format, image.width, "x", image.height)
+        for key, value in image.info.items():
+            if key.lower() in ("title", "description", "comment", "caption", "alt", "text") and isinstance(value, str):
+                print(value[:4000])
+        description = image.getexif().get(270)
+        if isinstance(description, str):
+            print(description[:4000])
+        options = ocr_data()
+        if options and image.width * image.height <= 16000000:
+            import fitz
+            pixmap = fitz.Pixmap(fitz.csRGB, image.width, image.height, image.convert("RGB").tobytes(), False)
+            with fitz.open("pdf", pixmap.pdfocr_tobytes(**options)) as doc:
+                print(doc[0].get_text()[:16000])
+elif kind == ".pdf":
     import fitz
+    options = ocr_data()
     with fitz.open(path) as doc:
         for page in itertools.islice(doc, 20):
-            print(page.get_text()[:4000])
+            text = page.get_text()
+            if not text.strip() and options:
+                try:
+                    text = page.get_text(textpage=page.get_textpage_ocr(**options))
+                except Exception:
+                    pass
+            print(text[:4000])
 elif kind == ".docx":
     from docx import Document
     doc = Document(path)
@@ -41,24 +77,38 @@ else:
 /** Extract from a confined file. Do not pass provider credentials to document readers. */
 export async function extractAttachment(
   ctx: HarnessContext, ws: WorkspaceInspector, attachment: Attachment, signal: AbortSignal,
+  inputTypes: readonly ModelInputType[] = ['text', 'image'],
 ): Promise<LlmAttachment> {
-  const { relativePath, mimeType, name } = attachment
+  signal.throwIfAborted()
+  const { relativePath, name } = attachment
   if (!relativePath) throw new Error('Attachment has no workspace path')
   const path = ws.path(relativePath)
   const stat = statSync(path)
   if (!stat.isFile() || stat.size > 32 * 1024 * 1024) throw new Error('Invalid or oversized attachment')
   const suffix = extname(path).toLowerCase()
-  if (/^image\/(png|jpeg|gif|webp)$/.test(mimeType)) {
-    return { name, mimeType, data: ws.read(path, 20 * 1024 * 1024).bytes.toString('base64') }
+  const images: Record<string, string> = {
+    '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   }
-  if (['.xlsx', '.xls', '.xlsm', '.pdf', '.docx'].includes(suffix)) {
+  const mime = attachment.mimeType.split(';')[0]!.trim().toLowerCase()
+  const mimeType = suffix === '.pdf' ? 'application/pdf' : images[suffix] ?? mime
+  const image = /^image\/(png|jpeg|gif|webp)$/.test(mimeType)
+  const pdf = mimeType === 'application/pdf'
+  if ((image && inputTypes.includes('image')) || (pdf && inputTypes.includes('pdf'))) {
+    return { name, mimeType, data: ws.read(path, (image ? 20 : 32) * 1024 * 1024).bytes.toString('base64') }
+  }
+  if (image || pdf || ['.xlsx', '.xls', '.xlsm', '.docx'].includes(suffix)) {
     const python = await ctx.python.resolve(signal)
-    const result = await runProcess(python, ['-I', '-B', '-X', 'utf8', '-c', extract, path, suffix], {
+    const kind = image ? 'image' : pdf ? '.pdf' : suffix
+    const env = pythonEnvironment(python, ws)
+    if (process.env.TESSDATA_PREFIX) env.TESSDATA_PREFIX = process.env.TESSDATA_PREFIX
+    const result = await runProcess(python, ['-I', '-B', '-X', 'utf8', '-c', extract, ws.path(path), kind], {
       cwd: ws.root, signal, timeoutMs: 30_000, maxBytes: 2_000_000,
-      env: pythonEnvironment(python, ws), inheritEnv: false,
+      env, inheritEnv: false,
     })
+    const text = result.stdout.slice(0, 24_000).trim()
+    if (image) return { name, mimeType, text: 'Workspace image: ' + relativePath + '\n' + (text || 'No text extracted.') }
     if (result.code) throw new Error('Cannot extract ' + name + '\n' + result.stderr.slice(-1000))
-    return { name, mimeType, text: result.stdout.slice(0, 24_000) }
+    return { name, mimeType, text: text || 'No text extracted from ' + relativePath }
   }
   const text = ws.text(path, 24_000)
   if (text.includes('\0')) throw new Error('Unsupported binary attachment ' + name)

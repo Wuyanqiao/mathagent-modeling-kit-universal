@@ -74,7 +74,7 @@ export function approvalReason(
   return 'write'
 }
 
-const paths = /(?:^|_)(?:path|paths|path_list|dir|directory|files?|script|main|profile|output|input|source|reference_image|review_doc|output_html|history_from|writing_reference|rules_documents|changed|data|image|pdf|workspace)$/
+const paths = /(?:^|_)(?:path|paths|path_list|dir|directory|files?|script|main|profile|output|input|source|reference_image|review_doc|output_html|history_from|writing_reference|rules_documents|changed|artifacts?|data|image|pdf|workspace)$/
 const fromKitCwd = new Set(['reference_image', 'data_source', 'history_from', 'rules_documents', 'template_path', 'thread_file', 'review_doc'])
 
 /** Keep workspace-relative kit fields relative. Resolve inputs read from the worker's own cwd. */
@@ -118,7 +118,17 @@ export function guardArguments(ws: WorkspaceInspector, name: string, input: Json
   if (name === 'compile_paper') {
     if (args.engine && !['xelatex', 'pdflatex', 'lualatex'].includes(String(args.engine))) throw new Error('Unsupported TeX engine')
     args.async_mode = false
-    ws.path('paper/main.tex')
+    const main = ws.path(String(args.main || 'paper/main.tex'))
+    ws.path(main.replace(/\.tex$/i, '.pdf'))
+  }
+  if (name === 'record_modeling_decision') ws.path('.mh/decisions.json.part')
+  if (name === 'select_figure_variant' && args.figure_name) {
+    const target = String(args.figure_name)
+    if (!/^[a-z0-9][a-z0-9_-]{0,119}$/i.test(target)) throw new WorkspaceBoundaryError(target)
+    ws.path('figures/_variants/' + target + '/meta.json')
+    for (const ext of ['png', 'jpeg', 'jpg', 'webp', 'pdf', 'svg', 'html', 'pptx', 'drawio', 'tex']) {
+      ws.path('figures/' + target + '.' + ext)
+    }
   }
   if (name === 'export_docx') {
     ws.path('paper/main.md')

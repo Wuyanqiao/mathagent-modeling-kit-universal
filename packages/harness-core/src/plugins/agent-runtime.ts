@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import {
-  DEFAULT_EXECUTION_POLICY, type AgentMessage, type AgentSession, type AgentStreamEvent,
+  DEFAULT_EXECUTION_POLICY, inferDefaultModelProfile, normalizeModelProfiles,
+  type AgentMessage, type AgentSession, type AgentStreamEvent,
   type ApprovalCard, type ApprovalResponse, type Attachment, type ExecutionPolicy, type IntakeAnswers,
   type JsonObject, type JsonValue, type McpToolDefinition, type McpToolResult, type ModelTarget,
-  type ProviderConfig, type RunRecord, type TokenUsage, type ToolCall,
+  type ProviderConfig, type RunRecord, type ThinkingSelection, type TokenUsage, type ToolCall,
 } from '@modus/shared'
 import { definePlugin, type HarnessContext } from '../plugin'
 import { WorkspaceBoundaryError, WorkspaceInspector } from '../workspace'
 import { Approvals, cardEvents, decisionOptions, Denied } from '../agent/approvals'
-import { addUsage, contextWindow, history, instructions } from '../agent/context'
+import { addUsage, confirmedIntake, contextWindow, history, instructions } from '../agent/context'
 import { extractAttachment, runWorkspacePython } from '../agent/python'
 import { approvalReason, fileTool, fileTools, guardArguments, imageTool, textResult } from '../agent/policy'
 import { runSource } from '../telemetry'
@@ -23,6 +24,8 @@ export interface AgentRequest {
   config: LlmConfig
   providerId?: string
   policy?: ExecutionPolicy
+  /** Applies to this message only, without changing the session's model preference. */
+  thinking?: ThinkingSelection
   attachments?: Attachment[]
   signal?: AbortSignal
   maxTurns?: number
@@ -47,6 +50,7 @@ interface Turn {
   message: Assistant
   workspace: WorkspaceInspector
   signal: AbortSignal
+  variantsPending?: boolean
 }
 
 export class AgentRuntime {
@@ -73,23 +77,31 @@ export class AgentRuntime {
     if (model.kind === 'cli') return this.run({ ...rest, model })
     const key = 'provider:' + model.providerId
     const config = this.ctx.storage.getConfig<ProviderConfig>(key)
-    if (!config?.enabled || !config.models.includes(model.model)) throw new Error('Model is unavailable')
-    return this.run({
+    const profile = config?.enabled && normalizeModelProfiles(config).find(p => p.id === model.model)
+    if (!config || !profile) throw new Error('Model is unavailable')
+    return this.start({
       ...rest, providerId: model.providerId,
       config: {
         provider: config.provider, baseUrl: config.baseUrl, openaiApi: config.openaiApi,
-        apiKey: this.ctx.storage.secrets.get(key), model: model.model,
+        model: model.model, profile, thinking: model.thinking,
       },
-    })
+    }, key)
   }
 
   run(request: AgentRequest | CliRequest): Promise<Assistant> {
+    return this.start(request)
+  }
+
+  private start(request: AgentRequest | CliRequest, secretId?: string): Promise<Assistant> {
     if (this.closed) throw new Error('Agent disposed')
     const id = request.sessionId ?? randomUUID()
     if (this.active.has(id)) throw new Error('Session already running')
     const controller = new AbortController()
     const signal = request.signal ? AbortSignal.any([request.signal, controller.signal]) : controller.signal
-    const task = Promise.resolve().then(() => this.execute(id, request, signal)).finally(() => this.active.delete(id))
+    const task = Promise.resolve().then(async () => {
+      if (secretId && 'config' in request) request.config.apiKey = await this.ctx.storage.readSecret(secretId)
+      return this.execute(id, request, signal)
+    }).finally(() => this.active.delete(id))
     this.active.set(id, { controller, task })
     return task
   }
@@ -122,6 +134,7 @@ export class AgentRuntime {
     })
     const model: ModelTarget = 'model' in request ? request.model : {
       kind: 'llm', providerId: request.providerId ?? request.config.provider, model: request.config.model,
+      ...(typeof request.config.thinking === 'object' && { thinking: request.config.thinking }),
     }
     const session: AgentSession = {
       id, model, workspaceId, title: existing?.title ?? request.text.slice(0, 100),
@@ -129,7 +142,8 @@ export class AgentRuntime {
       policy: request.policy ?? existing?.policy ?? DEFAULT_EXECUTION_POLICY,
     }
     const run: RunRecord = {
-      id: randomUUID(), source: 'agent', name: 'modeling', sessionId: id, workspaceId, model,
+      id: randomUUID(), source: 'agent', name: 'modeling', sessionId: id, workspaceId,
+      model: model.kind === 'llm' && request.thinking ? { ...model, thinking: request.thinking } : model,
       input: request.text, startedAt: start, status: 'running',
     }
     const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
@@ -176,20 +190,24 @@ export class AgentRuntime {
         this.status(session, 'completed')
         return turn.message
       }
+      const profile = request.config.profile ?? inferDefaultModelProfile(request.config.provider, request.config.model)
+      if (!request.config.profile && request.config.maxTokens !== undefined) {
+        profile.maxOutputTokens = request.config.maxTokens
+      }
+      const config = { ...request.config, profile, thinking: request.thinking ?? request.config.thinking }
+      const inputTypes = profile.inputTypes.filter(type => type !== 'pdf' || config.provider !== 'ollama')
+      const contextTokens = Math.min(request.contextTokens ?? profile.contextWindow, profile.contextWindow)
       const attachments: LlmAttachment[] = []
       for (const file of request.attachments ?? []) {
-        const attachment = await extractAttachment(this.ctx, workspace, file, signal)
-        if (attachment.data && request.config.provider === 'deepseek') {
-          attachment.text = 'Image available in the workspace at ' + file.relativePath
-        }
-        attachments.push(attachment)
+        attachments.push(await extractAttachment(this.ctx, workspace, file, signal, inputTypes))
       }
       const messages: LlmMessage[] = [
-        { role: 'system', content: instructions(this.ctx, workspace) }, ...past,
+        { role: 'system', content: instructions(this.ctx, workspace, session.policy) }, ...past,
         { role: 'user', content: request.text, attachments },
       ]
       const builtins = await bridge.listTools({ signal })
-      for (let i = 0; i < (request.maxTurns ?? 40); i++) {
+      const maxTurns = request.maxTurns ?? (session.policy === 'sprint' ? 120 : 40)
+      for (let i = 0; i < maxTurns; i++) {
         signal.throwIfAborted()
         const message: Assistant = {
           role: 'assistant', sessionId: id, id: randomUUID(), createdAt: now(), content: '',
@@ -198,10 +216,10 @@ export class AgentRuntime {
         turn.message = message
         const tools = [...builtins, ...fileTools, imageTool, ...extensions.listTools()]
         const reserve = Math.ceil(Buffer.byteLength(JSON.stringify(tools)) / 3)
-        const compact = contextWindow(messages, Math.max(512, (request.contextTokens ?? 128000) - reserve), past.length + 1)
+        const compact = contextWindow(messages, contextTokens, past.length + 1, reserve)
         if (compact.removed) this.ctx.publish('agent.compacted', { sessionId: id, removed: compact.removed })
         const calls: LlmToolCall[] = []
-        for await (const part of providers.stream(request.config, compact.messages, tools, signal)) {
+        for await (const part of providers.stream(config, compact.messages, tools, signal)) {
           signal.throwIfAborted()
           if (part.type === 'usage') {
             message.usage = part.usage
@@ -217,6 +235,7 @@ export class AgentRuntime {
         if (message.usage) addUsage(usage, message.usage)
         storage.saveMessage(message)
         if (!calls.length) {
+          if (turn.variantsPending) await this.pickVariants(turn)
           run.output = message.content
           run.status = 'succeeded'
           this.stream(turn, { type: 'complete', message })
@@ -232,7 +251,7 @@ export class AgentRuntime {
           signal.throwIfAborted()
           const result = await this.tool(turn, call, tools.find(t => t.name === call.name))
           for (const block of result.content) {
-            if (block.type === 'image' && previews.length < 4 && request.config.provider !== 'deepseek') {
+            if (block.type === 'image' && previews.length < 4 && inputTypes.includes('image')) {
               previews.push({ name: call.name, mimeType: block.mimeType, data: block.data })
             }
           }
@@ -290,14 +309,17 @@ export class AgentRuntime {
     let result: McpToolResult
     try {
       if (!definition) throw new Error('Unknown tool ' + name)
-      const args = await this.authorize(turn, base.id, request, definition)
+      const { args, skip } = await this.authorize(turn, base.id, request, definition)
       signal.throwIfAborted()
+      if (turn.variantsPending && ['compile_paper', 'export_docx', 'run_quality_gate'].includes(name)) {
+        await this.pickVariants(turn)
+      }
       run.input = args
       record({ ...base, arguments: args, status: 'running' })
-      result = await this.invoke(turn, name, args)
+      result = skip ? textResult(skip) : await this.invoke(turn, name, args)
       signal.throwIfAborted()
       if (result.isError) throw new Error(output(result))
-      if (name === 'init_workspace') {
+      if (name === 'init_workspace' && !skip) {
         const workspace = storage.getWorkspace(session.workspaceId!)
         const preset = (args.intake as IntakeAnswers).preset
         if (workspace && preset) {
@@ -326,12 +348,16 @@ export class AgentRuntime {
     })
     if (!result.isError && (['figure_studio', 'run_python_script', 'write_file'].includes(name) ||
       name === 'select_figure_variant' && !request.arguments.figure_name)) {
-      await this.pickVariants(turn)
+      // Give the model a chance to select an explicit candidate before using the fallback.
+      if (session.policy === 'sprint') turn.variantsPending = true
+      else await this.pickVariants(turn)
     }
     return result
   }
 
-  private async authorize(turn: Turn, id: string, request: LlmToolCall, definition: McpToolDefinition) {
+  private async authorize(
+    turn: Turn, id: string, request: LlmToolCall, definition: McpToolDefinition,
+  ): Promise<{ args: JsonObject; skip?: string }> {
     const { signal, session, workspace: ws } = turn
     const { name } = request
     const update = (card: ApprovalCard) => this.card(turn, card)
@@ -350,6 +376,10 @@ export class AgentRuntime {
     }
 
     if (name === 'init_workspace') {
+      // A redundant model call must never replace the user's confirmed wizard choices.
+      if (session.policy === 'sprint' && confirmedIntake(ws.inspect().state)) {
+        return { args: { workspace: ws.root }, skip: 'Workspace intake already confirmed. Continue with the existing project.' }
+      }
       const intake = (args.intake ?? {}) as IntakeAnswers
       const checklist = await this.ctx.bridge.checklist({ ...intake, confirmed: false }, { signal })
       const answer = await this.approvals.request(session.id, id, {
@@ -358,46 +388,66 @@ export class AgentRuntime {
       args = { workspace: ws.root, intake: { ...answer.intake, confirmed: true } }
     }
     if (name === 'record_modeling_decision' && args.action && args.action !== 'list') {
-      if (session.policy !== 'sprint') {
-        const options = decisionOptions(args.options)
-        if (!options.length) {
-          const data = ws.inspect().state['decisions.json'] as JsonObject | undefined
-          const previous = Array.isArray(data?.decisions) && data.decisions.find(entry =>
-            entry && typeof entry === 'object' && 'id' in entry && entry.id === args.decision_id)
-          if (previous) options.push(...decisionOptions((previous as JsonObject).options))
+      const options = decisionOptions(args.options)
+      let proposed = String(args.chosen_option || args.chosen || args.recommended || '')
+      if (!options.length) {
+        const data = ws.inspect().state['decisions.json'] as JsonObject | undefined
+        const previous = Array.isArray(data?.decisions) && data.decisions.find(entry =>
+          entry && typeof entry === 'object' && 'id' in entry && entry.id === args.decision_id) as JsonObject | undefined
+        if (previous) {
+          options.push(...decisionOptions(previous.options))
+          proposed ||= String(previous.chosen || previous.recommended || '')
         }
-        const proposed = String(args.chosen_option ?? args.chosen ?? args.recommended ?? '')
-        if (!options.length && proposed) options.push({ id: proposed, label: proposed, description: '' })
-        if (!options.length) throw new Error('Decision options required')
+      }
+      if (!options.length && proposed) options.push({ id: proposed, label: proposed, description: '' })
+      if (!options.length) throw new Error('Decision options required')
+      delete args.chosen
+      if (session.policy === 'sprint') {
+        // A proposal alone leaves the kit's quality gate waiting on a pending decision.
+        const choice = proposed || options[0]!.id
+        if (!options.some(option => option.id === choice)) throw new Error('Invalid decision option')
+        args = { ...args, action: 'choose', chosen_option: choice, actor: 'agent' }
+      } else {
         const answer = await this.approvals.request(session.id, id, {
           kind: 'human-gate', decisionId: String(args.decision_id ?? ''), title: String(args.title ?? 'Decision'),
           description: String(args.question ?? ''), options,
         }, signal, update)
-        delete args.chosen
         args = { ...args, action: 'choose', chosen_option: answer.optionId, actor: 'user', rationale: answer.note ?? '' }
-      } else args.actor = 'agent'
+      }
     }
-    if (name === 'select_figure_variant' && args.figure_name && session.policy !== 'sprint') {
+    if (name === 'select_figure_variant' && args.figure_name) {
       const target = String(args.figure_name)
       const candidates = ws.variants()[target] ?? []
-      if (!candidates.length) throw new Error('No variant previews')
-      const answer = await this.approvals.request(session.id, id, {
-        kind: 'figure-selection', target, title: target, description: 'Select a figure', candidates,
-      }, signal, update)
-      args.choice = answer.optionId
+      if (session.policy === 'sprint') {
+        args.choice = args.choice || args.index || candidates[0]?.id || ''
+      } else {
+        if (!candidates.length) throw new Error('No variant previews')
+        const answer = await this.approvals.request(session.id, id, {
+          kind: 'figure-selection', target, title: target, description: 'Select a figure', candidates,
+        }, signal, update)
+        args.choice = answer.optionId
+      }
     }
     const reason = approvalReason(session.policy, name, args)
     if (reason) await approval(reason, args)
-    return guardArguments(ws, name, args, definition.inputSchema)
+    return { args: guardArguments(ws, name, args, definition.inputSchema) }
   }
 
   private async pickVariants(turn: Turn) {
-    if (turn.session.policy === 'sprint') return
+    turn.variantsPending = false
     const { variants, state } = turn.workspace.inspect()
     const ledger = state['figure_variants.json'] as JsonObject | undefined
     const selected = (ledger?.selections ?? {}) as JsonObject
+    const intake = confirmedIntake(state)
     for (const [figure_name, candidates] of Object.entries(variants)) {
       if (candidates.length < 2 || selected[figure_name]) continue
+      if (turn.session.policy === 'sprint') {
+        // Wait for the entire authorized set. The kit revalidates it before promotion.
+        const plan = (intake?.figures as JsonObject | undefined)?.[figure_name] as JsonObject | undefined
+        const expected = plan?.variants ?? (Array.isArray(intake?.variant_targets) &&
+          intake.variant_targets.includes(figure_name) && intake.figure_variants)
+        if (candidates.length !== expected) continue
+      }
       await this.tool(turn, {
         id: randomUUID(), name: 'select_figure_variant', arguments: { workspace: turn.workspace.root, figure_name },
       }, { name: 'select_figure_variant', description: '', inputSchema: {} })

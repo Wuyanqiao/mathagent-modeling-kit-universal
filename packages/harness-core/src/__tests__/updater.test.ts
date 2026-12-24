@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { ServerResponse } from 'node:http'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GITHUB_REPO } from '@modus/shared'
 import type { ReleaseManifest, UpdaterState } from '@modus/shared'
 import { Updater, updaterPlugin } from '../plugins/updater'
@@ -96,6 +96,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await updater.dispose()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
   if (dirname(dataDir) === resolve(tmpdir()) && basename(dataDir).startsWith('modus-updater-')) {
     await rm(dataDir, { force: true, recursive: true })
   }
@@ -103,7 +105,7 @@ afterEach(async () => {
 
 describe('GitHub release discovery', () => {
   it('announces only a newer release during a background check', async () => {
-    await expect(updater.check({ background: true })).resolves.toMatchObject({ status: 'available' })
+    await expect(updater.check({ background: true, autoDownload: false })).resolves.toMatchObject({ status: 'available' })
     expect(states.map(s => s.status)).toEqual(['available'])
   })
 
@@ -124,7 +126,7 @@ describe('GitHub release discovery', () => {
 
   it('gives a foreground request priority over an unfinished background check', async () => {
     const startup = updater.check({ background: true })
-    const manual = updater.check()
+    const manual = updater.check({ autoDownload: false })
     await startup
     await expect(updater.check()).rejects.toThrow('already in progress')
     await expect(manual).resolves.toMatchObject({ status: 'available' })
@@ -176,7 +178,9 @@ describe('GitHub release discovery', () => {
       { tag_name: 'v0.0.1rc3', prerelease: true },
     ])
     reply(base + 'latest.json', manifest())
-    expect(await updater.check()).toMatchObject({ status: 'available', manifest: { version: tag }, asset: { name: windows } })
+    expect(await updater.check({ autoDownload: false })).toMatchObject({
+      status: 'available', manifest: { version: tag }, asset: { name: windows },
+    })
     expect(states.map(state => state.status)).toEqual(['checking', 'available'])
     expect(requested).toEqual([latest, list, base + 'latest.json'].map(path => '/mirror/' + path))
   })
@@ -240,6 +244,161 @@ describe('GitHub release discovery', () => {
   })
 })
 
+describe('automatic checks and downloads', () => {
+  it('checks immediately and every six hours, silently retries offline, and stops on disposal', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const check = vi.spyOn(updater, 'check')
+    handlers.clear()
+    updater.startAutoCheck()
+    expect(check).toHaveBeenCalledExactlyOnceWith({ background: true })
+    await check.mock.results[0]!.value
+    expect(states).toEqual([])
+
+    reply(latest, manifest())
+    reply(list, [])
+    reply(base + windows, bytes)
+    const sixHours = 6 * 60 * 60 * 1000
+    vi.advanceTimersByTime(sixHours - 1)
+    expect(check).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    await check.mock.results[1]!.value
+    await vi.waitFor(() => expect(updater.state()).toMatchObject({ status: 'ready', verified: true }))
+    expect(states.map(state => state.status)).not.toContain('checking')
+    const count = states.length
+    vi.advanceTimersByTime(sixHours)
+    await check.mock.results[2]!.value
+    expect(states).toHaveLength(count)
+    expect(requested.filter(url => url.endsWith(windows))).toHaveLength(1)
+    await updater.dispose()
+    vi.advanceTimersByTime(sixHours * 2)
+    expect(check).toHaveBeenCalledTimes(3)
+    expect(() => updater.startAutoCheck()).toThrow('disposed')
+  })
+
+  it('replaces the previous interval, supports stopping and respects the configured opt-out', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const check = vi.spyOn(updater, 'check')
+    updater.configure(options({ autoDownload: false }))
+    expect(() => updater.startAutoCheck(0)).toThrow('interval')
+    updater.startAutoCheck(1000)
+    await check.mock.results[0]!.value
+    updater.startAutoCheck(2000)
+    await check.mock.results[1]!.value
+    vi.advanceTimersByTime(2000)
+    await check.mock.results[2]!.value
+    updater.stopAutoCheck()
+    vi.advanceTimersByTime(4000)
+    expect(check).toHaveBeenCalledTimes(3)
+    expect(states.map(state => state.status)).toEqual(['idle', 'available'])
+    expect(requested.some(url => url.endsWith(windows))).toBe(false)
+    await updater.check({ autoDownload: true })
+    await vi.waitFor(() => expect(updater.state().status).toBe('ready'))
+  })
+
+  it('returns before the default background download completes and joins a manual request', async () => {
+    let finish!: () => void
+    handlers.set(base + windows, response => {
+      response.write(bytes.subarray(0, 4))
+      finish = () => response.end(bytes.subarray(4))
+    })
+    expect(await updater.check({ background: true })).toMatchObject({ status: 'available' })
+    await vi.waitFor(() => expect(updater.state()).toMatchObject({ status: 'downloading', downloadedBytes: 4 }))
+    const manual = updater.download()
+    expect(await updater.check({ background: true })).toMatchObject({ status: 'downloading' })
+    finish()
+    expect(await manual).toMatchObject({ status: 'ready', verified: true })
+    expect(states.map(state => state.status).slice(-2)).toEqual(['verifying', 'ready'])
+    expect(requested.filter(path => path.endsWith(windows))).toHaveLength(1)
+  })
+
+  it('reports an automatic verification failure without launching or leaving a partial file', async () => {
+    reply(base + windows, Buffer.alloc(bytes.length))
+    await updater.check({ background: true })
+    await vi.waitFor(() => expect(updater.state()).toMatchObject({ status: 'error', phase: 'verify' }))
+    expect(await readdir(join(dataDir, 'updates'))).toEqual([])
+    await expect(updater.install()).rejects.toThrow('No verified installer')
+  })
+
+  it('aborts and removes a stalled automatic download without publishing after disposal', async () => {
+    handlers.set(base + windows, response => { response.write(bytes.subarray(0, 4)) })
+    updater.startAutoCheck()
+    await vi.waitFor(() => expect(updater.state()).toMatchObject({ status: 'downloading', downloadedBytes: 4 }))
+    const count = states.length
+    await updater.dispose()
+    expect(states).toHaveLength(count)
+    expect(await readdir(join(dataDir, 'updates'))).toEqual([])
+  })
+})
+
+describe('installer cache', () => {
+  it('reuses a verified installer across restarts, then re-downloads same-size corruption', async () => {
+    await updater.check()
+    const first = await updater.download()
+    if (first.status !== 'ready') throw new Error('Expected a verified installer')
+    await updater.dispose()
+    updater = new Updater({ options: { updater: options(), dataDir }, publish: (_, state) => states.push(state) })
+    states = []
+    await updater.check({ background: true })
+    await vi.waitFor(() => expect(updater.state()).toMatchObject({ status: 'ready', path: first.path }))
+    expect(states.map(state => state.status)).toEqual(['available', 'verifying', 'ready'])
+    expect(requested.filter(path => path.endsWith(windows))).toHaveLength(1)
+
+    await writeFile(first.path, Buffer.alloc(bytes.length))
+    expect(await updater.check({ background: true })).toMatchObject({ status: 'available' })
+    const second = await updater.download()
+    if (second.status !== 'ready') throw new Error('Expected a replacement installer')
+    expect(second.path).not.toBe(first.path)
+    expect(await readFile(second.path)).toEqual(bytes)
+    expect(requested.filter(path => path.endsWith(windows))).toHaveLength(2)
+    await expect(readFile(first.path)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('cleans old installers and abandoned parts only after verifying the replacement', async () => {
+    const root = join(dataDir, 'updates')
+    const old = join(root, 'release-123456')
+    await mkdir(old, { recursive: true })
+    const previous = join(old, 'Modus-Setup-0.0.1-rc.1-win-x64.exe')
+    const directPrevious = join(root, 'Modus-Setup-0.0.1-rc.2-win-x64.exe')
+    const newer = join(old, 'Modus-Setup-0.0.1-rc.11-win-x64.exe')
+    const part = join(old, 'download.part')
+    await writeFile(previous, bytes)
+    await writeFile(directPrevious, bytes)
+    await writeFile(newer, bytes)
+    await writeFile(part, bytes)
+    await utimes(part, new Date(0), new Date(0))
+    await writeFile(join(old, portable), bytes)
+    await writeFile(join(old, 'notes.txt'), 'keep')
+    reply(base + windows, Buffer.alloc(bytes.length))
+    await updater.check()
+    expect(await updater.download()).toMatchObject({ status: 'error', phase: 'verify' })
+    expect(await readFile(previous)).toEqual(bytes)
+    const direct = join(root, windows)
+    await writeFile(direct, bytes)
+    await updater.check()
+    expect(await updater.download()).toMatchObject({ status: 'ready', path: await realpath(direct) })
+    await expect(readFile(directPrevious)).rejects.toMatchObject({ code: 'ENOENT' })
+    expect((await readdir(old)).sort()).toEqual([portable, 'Modus-Setup-0.0.1-rc.11-win-x64.exe', 'notes.txt'])
+    expect(requested.filter(path => path.endsWith(windows))).toHaveLength(1)
+  })
+
+  it('does not reuse or remove linked files or follow a linked cache directory', async () => {
+    const outside = join(dataDir, 'outside')
+    const root = join(dataDir, 'updates')
+    await mkdir(outside)
+    await mkdir(root)
+    await writeFile(join(outside, windows), bytes)
+    await symlink(outside, join(root, 'release-abcdef'), process.platform === 'win32' ? 'junction' : 'dir')
+    await writeFile(join(outside, 'hardlink'), bytes)
+    await link(join(outside, 'hardlink'), join(root, windows))
+    await updater.check()
+    const ready = await updater.download()
+    expect(ready).toMatchObject({ status: 'ready' })
+    expect(requested.filter(path => path.endsWith(windows))).toHaveLength(1)
+    expect(await readFile(join(outside, windows))).toEqual(bytes)
+    expect(await readFile(join(root, windows))).toEqual(bytes)
+  })
+})
+
 describe('verified downloads and installation actions', () => {
   it('reports byte progress, verifies on disk, and prepares a Windows installer action', async () => {
     handlers.set(base + windows, async response => {
@@ -247,7 +406,7 @@ describe('verified downloads and installation actions', () => {
       await delay(30)
       response.end(bytes.subarray(4))
     })
-    const result = await updater.check()
+    const result = await updater.check({ autoDownload: false })
     if (result.status !== 'available') throw new Error('Expected Windows target')
     result.asset.url = 'https://other.test/changed.exe'
     const ready = await updater.download()
@@ -258,8 +417,42 @@ describe('verified downloads and installation actions', () => {
     expect(states.at(-2)).toMatchObject({ status: 'verifying' })
     const path = ready.path
     ready.path = join(dataDir, 'fake.exe')
-    expect(await updater.install()).toEqual({ kind: 'launch-installer', path })
+    expect(await updater.install()).toEqual({ kind: 'launch-installer', path, args: [] })
     expect(updater.state()).toMatchObject({ status: 'installing', verified: true, path })
+  })
+
+  it('preserves an installed Windows path including spaces as the final NSIS argument', async () => {
+    const currentInstallDir = 'D:\\Program Files\\数学建模\\Modus'
+    updater.configure(options({ currentInstallDir }))
+    await updater.check()
+    const ready = await updater.download()
+    if (ready.status !== 'ready') throw new Error('Expected Windows installer')
+    expect(await updater.install()).toEqual({
+      kind: 'launch-installer', path: ready.path, currentInstallDir, args: ['/D=' + currentInstallDir],
+    })
+  })
+
+  it('rejects an invalid Windows path before entering the installing state', async () => {
+    updater.configure(options({ currentInstallDir: 'C:\\Modus"\r\n/S' }))
+    await updater.check()
+    await updater.download()
+    await expect(updater.install()).rejects.toThrow('Invalid Windows installation directory')
+    expect(updater.state()).toMatchObject({ status: 'error', phase: 'install' })
+    expect(states.some(state => state.status === 'installing')).toBe(false)
+  })
+
+  it.each([
+    ['/Applications/Modus.app', 'replace-mac-app'],
+    ['/Volumes/Modus/Modus.app', 'open-dmg'],
+  ])('prepares an appropriate action for a Mac copy at %s', async (currentInstallDir, kind) => {
+    updater.configure(options({ platform: 'darwin', currentInstallDir }))
+    await updater.check()
+    await updater.download()
+    const action = await updater.install()
+    expect(action).toMatchObject({ kind, path: expect.stringContaining(appleIntel), guidance: expect.any(String) })
+    if (kind === 'replace-mac-app') expect(action).toMatchObject({ currentInstallDir, sha256 })
+    updater.resumeAfterHandoff()
+    expect(updater.state()).toMatchObject({ status: 'ready', verified: true })
   })
 
   it.each([['arm64', appleArm], ['x64', appleIntel]] as const)('matches %s DMGs with unsigned app instructions', async (arch, name) => {
@@ -273,7 +466,7 @@ describe('verified downloads and installation actions', () => {
   })
 
   it('keeps the portable ZIP outside of installer state and requires the same integrity checks', async () => {
-    await updater.check()
+    await updater.check({ autoDownload: false })
     const progress: number[] = []
     const result = await updater.downloadPortable(size => progress.push(size))
     expect(result).toMatchObject({ verified: true, asset: { name: portable, kind: 'portable' } })
@@ -286,7 +479,7 @@ describe('verified downloads and installation actions', () => {
   })
 
   it('removes partial files and rejects a checksum mismatch even with the correct size', async () => {
-    await updater.check()
+    await updater.check({ autoDownload: false })
     reply(base + windows, Buffer.alloc(bytes.length))
     expect(await updater.download()).toMatchObject({ status: 'error', phase: 'verify', message: expect.stringContaining('SHA-256') })
     expect(await readdir(join(dataDir, 'updates'))).toEqual([])
@@ -307,14 +500,14 @@ describe('verified downloads and installation actions', () => {
     updater.configure(options({ arch: 'arm64' }))
     expect(await updater.check()).toMatchObject({ status: 'error', phase: 'check' })
     updater.configure(options())
-    await updater.check()
+    await updater.check({ autoDownload: false })
     reply(base + windows, Buffer.alloc(bytes.length + 1))
     expect(await updater.download()).toMatchObject({ status: 'error', phase: 'download' })
     expect(await readdir(join(dataDir, 'updates'))).toEqual([])
   })
 
   it('aborts a stalled transfer, cleans up and allows a retry', async () => {
-    await updater.check()
+    await updater.check({ autoDownload: false })
     let started!: () => void
     const streaming = new Promise<void>(resolve => { started = resolve })
     handlers.set(base + windows, response => {

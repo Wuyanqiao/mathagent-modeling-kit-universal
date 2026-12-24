@@ -4,7 +4,7 @@
 
 # MODUS — Math Modeling Harness
 
-[![Release candidate](https://img.shields.io/badge/MODUS-v0.0.1rc1-0B63F6)](CHANGELOG.md)
+[![Release candidate](https://img.shields.io/badge/MODUS-v0.0.1rc2-0B63F6)](CHANGELOG.md)
 ![Desktop](https://img.shields.io/badge/Desktop-Windows%20%7C%20macOS-344566)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
 [![MCP](https://img.shields.io/badge/MCP-38%20tools-096C73)](packages/shared/src/kit.ts)
@@ -22,28 +22,28 @@ You can also open the **Figure studio** for a single chart, or give an existing 
 
 ## Install
 
-On [GitHub Releases](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases), look for **MODUS v0.0.1rc1** and download one asset plus `SHA256SUMS.txt`. For pre-publication testing, open a successful **Release Modus** [workflow run](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/actions) on `modus-release` and extract the `modus-release-bundle` artifact.
+On [GitHub Releases](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases), look for **MODUS v0.0.1rc2** and download one asset plus `SHA256SUMS.txt`. For pre-publication testing, open a successful **Release Modus** [workflow run](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/actions) on `modus-release` and extract the `modus-release-bundle` artifact.
 
 | Platform | Asset | After verification |
 | --- | --- | --- |
-| Windows x64 | `Modus-Setup-0.0.1-rc.1-win-x64.exe` | Run the NSIS installer. |
-| Windows x64 portable | `Modus-0.0.1-rc.1-win-x64-portable.zip` | Extract the entire ZIP to a permanent folder and open `Modus.exe`. |
-| macOS · Apple silicon | `Modus-0.0.1-rc.1-mac-arm64.dmg` | Open the DMG and drag `Modus.app` into Applications. |
-| macOS · Intel | `Modus-0.0.1-rc.1-mac-x64.dmg` | Open the DMG and drag `Modus.app` into Applications. |
+| Windows x64 | `Modus-Setup-0.0.1-rc.2-win-x64.exe` | Run the NSIS installer. |
+| Windows x64 portable | `Modus-0.0.1-rc.2-win-x64-portable.zip` | Extract the entire ZIP to a permanent folder and open `Modus.exe`. |
+| macOS · Apple silicon | `Modus-0.0.1-rc.2-mac-arm64.dmg` | Open the DMG and drag `Modus.app` into Applications. |
+| macOS · Intel | `Modus-0.0.1-rc.2-mac-x64.dmg` | Open the DMG and drag `Modus.app` into Applications. |
 
 **These builds have no publisher signature.** Windows builds are unsigned. macOS builds are ad hoc signed and unnotarized. Check that the asset and checksum come from the intended repository and version. Run the appropriate command in the download folder, substituting your filename. Compare the full SHA-256 with the matching line in `SHA256SUMS.txt`. Stop if they differ. A matching digest verifies file integrity but cannot establish publisher identity.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Modus-Setup-0.0.1-rc.1-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\Modus-Setup-0.0.1-rc.2-win-x64.exe
 ```
 
 ```sh
-shasum -a 256 Modus-0.0.1-rc.1-mac-arm64.dmg
+shasum -a 256 Modus-0.0.1-rc.2-mac-arm64.dmg
 ```
 
 Windows may show an unknown publisher warning. Proceed only if you trust the verified build. On macOS, if the system still blocks a trusted, verified copy after you move it to Applications, you can run `xattr -cr /Applications/Modus.app` in Terminal. This recursively clears extended attributes, including quarantine, from that app.
 
-**Updates** are in **Settings → Software updates**. Automatic checks for GitHub releases are on by default. You can turn them off, check manually or set a mirror or HTTP proxy. Review the release notes and choose **Download update**. MODUS checks the SHA-256 before offering to launch the Windows installer or open the DMG. To stay portable on Windows, download the new portable ZIP manually.
+**Updates** are in **Settings → Software updates**. By default, MODUS checks GitHub Releases at startup and every six hours, downloads an available installer in the background and verifies its SHA-256. You can turn off automatic checks, check manually or set a mirror or HTTP proxy. Review the release notes before launching the Windows installer or opening the DMG. To stay portable on Windows, download the new portable ZIP manually.
 
 ## First project
 
@@ -128,11 +128,11 @@ The server keeps the `mathagent-modeling` compatibility alias. Verify the connec
 - **Local records.** Your workspace contains the data, code and paper. MODUS stores sessions and runs in `~/.modus/modus.sqlite` and local MCP event summaries in `~/.modus/mcp-events.jsonl` by default. Review reports for sensitive inputs before sharing. MODUS sends no usage telemetry.
 - **Credentials.** Electron `safeStorage` uses Windows DPAPI or macOS Keychain to protect saved keys. If unavailable, Settings shows a warning and MODUS encrypts secrets with a local key file. Protect the entire `~/.modus/` directory. The optional `[image]`, `[vision]`, `[reviewer]` and `[scholar]` services can stay unconfigured. Explicitly syncing them to `~/.mathagent/config.toml` writes their keys in plain text.
 - **Network access.** Remote models, CLI agents, literature searches and external services may send prompts, attachments or queries to their providers and incur charges. For offline work, prepare dependencies and models in advance, turn off automatic update checks and use local tools or local Ollama.
-- **Approvals.** The built-in agent defaults to **Balanced** for routine workspace tasks, with prompts for key decisions and paid tools. **Strict** adds confirmations for scripts and file writes. **Competition sprint** continues after startup confirmation. Set permissions for external clients separately.
+- **Approvals.** The built-in agent defaults to **Balanced** for routine workspace tasks, with prompts for key decisions and paid tools. **Strict** adds confirmations for scripts and file writes. **Full auto** continues after startup confirmation, including model decisions, figure selection, compilation and quality checks. Configured external tools can incur charges without further prompts. Set permissions for external clients separately.
 
 ## MathAgent Modeling Kit
 
-The [standalone companion](packages/mathagent-kit/) works without Electron on Windows, macOS and Linux. Download `mathagent-modeling-kit-universal-v0.0.1rc1.zip` and its `.sha256` file from the same [release](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases). Verify the digest and extract the ZIP into a new folder. The archive follows the MODUS release tag. The included Python kit reports its own version, `2.0.1rc1`.
+The [standalone companion](packages/mathagent-kit/) works without Electron on Windows, macOS and Linux. Download `mathagent-modeling-kit-universal-v0.0.1rc2.zip` and its `.sha256` file from the same [release](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases). Verify the digest and extract the ZIP into a new folder. The archive follows the MODUS release tag. The included Python kit reports its own version, `2.0.1rc1`.
 
 Activate a Python 3.11+ environment. From the folder containing `requirements.txt`, run the CLI directly to inspect the kit.
 
@@ -188,6 +188,6 @@ Build each desktop target on its own operating system. Packaging rebuilds the ap
 | `pnpm build:companion` | Standalone kit ZIP and SHA-256 sidecar |
 | `pnpm build:manifest` | Generate `latest.json` and `SHA256SUMS.txt` after collecting all four desktop assets and the companion ZIP in `dist/release/` |
 
-The [release workflow](.github/workflows/release-modus.yml) uploads artifacts for pushes to `modus-release` and manual runs. Pushing the matching tag `v0.0.1rc1` also publishes a GitHub prerelease. npm and electron-builder use `0.0.1-rc.1`. See the [build notes](scripts/README.md) and [changelog](CHANGELOG.md).
+The [release workflow](.github/workflows/release-modus.yml) uploads artifacts for pushes to `modus-release` and manual runs. Pushing the matching tag `v0.0.1rc2` also publishes a GitHub prerelease. npm and electron-builder use `0.0.1-rc.2`. See the [build notes](scripts/README.md) and [changelog](CHANGELOG.md).
 
 [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Report an issue](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/issues)

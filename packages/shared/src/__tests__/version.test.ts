@@ -8,8 +8,8 @@ describe('Modus release identity', () => {
   it('resolves the compact release tag and package version to the same build', () => {
     expect(MODUS_NAME).toBe('MODUS')
     expect(MODUS_TAGLINE).toBe('Math Modeling Harness')
-    expect(MODUS_VERSION).toBe('v0.0.1rc1')
-    expect(MODUS_SEMVER).toBe('0.0.1-rc.1')
+    expect(MODUS_VERSION).toBe('v0.0.1rc2')
+    expect(MODUS_SEMVER).toBe('0.0.1-rc.2')
     expect(GITHUB_REPO).toBe('Wuyanqiao/mathagent-modeling-kit-universal')
     expect(GITHUB_REPO_URL).toBe(`https://github.com/${GITHUB_REPO}`)
     expect(compareModusVersions(MODUS_VERSION, MODUS_SEMVER)).toBe(0)

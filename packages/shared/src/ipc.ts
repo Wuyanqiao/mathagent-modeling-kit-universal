@@ -1,7 +1,8 @@
 import type {
   AgentMessage, AgentSession, AgentStreamEvent, ApprovalResponse, Attachment, CliAgent, ModelTarget,
-  ProviderConfig, ProviderStatus, RunFilter, RunRecord,
+  LlmProvider, ProviderConfig, ProviderStatus, RunFilter, RunRecord,
 } from './agent'
+import type { DiscoveredModel, ThinkingSelection } from './models'
 import type { ConfirmedIntake, IntakeAnswers, IntakeChecklist } from './intake'
 import type {
   ContestPreset, FilePreview, JsonObject, KitToolName, McpToolDefinition, McpToolResult, Pipeline,
@@ -29,9 +30,21 @@ export type PaperTemplate = { id: string; format: 'latex' | 'docx'; path: string
 export type WorkspaceFile = { workspaceId: string; relativePath: string }
 export type ConnectionTest = { ok: boolean; latencyMs: number; message?: string }
 
+export interface DiscoverModelsInput {
+  providerId?: string
+  provider: LlmProvider
+  baseUrl: string
+  apiKey?: SecretChange
+}
+export interface TestDraftInput extends DiscoverModelsInput {
+  model: string
+  openaiApi?: 'responses' | 'chat-completions'
+}
+
 /** Main-to-renderer notifications. Listeners receive only the payload, never an Electron event. */
 export interface ModusEvents {
   'app.changed': AppInfo
+  'app.navigate': { page: 'new-task' | 'updates' } | { page: 'session'; sessionId: string }
   'settings.changed': AppSettings
   'workspace.changed': Workspace
   'workspace.files': WorkspaceFile
@@ -59,6 +72,7 @@ export interface ModusApi {
 
   workspace: {
     list(): Promise<Workspace[]>
+    defaultDir(): Promise<string>
     chooseDirectory(): Promise<string | null>
     open(path: string): Promise<Workspace>
     initialize(path: string, intake: ConfirmedIntake): Promise<Workspace>
@@ -95,13 +109,17 @@ export interface ModusApi {
     list(workspaceId?: string): Promise<AgentSession[]>
     create(input: { model: ModelTarget; title?: string; workspaceId?: string }): Promise<AgentSession>
     messages(sessionId: string): Promise<AgentMessage[]>
-    send(input: { sessionId: string; text: string; attachmentIds?: string[]; model?: ModelTarget }): Promise<void>
+    send(input: {
+      sessionId: string; text: string; attachmentIds?: string[]; model?: ModelTarget; thinking?: ThinkingSelection
+    }): Promise<void>
     respond(response: ApprovalResponse): Promise<void>
     abort(sessionId: string): Promise<void>
   }
 
   providers: {
     list(): Promise<ProviderStatus[]>
+    discover(input: DiscoverModelsInput): Promise<DiscoveredModel[]>
+    testDraft(input: TestDraftInput): Promise<ConnectionTest>
     save(config: ProviderConfig, apiKey?: SecretChange): Promise<ProviderStatus>
     remove(providerId: string): Promise<void>
     test(providerId: string, model: string): Promise<ConnectionTest>

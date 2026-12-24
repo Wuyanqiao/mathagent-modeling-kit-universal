@@ -305,6 +305,82 @@ describe('private credentials', () => {
     expect(() => store.set('k', 'x')).toThrow('unavailable')
   })
 
+  it.each(['buffer', 'wrapped'])('serializes async Electron writes and deletes with %s encryption results', async format => {
+    const legacy = vi.fn(() => { throw new Error('Unexpected synchronous safeStorage call') })
+    const backend = {
+      isEncryptionAvailable: () => true,
+      encryptString: legacy, decryptString: legacy,
+      encryptStringAsync: vi.fn(async (text: string) => {
+        const result = Buffer.from(text).reverse()
+        return format === 'wrapped' ? { result } : result
+      }),
+      decryptStringAsync: vi.fn(async (data: Buffer) => ({ result: data.reverse().toString() })),
+    }
+    const store = new ElectronSecretStore(dataDir, backend)
+    await Promise.all([store.setAsync('a', 'first'), store.setAsync('b', 'second')])
+    expect(await store.getAsync('a')).toBe('first')
+    expect(await store.getAsync('b')).toBe('second')
+    const second = new ElectronSecretStore(dataDir, backend)
+    await Promise.all([store.deleteAsync('a'), second.setAsync('c', 'third')])
+    await store.deleteAsync('missing')
+    const reader = new ElectronSecretStore(dataDir, backend)
+    expect(await reader.getAsync('a')).toBeUndefined()
+    expect(await reader.getAsync('b')).toBe('second')
+    expect(await reader.getAsync('c')).toBe('third')
+    expect(backend.encryptStringAsync).toHaveBeenCalledTimes(4)
+    expect(backend.decryptStringAsync).toHaveBeenCalled()
+    expect(legacy).not.toHaveBeenCalled()
+  })
+
+  it('reports failed async encryption without replacing credentials or blocking later writes', async () => {
+    const backend = {
+      isEncryptionAvailable: () => true,
+      getSelectedStorageBackend: vi.fn(() => 'keychain'),
+      encryptString: vi.fn((text: string) => Buffer.from(text).reverse()),
+      decryptString: (data: Buffer) => data.reverse().toString(),
+      encryptStringAsync: vi.fn(async (text: string) => Buffer.from(text).reverse()),
+    }
+    const store = new ElectronSecretStore(dataDir, backend)
+    await store.setAsync('a', 'first')
+    backend.encryptStringAsync.mockRejectedValueOnce(new Error('Keychain locked'))
+    const failed = store.setAsync('a', 'replacement')
+    const next = store.setAsync('b', 'next')
+    await expect(failed).rejects.toThrow('Keychain locked')
+    await next
+    expect(backend.encryptString).not.toHaveBeenCalled()
+    expect(await store.getAsync('a')).toBe('first')
+    expect(await store.getAsync('b')).toBe('next')
+    backend.getSelectedStorageBackend.mockReturnValue('basic_text')
+    await expect(store.deleteAsync('a')).rejects.toThrow('unavailable')
+    await expect(store.getAsync('a')).rejects.toThrow('unavailable')
+  })
+
+  it('uses async secret methods for provider changes and both kit sync directions', async () => {
+    const entries = new Map<string, string>()
+    const legacy = vi.fn(() => { throw new Error('Unexpected synchronous credential access') })
+    const secretStore = {
+      get: legacy, set: legacy, delete: legacy,
+      getAsync: async (id: string) => entries.get(id),
+      setAsync: async (id: string, value: string) => { entries.set(id, value) },
+      deleteAsync: async (id: string) => { entries.delete(id) },
+    }
+    const db = await Storage.open({ dataDir, configPath, secretStore })
+    stores.push(db)
+    const config = await db.saveProviderAsync({
+      id: 'demo', name: 'Demo', provider: 'openai', enabled: true, baseUrl: 'https://example.test', models: ['model'],
+    }, { action: 'set', value: 'test-key' })
+    expect(await db.readSecret('provider:demo')).toBe('test-key')
+    await db.saveProviderAsync(config, { action: 'clear' })
+    expect(await db.readSecret('provider:demo')).toBeUndefined()
+    db.config.write({ vision: { api_key: 'test-vision' }, reviewer: { api_key: '' } })
+    await db.syncConfigAsync('from-kit')
+    expect(await db.readSecret('kit:vision')).toBe('test-vision')
+    db.config.write({ vision: { api_key: '' } })
+    await db.syncConfigAsync('to-kit')
+    expect(db.config.read().vision?.api_key).toBe('test-vision')
+    expect(legacy).not.toHaveBeenCalled()
+  })
+
   it('round-trips encrypted local credentials, deletes independently and rejects tampering', () => {
     const store = new LocalSecretStore(dataDir)
     store.set('a', 'private-α-value')

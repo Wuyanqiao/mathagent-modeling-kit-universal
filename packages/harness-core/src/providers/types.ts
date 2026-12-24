@@ -1,4 +1,4 @@
-import type { JsonObject, LlmProvider, ProviderConfig, TokenUsage } from '@modus/shared'
+import type { JsonObject, LlmProvider, ModelProfile, ProviderConfig, ThinkingSelection, TokenUsage } from '@modus/shared'
 
 /** Request-scoped configuration. Never persist this object with the session. */
 export interface LlmConfig {
@@ -8,8 +8,9 @@ export interface LlmConfig {
   apiKey?: string | undefined
   headers?: Record<string, string>
   openaiApi?: ProviderConfig['openaiApi']
+  profile?: ModelProfile
   maxTokens?: number
-  thinking?: boolean
+  thinking?: boolean | ThinkingSelection | undefined
   stream?: boolean
   timeoutMs?: number
   /** Caller-supplied cost per million tokens. No rates are guessed. */

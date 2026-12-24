@@ -1,8 +1,8 @@
 {
   "name": "modus-math-modeling-harness",
   "private": true,
-  "version": "0.0.1-rc.1",
-  "displayVersion": "v0.0.1rc1",
+  "version": "0.0.1-rc.2",
+  "displayVersion": "v0.0.1rc2",
   "description": "MODUS — Math Modeling Harness",
   "license": "MIT",
   "repository": "github:Wuyanqiao/mathagent-modeling-kit-universal",

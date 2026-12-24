@@ -1,5 +1,6 @@
 import type { ConfirmedIntake, IntakeChecklist } from './intake'
 import type { JsonObject, JsonValue, McpToolResult, StageId } from './kit'
+import type { ModelProfile, ThinkingSelection } from './models'
 
 export const EXECUTION_POLICIES = ['balanced', 'strict', 'sprint'] as const
 export type ExecutionPolicy = (typeof EXECUTION_POLICIES)[number]
@@ -11,7 +12,7 @@ export const LLM_PROVIDERS = [
 export type LlmProvider = (typeof LLM_PROVIDERS)[number]
 export type CliAgent = 'codex' | 'claude-code' | 'dsh'
 export type ModelTarget =
-  | { kind: 'llm'; providerId: string; model: string }
+  | { kind: 'llm'; providerId: string; model: string; thinking?: ThinkingSelection }
   | { kind: 'cli'; agent: CliAgent; model?: string }
 
 export interface ProviderConfig {
@@ -20,12 +21,14 @@ export interface ProviderConfig {
   provider: LlmProvider
   baseUrl: string
   models: string[]
+  modelProfiles?: ModelProfile[]
   enabled: boolean
   openaiApi?: 'responses' | 'chat-completions'
 }
 
 export interface ProviderStatus extends ProviderConfig {
   hasApiKey: boolean
+  apiKeyPreview?: string
   capabilities: ('streaming' | 'reasoning' | 'images' | 'pdf' | 'tools')[]
 }
 

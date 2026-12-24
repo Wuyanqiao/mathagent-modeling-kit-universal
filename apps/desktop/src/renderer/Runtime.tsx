@@ -21,13 +21,18 @@ function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
-async function install(action: 'initialize' | 'repair') {
+export function usePythonSetup() {
+  return useSyncExternalStore(subscribe, () => progress)
+}
+
+export async function install(action: 'initialize' | 'repair', config?: PythonConfig) {
   if (progress.installing) return
   publish({ ...idle, installing: true })
   const off = window.modus.on('runtime.progress', ({ message, percent }) => {
     publish({ installing: true, log: (progress.log + message.trimEnd() + '\n').slice(-32768), percent })
   })
   try {
+    if (config) await window.modus.runtime.configure(config)
     const diagnostics = await window.modus.runtime.setup(action)
     publish({ ...progress, diagnostics, installing: false })
   }
@@ -82,7 +87,7 @@ function Report({ items }: { items: RuntimeDiagnostic[] }) {
 export function Runtime({ diagnosticsOnly = false }: { diagnosticsOnly?: boolean }) {
   const { t, l, settings, report, toast } = useModus()
   const { busy: saving, run } = useAction()
-  const { installing, log, percent, diagnostics } = useSyncExternalStore(subscribe, () => progress)
+  const { installing, log, percent, diagnostics } = usePythonSetup()
   const busy = installing || saving
   const { value, accept, refresh, loading } = useSnapshot(readDiagnostics)
   const [source, setSource] = useState(settings.python.source)
@@ -91,6 +96,9 @@ export function Runtime({ diagnosticsOnly = false }: { diagnosticsOnly?: boolean
   const [executable, setExecutable] = useState(settings.python.executable ?? '')
   const output = useRef<HTMLPreElement>(null)
   const previous = useRef(installing)
+  useEffect(() => {
+    setMirror(settings.python.mirror === 'official' ? 'pypi' : settings.python.mirror)
+  }, [settings.python.mirror])
   useEffect(() => {
     if (previous.current && !installing) {
       if (diagnostics) {

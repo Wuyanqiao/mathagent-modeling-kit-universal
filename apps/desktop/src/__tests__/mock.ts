@@ -13,7 +13,10 @@ export function pipeline(): Pipeline {
 }
 
 export function mockApi() {
-  let settings: AppSettings = { locale: 'zh-CN', theme: 'light', executionPolicy: 'balanced', python: { source: 'auto', mirror: 'pypi' }, updates: { autoCheck: true } }
+  let settings: AppSettings = {
+    locale: 'zh-CN', theme: 'light', executionPolicy: 'balanced', python: { source: 'auto', mirror: 'pypi' },
+    closeToTray: true, launchAtLogin: false, updates: { autoCheck: true, autoDownload: true },
+  }
   const listeners = new Map<string, Set<(data: never) => void>>()
   function emit<K extends IpcEventChannel>(event: K, data: ModusEvents[K]) {
     listeners.get(event)?.forEach(fn => fn(data as never))
@@ -41,8 +44,8 @@ export function mockApi() {
       emit('settings.changed', settings)
       return settings
     }) },
-    providers: { list: empty(), save: vi.fn(), test: vi.fn(), remove: ok() },
-    workspace: { list: empty(), chooseDirectory: vi.fn(async () => null), initialize: vi.fn(), open: vi.fn(), reveal: ok(),
+    providers: { list: empty(), discover: empty(), testDraft: vi.fn(), save: vi.fn(), test: vi.fn(), remove: ok() },
+    workspace: { list: empty(), defaultDir: vi.fn(async () => 'D:/ModusProjects'), chooseDirectory: vi.fn(async () => null), initialize: vi.fn(), open: vi.fn(), reveal: ok(),
       removeRecent: ok(), pin: ok(), preview: vi.fn(), progress: vi.fn(async () => pipeline()), entries: empty(), writeText: ok(), openTerminal: ok() },
     kit: { presets: empty(), checklist: vi.fn(), tools: empty(), call: vi.fn(async () => ({ content: [], structuredContent: {} })) },
     attachments: { choose: empty(), add: vi.fn(), remove: ok(), import: vi.fn() },

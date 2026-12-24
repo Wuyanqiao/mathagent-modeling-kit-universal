@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from 'cordis'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { INTAKE_GROUPS, KIT_TOOLS, type ConfirmedIntake } from '@modus/shared'
+import { INTAKE_GROUPS, KIT_TOOLS, LOCALES, intakeAnswerLabel, intakeChoiceLabel, type ConfirmedIntake } from '@modus/shared'
 import { installLifecycle } from '../plugin'
 import { mathagentBridgePlugin } from '../plugins/mathagent-bridge'
 import { mirrorUrl, pythonRuntimePlugin } from '../plugins/python-runtime'
@@ -47,6 +47,33 @@ afterEach(async () => {
 })
 
 describe('live embedded MathAgent kit', () => {
+  it('requests full notes and labels and translates every choice in all 89 questions', async () => {
+    const call = vi.spyOn(ctx.bridge, 'callTool')
+    const { questions } = await ctx.bridge.checklist(intake)
+    expect(call).toHaveBeenCalledWith('get_startup_checklist', { answers: intake, full: true }, undefined)
+    expect(new Set(questions.map(q => q.key)).size).toBe(89)
+    expect(questions.find(q => q.key === 'preset')?.notes).toBeTruthy()
+    let count = 0
+    for (const q of questions) {
+      expect(q.choice_labels).toBeDefined()
+      const choices = new Set([...(q.choices ?? []).map(String), ...Object.keys(q.choice_labels!)])
+      for (const value of choices) {
+        count++
+        for (const locale of LOCALES) {
+          const label = intakeChoiceLabel(locale, q.key, value)
+          const key = [locale, q.key, value].join(' ')
+          expect(label.trim(), key).not.toBe('')
+          expect(label, key).not.toMatch(/_/)
+          expect(label, key).not.toBe(value)
+          expect(label, key).toMatch(locale === 'zh-CN' ? /[\u4e00-\u9fff]/ : /^[^\u4e00-\u9fff]+$/)
+          expect(intakeChoiceLabel(locale, q.key, value, q.choice_labels), key).toBe(label)
+          expect(intakeAnswerLabel(locale, q, q.type === 'string_list' ? [value] : value), key).toBe(label)
+        }
+      }
+    }
+    expect(count).toBe(318)
+  }, 35_000)
+
   it('discovers the real 38 schemas, validates intake, browses assets and initializes a project', async () => {
     const bridge = ctx.bridge
     const tools = await bridge.listTools()

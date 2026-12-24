@@ -1,4 +1,5 @@
 import type { JsonObject, McpToolDefinition } from '@modus/shared'
+import { chatThinking, claudeThinking, geminiThinking, ollamaThinking, resolveThinking, responsesThinking } from './reasoning'
 import type { LlmAttachment, LlmConfig, LlmMessage, LlmToolCall, Protocol } from './types'
 
 function textPart(text: string, format: Protocol): JsonObject {
@@ -6,14 +7,16 @@ function textPart(text: string, format: Protocol): JsonObject {
   return { type: format === 'responses' ? 'input_text' : 'text', text }
 }
 
-function attachment(file: LlmAttachment, format: Protocol, textOnly: boolean): JsonObject {
+function attachment(file: LlmAttachment, format: Protocol, config: LlmConfig): JsonObject {
   const mime = file.mimeType.split(';')[0]!.toLowerCase().trim()
   const image = mime.startsWith('image/')
   const pdf = mime === 'application/pdf'
   const base64 = file.data ?? (file.bytes && Buffer.from(file.bytes).toString('base64'))
-  const binary = !textOnly && (
-    image || (pdf && format !== 'ollama') || (format === 'responses' && file.text === undefined)
-  )
+  const inputs = config.profile?.inputTypes
+  const legacyBinary = config.provider !== 'deepseek'
+  const binary = image ? inputs?.includes('image') ?? legacyBinary
+    : pdf ? format !== 'ollama' && (inputs?.includes('pdf') ?? legacyBinary)
+    : !inputs && format === 'responses' && file.text === undefined
   const plain = mime.startsWith('text/') || mime === 'application/json' || /\.(csv|tsv|txt|md|json|jsonl)$/i.test(file.name)
   if (plain || !binary || !base64) {
     const body = file.text ?? (plain && base64 ? Buffer.from(base64, 'base64').toString('utf8') : undefined)
@@ -35,8 +38,8 @@ function attachment(file: LlmAttachment, format: Protocol, textOnly: boolean): J
   }
 }
 
-function userParts(message: LlmMessage, format: Protocol, textOnly = false) {
-  const parts = (message.attachments ?? []).map(file => attachment(file, format, textOnly))
+function userParts(message: LlmMessage, format: Protocol, config: LlmConfig) {
+  const parts = (message.attachments ?? []).map(file => attachment(file, format, config))
   if (message.content) parts.unshift(textPart(message.content, format))
   return parts
 }
@@ -54,8 +57,10 @@ function chatMessages(config: LlmConfig, messages: readonly LlmMessage[], format
     const { role, content, reasoning, toolCalls } = message
     if (role === 'user') {
       if (!message.attachments?.length) return { role, content }
-      const parts = userParts(message, format, config.provider === 'deepseek')
-      if (!local && config.provider !== 'deepseek') return { role, content: parts }
+      const parts = userParts(message, format, config)
+      if (!local && (config.provider !== 'deepseek' || parts.some(part => part.type !== 'text'))) {
+        return { role, content: parts }
+      }
       const images = parts.filter(part => part.image).map(part => part.image)
       return {
         role, content: parts.filter(part => part.text).map(part => part.text).join('\n\n'),
@@ -78,11 +83,11 @@ function chatMessages(config: LlmConfig, messages: readonly LlmMessage[], format
   })
 }
 
-function responseInput(messages: readonly LlmMessage[]) {
+function responseInput(messages: readonly LlmMessage[], config: LlmConfig) {
   const input: unknown[] = []
   for (const message of messages) {
     const { role, content, toolCalls } = message
-    if (role === 'user') input.push({ role, content: message.attachments?.length ? userParts(message, 'responses') : content })
+    if (role === 'user') input.push({ role, content: message.attachments?.length ? userParts(message, 'responses', config) : content })
     else if (role === 'tool') input.push({ type: 'function_call_output', call_id: message.toolCallId, output: content })
     else {
       const reasoning = toolCalls?.[0]?.providerState?.responses
@@ -110,7 +115,7 @@ function assistantBlocks(format: 'claude' | 'gemini', content: string, toolCalls
 }
 
 // Both APIs expect parallel tool results together in a single turn.
-function turns(messages: readonly LlmMessage[], format: 'claude' | 'gemini') {
+function turns(messages: readonly LlmMessage[], format: 'claude' | 'gemini', config: LlmConfig) {
   const items: Array<{ role: string; blocks: unknown[] }> = []
   for (const message of messages) {
     if (message.role === 'system') continue
@@ -123,7 +128,7 @@ function turns(messages: readonly LlmMessage[], format: 'claude' | 'gemini') {
     if (message.role === 'assistant') {
       turn.blocks.push(...assistantBlocks(format, message.content, message.toolCalls))
     } else if (message.role === 'user') {
-      turn.blocks.push(...userParts(message, format))
+      turn.blocks.push(...userParts(message, format, config))
     } else if (format === 'claude') {
       turn.blocks.push({
         type: 'tool_result', tool_use_id: message.toolCallId, content: message.content, is_error: !!message.isError,
@@ -139,62 +144,49 @@ function turns(messages: readonly LlmMessage[], format: 'claude' | 'gemini') {
   return items.map(({ role, blocks }) => format === 'gemini' ? { role, parts: blocks } : { role, content: blocks })
 }
 
-function claudeThinking(config: LlmConfig) {
-  if (config.thinking === false) return { type: 'disabled' }
-  const adaptive = /claude-(?:opus|sonnet|haiku)-(?:4-[6-9]|[5-9])\b/.test(config.model)
-  if (adaptive && (config.thinking || config.provider === 'anthropic')) return { type: 'adaptive' }
-  if (config.thinking) {
-    if ((config.maxTokens ?? 8192) <= 1024) throw new Error('Claude thinking requires maxTokens greater than 1024')
-    return { type: 'enabled', budget_tokens: 1024 }
-  }
-}
-
 export function requestBody(
   format: Protocol, config: LlmConfig, messages: readonly LlmMessage[], definitions: readonly McpToolDefinition[],
 ) {
-  const { model, stream = true, maxTokens, thinking } = config
+  const { model, stream = true } = config
+  const maxTokens = config.profile?.maxOutputTokens ?? config.maxTokens
+  const thinking = resolveThinking(config)
   const system = messages.filter(item => item.role === 'system').map(item => item.content).join('\n\n')
   const tools = definitions.length ? definitions : undefined
   const functions = tools?.map(({ name, description, inputSchema }) => ({ name, description, parameters: inputSchema }))
   switch (format) {
     case 'chat':
       return {
+        ...chatThinking(config, thinking),
         model, stream, messages: chatMessages(config, messages, format),
         tools: functions?.map(fn => ({ type: 'function', function: fn })),
         stream_options: stream ? { include_usage: true } : undefined,
         max_completion_tokens: config.provider === 'openai' ? maxTokens : undefined,
         max_tokens: config.provider === 'openai' ? undefined : maxTokens,
-        thinking: config.provider === 'deepseek' && thinking !== undefined
-          ? { type: thinking ? 'enabled' : 'disabled' } : undefined,
       }
-    case 'responses': {
-      const summaries = thinking ?? (config.provider === 'openai' && /^(o[1-9]|gpt-[5-9])\b/.test(model))
+    case 'responses':
       return {
-        model, stream, store: false, input: responseInput(messages), max_output_tokens: maxTokens,
-        reasoning: summaries ? { summary: 'auto' } : undefined,
+        model, stream, store: false, input: responseInput(messages, config), max_output_tokens: maxTokens,
+        reasoning: responsesThinking(config, thinking),
         tools: functions?.map(fn => ({ type: 'function', ...fn, strict: false })),
       }
-    }
     case 'claude':
       return {
-        model, stream, messages: turns(messages, format), system: system || undefined,
-        thinking: claudeThinking(config), max_tokens: maxTokens ?? 8192,
+        model, stream, messages: turns(messages, format, config), system: system || undefined,
+        thinking: claudeThinking(config, thinking, maxTokens ?? 8192), max_tokens: maxTokens ?? 8192,
         tools: tools?.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema })),
       }
-    case 'gemini': {
-      const summaries = thinking ?? /^gemini-(?:2\.5|[3-9])/.test(model.replace(/^models\//, ''))
+    case 'gemini':
       return {
-        systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents: turns(messages, format),
+        systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents: turns(messages, format, config),
         tools: tools && [{ functionDeclarations: tools.map(({ name, description, inputSchema }) =>
           ({ name, description, parametersJsonSchema: inputSchema })) }],
         generationConfig: {
-          maxOutputTokens: maxTokens, thinkingConfig: summaries ? { includeThoughts: true } : undefined,
+          maxOutputTokens: maxTokens, thinkingConfig: geminiThinking(config, thinking),
         },
       }
-    }
     case 'ollama':
       return {
-        model, stream, messages: chatMessages(config, messages, format), think: thinking,
+        model, stream, messages: chatMessages(config, messages, format), think: ollamaThinking(thinking),
         tools: functions?.map(fn => ({ type: 'function', function: fn })),
         options: maxTokens ? { num_predict: maxTokens } : undefined,
       }

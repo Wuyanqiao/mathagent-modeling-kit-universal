@@ -85,7 +85,10 @@
 
 .launch {height:100vh;display:grid;place-items:center}
 .launch img {width:184px}
-.shell {display:grid;height:100dvh;grid-template-columns:244px minmax(0,1fr);grid-template-rows:var(--top) minmax(0,1fr);background:var(--sidebar)}
+.shell {display:grid;height:100dvh;grid-template-columns:244px minmax(0,1fr);grid-template-rows:var(--top) auto minmax(0,1fr);background:var(--sidebar)}
+.canvas {grid-row:3}
+.update-banner {grid-row:2;display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 16px;font-size:13px;color:var(--accent);background:linear-gradient(110deg,var(--tint),color-mix(in srgb,var(--tint) 55%,var(--card)));border-bottom:1px solid var(--divider);backdrop-filter:blur(16px)}
+.update-banner button:not(.icon) {padding:5px 12px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:16px}
 .sidebar {grid-row:1/-1;background:linear-gradient(160deg,var(--sidebar) 72%,color-mix(in srgb,var(--sidebar),var(--tint) 50%));border-right:1px solid var(--divider);overflow-y:auto}
 .drag-space,.chrome {-webkit-app-region:drag;user-select:none;height:var(--top);border-bottom:1px solid var(--divider)}
 .drag-space {background:rgb(66 108 169 / 3%)}
@@ -132,12 +135,21 @@
 .composer textarea {border:0;box-shadow:none;outline:none;background:transparent;padding:17px 20px;resize:none;font-size:16px;line-height:1.8;min-height:0;flex:auto}
 .home .composer textarea {height:clamp(136px,19vh,192px)}
 .composer textarea::placeholder {color:color-mix(in srgb,var(--text),var(--muted) 73%);opacity:.95}
-.compose-bar {display:flex;align-items:center;gap:13px;border-top:1px solid var(--divider);padding:8px 10px 8px 16px}
+.composer {container-type:inline-size}
+.compose-bar {display:flex;align-items:center;gap:10px;border-top:1px solid var(--divider);padding:8px 10px 8px 16px}
+.thinking-pill,.policy-pill {display:inline-flex;flex:none;align-items:center;white-space:nowrap;font-size:13px;border-radius:22px;height:34px;background:var(--soft);border:1px solid var(--divider);color:var(--muted)}
+.thinking-pill button,.thinking-pill select,.policy-pill {padding:5px 9px}
+.thinking-pill button,.thinking-pill select {background:transparent;box-shadow:none;border:0;border-radius:20px}
+.thinking-pill button[aria-pressed=true] {color:var(--accent)}
+.thinking-pill select {border-left:1px solid var(--border);padding-block:0;padding-left:5px;border-radius:0;max-width:85px;text-overflow:ellipsis}
+.compose-bar option {color:var(--text);background:var(--card)}
+.policy-pill {field-sizing:content}
+.thinking-pill:focus-within,.policy-pill:focus {outline:2px solid var(--tint);border-color:var(--strong-border)}
 .compose-bar>button,.model-picker>button {font-weight:500;gap:9px;height:36px;box-shadow:0 2px 4px #3550770c;white-space:nowrap}
-.compose-bar .send {height:46px;width:65px;margin-left:auto;border-radius:12px}
+.compose-bar .send {height:46px;width:65px;margin-left:auto;border-radius:12px;flex:none}
 .compose-bar svg {width:19px;height:19px}
 .compose-bar .send svg {width:22px;height:22px}
-.model-picker {position:relative;min-width:0}
+.model-picker {position:relative;min-width:95px;max-width:37%}
 .model-picker>button {max-width:100%}
 .model-picker>button svg:last-child {width:16px}
 .chips {padding:10px 16px;max-height:96px;overflow:auto}
@@ -244,10 +256,22 @@
   .quick small {font-size:11px}
   .quick-icon {width:34px;height:36px}
   .quick-icon svg {width:22px;height:22px}
-  .session-col .compose-bar {flex-wrap:wrap}
-  .session-col .model-picker {max-width:44%}
-  .session-col .models {left:-100px}
   .grid3 {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:640px) {
+  .compose-bar>button:first-child span,.model-picker>button svg:first-child {display:none}
+  .composer .compose-bar {gap:6px;padding-inline:7px}
+  .composer .compose-bar button {padding-inline:7px}
+  .compose-bar .models {left:-42px}
+}
+@container (max-width:500px) {
+  .compose-bar {flex-wrap:wrap}
+  .compose-bar .model-picker {max-width:57%}
+  .compose-bar .send {order:2}
+  .compose-bar .thinking-pill {order:3}
+  .compose-bar .policy-pill {order:4}
+  .compose-bar:has(.thinking-pill) .model-picker {flex:1;max-width:none}
+  .compose-bar:has(.thinking-pill)::after {content:'';order:2;width:100%;margin-block:-3px}
 }
 @media(max-width:1000px) {
   .home {padding-inline:3%}

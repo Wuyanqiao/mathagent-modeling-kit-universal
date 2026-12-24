@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { DEFAULT_LOCALE, LOCALES, TRANSLATION_KEYS, t } from '../index'
+import { DEFAULT_LOCALE, LOCALES, TRANSLATION_KEYS, intakeChoiceLabel, t } from '../index'
 import type {
   ApprovalCard, CredentialKind, ExecutionPolicy, ExternalAgent, IntakeField, IntakeGroupId,
   LlmProvider, PyPiMirror, RunSource, RunStatus, StageId, StageStatus, Theme, TranslationKey,
@@ -53,5 +53,19 @@ describe('Modus localization', () => {
       | `runSource.${RunSource}` | `runStatus.${RunStatus}`
       | `updater.${UpdaterState['status']}`
     expectTypeOf<DomainKey>().toExtend<TranslationKey>()
+  })
+
+  it('distinguishes the same choice across fields and handles future kit choices', () => {
+    expect(intakeChoiceLabel('zh-CN', 'figure_language', 'follow_preset')).toBe('跟随赛制默认语言（推荐）')
+    expect(intakeChoiceLabel('zh-CN', 'figure_layout', 'single_and_multipanel')).toBe('单图与多面板组合自动搭配')
+    expect(intakeChoiceLabel('zh-CN', 'figure_palette', 'auto_cns')).toBe('按学科自动匹配顶刊配色')
+    expect(intakeChoiceLabel('en-US', 'problem_scope', 'all')).toBe('All subproblems')
+    expect(intakeChoiceLabel('en-US', 'deliverables', 'paper')).toBe('Final paper')
+    expect(intakeChoiceLabel('en-US', 'submission_channel', 'paper')).toBe('Printed submission')
+    expect(intakeChoiceLabel('zh-CN', 'bigdata', true)).toBe('大数据模式')
+    const hints = { new_palette: '新配色', future_option: 'See future_option' }
+    expect(intakeChoiceLabel('zh-CN', 'figure_palette', 'new_palette', hints)).toBe('新配色')
+    expect(intakeChoiceLabel('en-US', 'figure_palette', 'new_palette', hints)).toBe('New palette')
+    expect(intakeChoiceLabel('en-US', 'figure_style', 'future_option', hints)).toBe('See future option')
   })
 })

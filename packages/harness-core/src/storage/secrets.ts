@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { ensurePrivatePath, readOptional, writePrivate } from './private-files'
 
 /** Main-process only. Implementations never expose the full set of keys to IPC. */
@@ -8,7 +8,9 @@ export interface SecretStore {
   get(id: string): string | undefined
   getAsync?(id: string): Promise<string | undefined>
   set(id: string, value: string): void
+  setAsync?(id: string, value: string): Promise<void>
   delete(id: string): void
+  deleteAsync?(id: string): Promise<void>
 }
 
 export class MemorySecretStore extends Map<string, string> implements SecretStore {}
@@ -45,13 +47,17 @@ export interface SafeStorage {
   isEncryptionAvailable(): boolean
   getSelectedStorageBackend?(): string
   encryptString(text: string): Buffer
+  encryptStringAsync?(text: string): Promise<{ result: Buffer } | Buffer>
   decryptString(data: Buffer): string
   decryptStringAsync?(data: Buffer): Promise<{ result: string }>
 }
 
 export class ElectronSecretStore extends EncryptedFile {
+  // Multiple harnesses in the main process can open the same profile.
+  private static readonly pending = new Map<string, Promise<void>>()
+
   constructor(dataDir: string, private readonly backend: SafeStorage) {
-    super(join(dataDir, 'modus.secrets'))
+    super(resolve(dataDir, 'modus.secrets'))
   }
 
   private secureBackend(): SafeStorage {
@@ -61,15 +67,52 @@ export class ElectronSecretStore extends EncryptedFile {
     return this.backend
   }
 
-  /** Existing profiles can read credentials at boot without invoking Electron's legacy decryptor. */
-  async getAsync(id: string): Promise<string | undefined> {
+  private async readAsync(): Promise<Map<string, string>> {
     const data = readOptional(this.path)
-    if (!data) return undefined
+    if (!data) return new Map()
     const backend = this.secureBackend()
     const text = backend.decryptStringAsync
       ? (await backend.decryptStringAsync(data)).result
       : backend.decryptString(data)
-    return new Map<string, string>(JSON.parse(text)).get(id)
+    return new Map(JSON.parse(text))
+  }
+
+  async getAsync(id: string): Promise<string | undefined> {
+    await ElectronSecretStore.pending.get(this.path)
+    return (await this.readAsync()).get(id)
+  }
+
+  private updateAsync(id: string, value?: string): Promise<void> {
+    // Every mutation replaces the entire file. Serialize the read as well as the write.
+    const { pending } = ElectronSecretStore
+    const previous = pending.get(this.path) ?? Promise.resolve()
+    const update = previous.then(async () => {
+      const entries = await this.readAsync()
+      if (value !== undefined) entries.set(id, value)
+      else if (!entries.delete(id)) return
+
+      const backend = this.secureBackend()
+      const text = JSON.stringify([...entries])
+      const encrypted = backend.encryptStringAsync
+        ? await backend.encryptStringAsync(text)
+        : backend.encryptString(text)
+      writePrivate(this.path, Buffer.isBuffer(encrypted) ? encrypted : encrypted.result)
+    })
+    // Propagate failures to this caller without poisoning subsequent writes.
+    const finish = () => {
+      if (pending.get(this.path) === tail) pending.delete(this.path)
+    }
+    const tail = update.then(finish, finish)
+    pending.set(this.path, tail)
+    return update
+  }
+
+  setAsync(id: string, value: string): Promise<void> {
+    return this.updateAsync(id, value)
+  }
+
+  deleteAsync(id: string): Promise<void> {
+    return this.updateAsync(id)
   }
 
   protected encrypt(text: string): Buffer {

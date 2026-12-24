@@ -41,6 +41,12 @@ export default {
   },
   nsis: {
     artifactName: 'Modus-Setup-${version}-win-${arch}.${ext}',
+    include: 'build/installer.nsh',
+    installerSidebar: 'build/installer-sidebar.bmp',
+    uninstallerSidebar: 'build/installer-sidebar.bmp',
+    installerHeader: 'build/installer-header.bmp',
+    installerLanguages: ['zh_CN', 'en_US'],
+    displayLanguageSelector: false,
     oneClick: false,
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
@@ -48,6 +54,8 @@ export default {
     shortcutName: 'Modus',
     perMachine: false,
     uninstallDisplayName: 'Modus',
+    deleteAppDataOnUninstall: false,
+    runAfterFinish: true,
   },
   mac: {
     target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
@@ -58,6 +66,15 @@ export default {
     notarize: false,
     category: 'public.app-category.developer-tools',
   },
-  dmg: { artifactName: 'Modus-${version}-mac-${arch}.${ext}' },
+  dmg: {
+    artifactName: 'Modus-${version}-mac-${arch}.${ext}',
+    background: 'build/dmg-background.png',
+    iconSize: 108,
+    window: { width: 660, height: 420 },
+    contents: [
+      { x: 180, y: 220, type: 'file' },
+      { x: 480, y: 220, type: 'link', path: '/Applications' },
+    ],
+  },
   afterPack,
 }

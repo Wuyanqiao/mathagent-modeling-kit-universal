@@ -1,0 +1,131 @@
+.provider-card {
+  gap: 10px;
+  border-radius: 19px;
+  box-shadow: none;
+  container-type: inline-size;
+}
+.provider-card:has(.model-expand[aria-expanded=true]) {
+  background: color-mix(in srgb, var(--soft) 68%, var(--card));
+}
+.provider-head { gap: 9px }
+.provider-head h3 { font-size: 17px }
+.provider-kind {
+  padding: 1px 7px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid var(--strong-border);
+  border-radius: 6px;
+}
+.provider-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: #20be66;
+  border-radius: 50%;
+}
+.provider-dot.disabled { background: var(--muted) }
+.provider-dot.failed { background: var(--danger) }
+.provider-secret { gap: 6px }
+.provider-key { font-family: ui-monospace, monospace; overflow-wrap: anywhere }
+.provider-secret .provider-key { margin-inline: 4px }
+.provider-address { align-items: end }
+.provider-address select, .model-level select { max-width: 100% }
+.provider-card .icon, .model-card .icon { color: var(--muted) }
+.provider-card .danger:hover, .model-card .danger:hover { color: var(--danger) }
+.modal:has(.provider-editor) { width: 740px }
+.provider-editor { container-type: inline-size }
+.provider-editor fieldset, .provider-inline fieldset { border: 0; min-width: 0; gap: 12px }
+.provider-footer {
+  position: sticky;
+  bottom: -1px;
+  padding: 12px 0;
+  z-index: 1;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+.provider-editor .provider-footer { bottom: -22px; margin-bottom: -22px; padding-bottom: 17px }
+.provider-inline .provider-footer { background: var(--soft); padding-inline: 12px; border-radius: 10px }
+.model-tools { border-top: 1px solid var(--border); padding-top: 12px }
+.model-discover { background: var(--tint); color: var(--accent); border-color: transparent }
+.model-link {
+  align-self: flex-start;
+  padding: 5px 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+.model-tools .model-link { align-self: center; text-decoration: underline; text-underline-offset: 3px }
+.model-card {
+  gap: 13px;
+  padding: 8px 12px;
+  border: 1px solid var(--strong-border);
+  border-radius: 14px;
+}
+.model-card:has(.model-expand[aria-expanded=true]) { padding-bottom: 15px; background: var(--soft) }
+.model-card-head { flex-wrap: nowrap; gap: 6px }
+.model-card-head input { flex: 1; text-overflow: ellipsis }
+.model-card-head button, .model-card-head .badge { font-size: 13px; white-space: nowrap; flex: none }
+.model-expand svg { transition: transform .15s; color: var(--muted) }
+.model-expand[aria-expanded=false] svg { transform: rotate(-90deg) }
+.model-fields, .model-tier {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.model-fields > label, .model-tier.muted, .model-inputs > span, .model-level {
+  font-size: 13px;
+  color: var(--muted);
+}
+.model-fields input, .model-fields select, .model-level select {
+  font-size: 14px;
+  color: var(--text);
+}
+.model-card input[aria-invalid=true] { border-color: var(--danger) }
+.model-inputs { gap: 17px }
+.model-thinking { border-top: 1px solid var(--border); padding-top: 12px; gap: 8px }
+.model-tier { grid-template-columns: repeat(2, minmax(0, 1fr)) 30px; align-items: center }
+.model-level { flex-direction: row; align-items: center; gap: 12px }
+.model-level select { flex: 1 }
+.model-switch {
+  display: block;
+  width: 38px;
+  height: 22px;
+  border-radius: 15px;
+  border: 0;
+  background: var(--muted);
+  padding: 3px;
+}
+.model-switch::after {
+  display: block;
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--card);
+  transition: transform .15s;
+}
+.model-switch[aria-checked=true] { background: var(--text) }
+.model-switch[aria-checked=true]::after { transform: translateX(16px) }
+.model-switch:hover:not(:disabled) { box-shadow: 0 0 0 4px var(--tint) }
+.model-picker-list { overflow-y: auto; max-height: 48vh }
+.model-picker-list label {
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.model-picker-list label:hover { background: var(--soft) }
+.model-picker-list label:has(input:disabled) { color: var(--muted); cursor: default }
+.model-picker-list small { display: block }
+.model-search svg { color: var(--muted) }
+@container (max-width: 440px) {
+  .provider-address, .model-fields { display: grid; grid-template-columns: minmax(0, 1fr) }
+  .model-manual, .model-probe { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+  .model-probe > span { grid-column: 1 / -1 }
+  .model-card-head { display: grid; grid-template-columns: 1fr auto auto auto }
+  .model-card-head input { grid-column: 1 / -1 }
+  .model-card-head .model-expand { grid-column: 2 }
+  .model-card-head > button:not(.model-expand) { padding-inline: 6px }
+  .model-inputs { gap: 10px }
+}

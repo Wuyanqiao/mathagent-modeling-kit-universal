@@ -15,5 +15,5 @@ export interface DesktopHost {
   reveal(path: string, file: boolean): Promise<void>
   terminal(path: string): Promise<void>
   saveReport(format: 'markdown' | 'json'): Promise<string | null>
-  install(action: InstallAction): Promise<void>
+  install(action: InstallAction): Promise<void | 'manual'>
 }

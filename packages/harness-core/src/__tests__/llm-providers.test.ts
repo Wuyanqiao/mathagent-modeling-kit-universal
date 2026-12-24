@@ -1,10 +1,16 @@
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http'
-import type { McpToolDefinition } from '@modus/shared'
+import {
+  inferDefaultModelProfile, type LlmProvider, type McpToolDefinition, type ModelProfile,
+} from '@modus/shared'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { LlmProviders, llmProvidersPlugin } from '../plugins/llm-providers'
+import { ModusHarness } from '../kernel'
+import { discoverModels, LlmProviders, llmProvidersPlugin, maskApiKey, providerOrigin } from '../plugins/llm-providers'
 import type { LlmConfig, LlmMessage, LlmStreamEvent } from '../plugins/llm-providers'
 
 const user: LlmMessage = {
@@ -81,6 +87,334 @@ function followup(events: LlmStreamEvent[]): LlmMessage[] {
     ...toolCalls.map(call => ({ role: 'tool' as const, content: '42', toolCallId: call.id })),
   ]
 }
+
+const chatReply = { choices: [{ message: { content: 'OK' } }] }
+const responsesReply = { output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }] }
+const claudeReply = { type: 'message', content: [{ type: 'text', text: 'OK' }], stop_reason: 'end_turn' }
+const geminiReply = { candidates: [{ content: { parts: [{ text: 'OK' }] }, finishReason: 'STOP' }] }
+const ollamaReply = { done: true, message: { content: 'OK' } }
+
+describe('provider discovery and unsaved diagnostics', () => {
+  const routes = [
+    ['openai', '/', '/v1/models', '/v1/chat/completions', chatReply],
+    ['openai-compatible', '/proxy/v1///', '/proxy/v1/models', '/proxy/v1/chat/completions', chatReply],
+    ['deepseek', '/', '/models', '/chat/completions', chatReply],
+    ['anthropic', '/v1/', '/v1/models', '/v1/messages', claudeReply],
+    ['anthropic-compatible', '/relay/v1/messages/', '/relay/v1/models', '/relay/v1/messages', claudeReply],
+    ['gemini', '/v1beta/models/', '/v1beta/models?key=draft%2Bkey', '/v1beta/models/demo:generateContent', geminiReply],
+    ['ollama', '/api/', '/api/tags', '/api/tags', { models: [{ name: 'demo:latest' }] }],
+  ] as const
+
+  it.each(routes)('discovers and probes %s without saving', async (provider, path, listPath, probePath, reply) => {
+    const apiKey = { action: 'set', value: 'draft+key' } as const
+    const draft = { provider, baseUrl: url + path, apiKey }
+    const model = provider === 'gemini'
+      ? { name: 'models/demo', displayName: 'Demo', inputTokenLimit: 65000, outputTokenLimit: 8000 }
+      : { id: 'demo', display_name: 'Demo', context_length: 65000, max_output_tokens: '8000' }
+    if (provider === 'ollama') json({ models: [{ name: 'demo:latest' }, { model: 'demo:latest' }] })
+    else json({ [provider === 'gemini' ? 'models' : 'data']: [null, {}, model, model] })
+    const result = await client.discover(draft)
+    expect(result).toEqual([provider === 'ollama'
+      ? inferDefaultModelProfile(provider, 'demo:latest')
+      : { ...inferDefaultModelProfile(provider, 'demo'), displayName: 'Demo', contextWindow: 65000, maxOutputTokens: 8000 }])
+    expect(requests[0]).toMatchObject({ method: 'GET', url: listPath, body: null })
+    json(reply)
+    expect(await client.testDraft({ ...draft, model: 'demo' })).toMatchObject({ ok: true, latencyMs: expect.any(Number) })
+    expect(requests[1]).toMatchObject({ method: provider === 'ollama' ? 'GET' : 'POST', url: probePath })
+    for (const [index, request] of requests.entries()) {
+      if (provider.startsWith('anthropic')) {
+        expect(request.headers).toMatchObject({ 'x-api-key': 'draft+key', 'anthropic-version': '2023-06-01' })
+      } else if (provider === 'gemini') {
+        expect(request.headers['x-goog-api-key']).toBe(index ? 'draft+key' : undefined)
+        expect(request.headers.authorization).toBeUndefined()
+      } else expect(request.headers.authorization).toBe('Bearer draft+key')
+      expect(JSON.stringify(request.body)).not.toContain('draft+key')
+    }
+  })
+
+  it('uses Responses for drafts and caps diagnostics independently of configured output limits', async () => {
+    json(responsesReply)
+    const draft = { provider: 'openai-compatible', baseUrl: url + '/v1/v1/responses', model: 'demo', openaiApi: 'responses' } as const
+    expect(await client.testDraft(draft)).toMatchObject({ ok: true })
+    const profile = inferDefaultModelProfile('openai', 'gpt-5')
+    expect(await client.testConnection({ ...draft, profile })).toMatchObject({ ok: true })
+    for (const request of requests) {
+      expect(request).toMatchObject({ method: 'POST', url: '/v1/responses', body: { stream: false, max_output_tokens: 32 } })
+      expect(request.body).not.toHaveProperty('reasoning')
+    }
+  })
+
+  it('returns inferred profiles for absent or invalid metadata and retains known nested limits', async () => {
+    json({ data: [
+      { id: 'deepseek-reasoner', context_length: -1, max_output_tokens: 0 },
+      { id: 'relay', metadata: { context_length: '78900', max_output_tokens: 5000 } },
+      { id: 'gateway', top_provider: { context_length: 64000, max_completion_tokens: 3200 } },
+      { id: 'custom', context_window: 'unknown', contextWindow: '512K', maxOutputTokens: '16K' },
+      { id: '  ' }, { id: 2 }, null,
+    ] })
+    expect(await discoverModels({ provider: 'deepseek', baseUrl: url + '/v1/' })).toEqual([
+      inferDefaultModelProfile('deepseek', 'deepseek-reasoner'),
+      { ...inferDefaultModelProfile('deepseek', 'relay'), contextWindow: 78900, maxOutputTokens: 5000 },
+      { ...inferDefaultModelProfile('deepseek', 'gateway'), contextWindow: 64000, maxOutputTokens: 3200 },
+      { ...inferDefaultModelProfile('deepseek', 'custom'), contextWindow: 524288, maxOutputTokens: 16384 },
+    ])
+    expect(requests[0]?.url).toBe('/v1/models')
+  })
+
+  it.each(['gemini', 'anthropic'] as const)('follows %s pages, deduplicates IDs and bounds repeated cursors', async provider => {
+    const first = provider === 'gemini'
+      ? { models: [{ name: 'models/a' }], nextPageToken: 'page/+2' }
+      : { data: [{ id: 'a' }], has_more: true, last_id: 'page/+2' }
+    const last = provider === 'gemini'
+      ? { models: [{ name: 'models/a' }, { name: 'models/b' }] }
+      : { data: [{ id: 'a' }, { id: 'b' }] }
+    respond = response => response.end(JSON.stringify(requests.length === 1 ? first : last))
+    const draft = { provider, baseUrl: url }
+    expect((await client.discover(draft)).map(profile => profile.id)).toEqual(['a', 'b'])
+    expect(requests[1]?.url).toBe(provider === 'gemini'
+      ? '/v1beta/models?pageToken=page%2F%2B2' : '/v1/models?after_id=page%2F%2B2')
+    json(first)
+    await expect(client.discover(draft)).rejects.toThrow('pagination')
+    expect(requests).toHaveLength(4)
+  })
+
+  it('keeps previews masked, including short keys and absent credentials', () => {
+    expect(maskApiKey()).toBeUndefined()
+    expect(maskApiKey('  ')).toBeUndefined()
+    expect(maskApiKey('1234567890')).toBe('••••••••')
+    expect(maskApiKey(' sk-abcd1234xyz ')).toBe('sk-a••••••••4xyz')
+    expect(providerOrigin('openai', '')).toBe('https://api.openai.com')
+    expect(providerOrigin('openai', 'https://EXAMPLE.test:443/v1')).toBe('https://example.test')
+  })
+
+  it('resolves encrypted keys after storage reload and leaves saved credentials unchanged during draft edits', async () => {
+    const draft = { provider: 'openai', baseUrl: url + '/v1/', providerId: 'provider-a' } as const
+    const dataDir = mkdtempSync(join(tmpdir(), 'modus-providers-'))
+    const harness = new ModusHarness({ dataDir, configPath: join(dataDir, 'config.toml') })
+    try {
+      await harness.start()
+      client = harness.ctx.providers
+      const saved = harness.ctx.storage.saveProvider({
+        provider: draft.provider, baseUrl: url, id: draft.providerId, name: 'Test', models: ['demo'], enabled: true,
+      }, { action: 'set', value: 'stored-key' })
+      await harness.disablePlugin('plugin-storage')
+      await expect(client.discover(draft)).rejects.toThrow('Unknown')
+      await harness.enablePlugin('plugin-storage')
+      json({ data: [{ id: 'demo' }] })
+      await client.discover(draft)
+      json(chatReply)
+      expect(await client.testDraft({ ...draft, model: 'demo' })).toMatchObject({ ok: true })
+      expect(await client.testDraft({ ...draft, model: 'demo', apiKey: { action: 'set', value: 'new-key' } })).toMatchObject({ ok: true })
+      json({ data: [] })
+      await client.discover({ ...draft, apiKey: { action: 'clear' } })
+      expect(requests.map(r => r.headers.authorization)).toEqual(['Bearer stored-key', 'Bearer stored-key', 'Bearer new-key', undefined])
+      const changed = { ...draft, baseUrl: url.replace('127.0.0.1', 'localhost') }
+      await expect(client.discover(changed)).rejects.toThrow('Re-enter')
+      expect(await client.testDraft({ ...changed, model: 'demo' })).toMatchObject({ ok: false, message: expect.stringContaining('Re-enter') })
+      await expect(client.discover({ ...draft, provider: 'gemini' })).rejects.toThrow('Re-enter')
+      await expect(client.discover({ ...draft, providerId: 'unknown' })).rejects.toThrow('Unknown')
+      expect(await harness.ctx.storage.readSecret('provider:provider-a')).toBe('stored-key')
+      expect(harness.ctx.storage.getConfig('provider:provider-a')).toEqual(saved)
+      expect(requests).toHaveLength(4)
+      harness.ctx.storage.saveProvider({ ...saved, id: 'keyless', baseUrl: changed.baseUrl })
+      await client.discover({ ...draft, providerId: 'keyless' })
+      expect(requests[4]?.headers.authorization).toBeUndefined()
+    } finally {
+      await harness.dispose()
+      if (dirname(dataDir) === tmpdir() && basename(dataDir).startsWith('modus-providers-')) {
+        rmSync(dataDir, { recursive: true, force: true })
+      }
+    }
+  })
+
+  it('never exposes credentials in a model list, provider errors or malformed responses', async () => {
+    const value = 'secret-abcdef'
+    const draft = { provider: 'gemini', baseUrl: url, apiKey: { action: 'set', value } } as const
+    json({ models: [{ name: 'models/demo', displayName: value }, { name: 'models/' + value }] })
+    expect(await client.discover(draft)).toEqual([inferDefaultModelProfile('gemini', 'demo')])
+    respond = response => response.writeHead(403).end(value)
+    await expect(client.discover(draft)).rejects.toThrow('Provider HTTP 403: access denied')
+    const rejected = await client.testDraft({ ...draft, model: 'demo' })
+    expect(rejected.ok).toBe(false)
+    expect(JSON.stringify(rejected)).not.toContain(value)
+    respond = response => response.end('{"key":"' + value)
+    await expect(client.discover(draft)).rejects.toThrow('Invalid JSON from model provider')
+    await expect(client.discover({ ...draft, baseUrl: url + '?key=' + value })).rejects.toThrow('base URL')
+    await expect(client.discover({ ...draft, apiKey: { action: 'set', value: '  ' } })).rejects.toThrow('credential')
+    await expect(client.discover(draft, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+    client.dispose()
+    await expect(client.discover(draft)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(requests).toHaveLength(4)
+  })
+})
+
+describe('per-model request settings over HTTP', () => {
+  function configured(provider: LlmProvider, apiValue: string, model = 'demo', limit = 52000): LlmConfig & { profile: ModelProfile } {
+    return {
+      ...config, provider, model, maxTokens: 7,
+      profile: {
+        ...inferDefaultModelProfile(provider, model),
+        maxOutputTokens: limit,
+        reasoning: {
+          enabled: true, defaultLevel: 'custom',
+          tiers: [{ level: 'quick', apiValue: 'low' }, { level: 'custom', apiValue }],
+        },
+      },
+    }
+  }
+
+  const protocols = [
+    ['openai', 'responses', responsesReply, 'xhigh', 'max_output_tokens', 'reasoning.effort', 'xhigh', undefined],
+    ['openai-compatible', 'responses', responsesReply, 'custom-effort', 'max_output_tokens', 'reasoning.effort', 'custom-effort', undefined],
+    ['openai', 'chat-completions', chatReply, 'medium', 'max_completion_tokens', 'reasoning_effort', 'medium', undefined],
+    ['openai-compatible', 'chat-completions', chatReply, 'max', 'max_tokens', 'reasoning_effort', 'max', undefined],
+    ['deepseek', undefined, chatReply, 'high', 'max_tokens', 'reasoning_effort', 'high', undefined],
+    ['anthropic', undefined, claudeReply, 'xhigh', 'max_tokens', 'thinking.budget_tokens', 48000, undefined],
+    ['anthropic-compatible', undefined, claudeReply, '3789', 'max_tokens', 'thinking.budget_tokens', 3789, undefined],
+    ['gemini', undefined, geminiReply, '8192', 'generationConfig.maxOutputTokens', 'generationConfig.thinkingConfig.thinkingBudget', 8192, 0],
+    ['ollama', undefined, ollamaReply, 'enabled', 'options.num_predict', 'think', true, false],
+  ] as const
+
+  it.each(protocols)('sends output, tier overrides and gated inputs to %s %s',
+    async (provider, openaiApi, reply, apiValue, outputField, thinkingField, on, off) => {
+      json(reply)
+      const options = { ...configured(provider, apiValue), openaiApi }
+      const message: LlmMessage = { ...prompt, attachments: [
+        { ...user.attachments![0]!, text: 'image transcript' }, { ...user.attachments![1]!, text: 'PDF transcript' },
+      ] }
+      options.profile.inputTypes = ['text']
+      await read(client.stream(options, [message]))
+      await read(client.stream({ ...options, thinking: { enabled: true, level: 'quick' } }, [message]))
+      await read(client.stream({ ...options, thinking: { enabled: false, level: 'custom' } }, [message]))
+      for (const { body } of requests) {
+        expect(body).toHaveProperty(outputField, 52000)
+        expect(JSON.stringify(body)).toContain('image transcript')
+        expect(JSON.stringify(body)).toContain('PDF transcript')
+        expect(JSON.stringify(body)).not.toMatch(/YWJj|ZGVm|image_url|inlineData|file_data/)
+      }
+      expect(requests[0]?.body).toHaveProperty(thinkingField, on)
+      if (provider === 'gemini') {
+        expect(requests[1]?.body).toHaveProperty('generationConfig.thinkingConfig.thinkingLevel', 'low')
+        expect(requests[1]?.body).not.toHaveProperty(thinkingField)
+      } else {
+        expect(requests[1]?.body).toHaveProperty(thinkingField, provider.startsWith('anthropic') ? 4096 : 'low')
+      }
+      if (off === undefined) expect(requests[2]?.body).not.toHaveProperty(thinkingField)
+      else expect(requests[2]?.body).toHaveProperty(thinkingField, off)
+      if (provider === 'deepseek' || provider.startsWith('anthropic')) {
+        expect(requests[0]?.body).toHaveProperty('thinking.type', 'enabled')
+      }
+      if (provider === 'deepseek') expect(requests[2]?.body).toHaveProperty('thinking.type', 'disabled')
+      if (provider.startsWith('anthropic')) expect(requests[2]?.body).not.toHaveProperty('thinking')
+      if (openaiApi === 'responses') expect(requests[2]?.body).not.toHaveProperty('reasoning')
+    })
+
+  it.each(['enabled', 'true', '{"type":"enabled"}', '{"thinking":{"type":"enabled"}}'])(
+    'supports compatible chat toggle mapping %s', async value => {
+      json(chatReply)
+      const options = configured('openai-compatible', value)
+      await read(client.stream(options, [prompt]))
+      await read(client.stream({ ...options, thinking: { enabled: false } }, [prompt]))
+      expect(requests[0]?.body).toMatchObject({ thinking: { type: 'enabled' } })
+      expect(requests[0]?.body).not.toHaveProperty('reasoning_effort')
+      expect(requests[1]?.body).toMatchObject({ thinking: { type: 'disabled' } })
+      expect(requests[1]?.body).not.toHaveProperty('reasoning_effort')
+    })
+
+  it.each([
+    ['openai', 'gpt-5', responsesReply, 'reasoning', undefined],
+    ['anthropic', 'claude-sonnet-4-6', claudeReply, 'thinking', undefined],
+    ['deepseek', 'deepseek-v4-pro', chatReply, 'thinking', { type: 'disabled' }],
+    ['gemini', 'gemini-2.5-flash', geminiReply, 'generationConfig.thinkingConfig', { thinkingBudget: 0 }],
+    ['ollama', 'qwq', ollamaReply, 'think', false],
+  ] as const)('respects disabled %s profiles with no tiers, overriding legacy defaults', async (provider, model, reply, field, expected) => {
+    json(reply)
+    const options = configured(provider, 'enabled', model)
+    if (provider === 'openai') options.openaiApi = 'responses'
+    options.profile.reasoning = { enabled: false, tiers: [] }
+    await read(client.stream(options, [prompt]))
+    if (expected === undefined) expect(requests[0]?.body).not.toHaveProperty(field)
+    else expect(requests[0]?.body).toHaveProperty(field, expected)
+  })
+
+  it('allows custom chat JSON while retaining control of model, output limit, stream and messages', async () => {
+    json(chatReply)
+    const value = JSON.stringify({
+      chat_template_kwargs: { enable_thinking: true }, enable_thinking: true, reasoning_effort: 'high',
+      model: 'other', max_tokens: 99, messages: [], stream: false,
+    })
+    const options = configured('openai-compatible', value)
+    await read(client.stream(options, [prompt]))
+    expect(requests[0]?.body).toMatchObject({
+      chat_template_kwargs: { enable_thinking: true }, model: 'demo', max_tokens: 52000, messages: [prompt], stream: true,
+    })
+    await read(client.stream({ ...options, thinking: { enabled: false } }, [prompt]))
+    expect(requests[1]?.body).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, enable_thinking: false })
+    expect(requests[1]?.body).not.toHaveProperty('reasoning_effort')
+    await expect(read(client.stream(configured('openai-compatible', '{bad'), [prompt]))).rejects.toThrow('Invalid JSON')
+    expect(requests).toHaveLength(2)
+  })
+
+  it('sends a DeepSeek switch without leaking an enabled string into effort', async () => {
+    json(chatReply)
+    const options = configured('deepseek', 'enabled', 'deepseek-reasoner')
+    await read(client.stream(options, [prompt]))
+    await read(client.stream({ ...options, thinking: false }, [prompt]))
+    expect(requests[0]?.body).toMatchObject({ thinking: { type: 'enabled' } })
+    expect(requests[1]?.body).toMatchObject({ thinking: { type: 'disabled' } })
+    for (const { body } of requests) expect(body).not.toHaveProperty('reasoning_effort')
+  })
+
+  it.each([
+    ['low', 52000, 4096], ['medium', 52000, 10000], ['high', 52000, 24000], ['xhigh', 52000, 48000],
+    ['48000', 8192, 8191], ['1024', 1025, 1024], ['100', 8192, 1024],
+  ] as const)('bounds Claude thinking %s under %i tokens', async (value, limit, expected) => {
+    json(claudeReply)
+    const options = configured('anthropic', value, 'claude-sonnet-4-6', limit)
+    await read(client.stream(options, [prompt]))
+    expect(requests[0]?.body).toMatchObject({ max_tokens: limit, thinking: { type: 'enabled', budget_tokens: expected } })
+  })
+
+  it('rejects impossible output and thinking budgets before connecting', async () => {
+    for (const limit of [0, -1, 0.2, 1024]) {
+      const options = configured('anthropic', 'low', 'demo', limit)
+      await expect(read(client.stream(options, [prompt]))).rejects.toThrow(/token limit|greater than 1024/)
+    }
+    expect(requests).toHaveLength(0)
+  })
+
+  it.each([
+    ['models/gemini-2.5-pro', { thinkingBudget: 128 }],
+    ['gemini-2.5-flash', { thinkingBudget: 0 }],
+    ['gemini-3-pro-preview', { thinkingLevel: 'low' }],
+    ['gemini-3.1-flash-lite', { thinkingLevel: 'minimal' }],
+  ] as const)('uses the supported minimum when disabling %s', async (model, expected) => {
+    json(geminiReply)
+    const options = configured('gemini', 'high', model)
+    await read(client.stream({ ...options, thinking: { enabled: false } }, [prompt]))
+    expect(requests[0]?.body).toHaveProperty('generationConfig.thinkingConfig', expected)
+  })
+
+  it('handles independent image and PDF permissions, including a binary-only attachment with no fallback', async () => {
+    const options = { ...configured('openai', 'high'), openaiApi: 'responses' } as const
+    const message = { ...prompt, attachments: [
+      { ...user.attachments![0]!, text: 'image transcript' }, { ...user.attachments![1]!, text: 'PDF transcript' },
+    ] }
+    json(responsesReply)
+    options.profile.inputTypes = ['text', 'image']
+    await read(client.stream(options, [message]))
+    expect(requests[0]?.body).toMatchObject({ input: [{ content: [
+      { type: 'input_text' }, { type: 'input_image' }, { type: 'input_text', text: '[题.pdf]\nPDF transcript' },
+    ] }] })
+    options.profile.inputTypes = ['text', 'pdf']
+    await read(client.stream(options, [message]))
+    expect(requests[1]?.body).toMatchObject({ input: [{ content: [
+      { type: 'input_text' }, { type: 'input_text', text: '[图.png]\nimage transcript' }, { type: 'input_file' },
+    ] }] })
+    await expect(read(client.stream(options, [user]))).rejects.toThrow('extracted text')
+    expect(requests).toHaveLength(2)
+  })
+})
 
 describe('LLM plugin', () => {
   it('applies caller-provided input, cached and output prices to actual usage', async () => {

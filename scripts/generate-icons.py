@@ -68,6 +68,11 @@ def main() -> None:
     (BUILD / "icon.icns").write_bytes(icns_chunk(b"icns", chunks))
     (BUILD / "icon.png").write_bytes(frames[512])
     (BRANDING / "tray-icon.png").write_bytes(frames[32])
+    # AppKit tints the silhouette from its alpha channel, including the Retina frame.
+    for size, suffix in ((16, ""), (32, "@2x")):
+        template = Image.new("RGBA", (size, size))
+        template.putalpha(mascot.getchannel("A").resize(template.size, Image.Resampling.LANCZOS))
+        (BRANDING / f"tray-icon-macTemplate{suffix}.png").write_bytes(png(template))
     (BRANDING / "app-icon.png").write_bytes(frames[512])
     (BRANDING / "chameleon-blue.png").write_bytes(png(mascot))
     (BRANDING / "modus-wordmark.png").write_bytes(png(wordmark))

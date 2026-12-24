@@ -3,10 +3,11 @@ import { join } from 'node:path'
 import { app, clipboard, dialog, nativeTheme, shell, type BrowserWindow } from 'electron'
 import { GITHUB_REPO_URL, MODUS_SEMVER, MODUS_VERSION, type AppInfo } from '@modus/shared'
 import type { DesktopHost } from './host'
+import { launchMacUpdate } from './mac-updater'
 
-function launch(file: string, args: string[], cwd?: string) {
+function launch(file: string, args: string[], cwd?: string, windowsVerbatimArguments = false) {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(file, args, { cwd, detached: true, stdio: 'ignore', shell: false })
+    const child = spawn(file, args, { cwd, detached: true, stdio: 'ignore', shell: false, windowsVerbatimArguments })
     child.once('error', reject)
     child.once('spawn', () => {
       child.unref()
@@ -103,7 +104,23 @@ export function nativeHost(
     },
     async install(action) {
       if (action.kind === 'launch-installer') {
-        await launch(action.path, [])
+        // NSIS requires the final /D= path to be unquoted, even when it contains spaces.
+        const directory = action.args.find(arg => arg.startsWith('/D='))
+        if (!directory && app.isPackaged && process.platform === 'win32') {
+          const { response } = await dialog.showMessageBox(getWindow(), {
+            type: 'info', message: l('当前为便携版，未检测到安装目录。', 'This portable copy has no installer directory.'),
+            detail: l('可启动已校验的安装程序。若要继续使用便携版，请下载并校验新版便携 ZIP，彻底退出后解压到原目录。',
+              'Run the verified installer, or download and verify the new portable ZIP. Quit MODUS completely before extracting it into the current folder.'),
+            buttons: [l('启动安装程序', 'Run installer'), l('打开所在目录', 'Show current folder'), l('取消', 'Cancel')],
+            defaultId: 0, cancelId: 2,
+          })
+          if (response === 1) shell.showItemInFolder(app.getPath('exe'))
+          if (response !== 0) return 'manual'
+        }
+        const args = directory ? [...action.args.filter(arg => !arg.startsWith('/D=')), directory] : action.args
+        await launch(action.path, args, undefined, !!directory)
+        app.quit()
+      } else if (action.kind === 'replace-mac-app' && await launchMacUpdate(action, launch)) {
         app.quit()
       } else {
         await open(action.path)
@@ -111,6 +128,7 @@ export function nativeHost(
           type: 'info', message: l('请将 Modus 拖至应用程序文件夹。', 'Drag Modus to Applications.'),
           detail: l('如系统阻止打开已验证的副本，请在系统设置的「隐私与安全性」中确认。', 'If macOS blocks this verified copy, review it in System Settings → Privacy & Security.'),
         })
+        return 'manual'
       }
     },
   }

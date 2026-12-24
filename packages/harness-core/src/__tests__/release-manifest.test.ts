@@ -138,7 +138,7 @@ it('uses generated checksum fallback and rejects same-size tampering', async () 
     publish() {},
   })
   try {
-    expect(await updater.check()).toMatchObject({ status: 'available', asset: { name: windows } })
+    expect(await updater.check({ autoDownload: false })).toMatchObject({ status: 'available', asset: { name: windows } })
     await writeFile(join(dir, windows), Buffer.alloc(files.get(windows)!.length))
     expect(await updater.download()).toMatchObject({
       status: 'error', phase: 'verify', message: expect.stringContaining('SHA-256 mismatch'),

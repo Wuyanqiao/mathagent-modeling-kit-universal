@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { approvalReason, type HarnessEvent, type ModusHarness } from '@modus/harness-core'
-import { MODUS_SEMVER, MODUS_VERSION, type ModusApi } from '@modus/shared'
+import { MODUS_SEMVER, MODUS_VERSION, type ModusApi, type ProviderConfig } from '@modus/shared'
 import { createDesktopHarness } from '../index'
 import { createDesktopHandlers } from '../main/handlers'
 import type { DesktopHost } from '../main/host'
@@ -85,12 +85,14 @@ describe('desktop preload → main → Cordis', () => {
   })
 
   it('defaults to automatic checks without doing network I/O on IPC registration and preserves opt-out', async () => {
-    expect((await api.settings.get()).updates.autoCheck).toBe(true)
+    expect(await api.settings.get()).toMatchObject({
+      closeToTray: true, launchAtLogin: false, updates: { autoCheck: true, autoDownload: true },
+    })
     expect(await api.updater.state()).toEqual({ status: 'idle' })
     expect(taken('updater.changed').map(event => event.payload)).toEqual([{ status: 'idle' }])
-    await api.settings.update({ updates: { autoCheck: false } })
+    await api.settings.update({ updates: { autoCheck: false, autoDownload: false } })
     await api.settings.update({ theme: 'light' })
-    expect((await api.settings.get()).updates.autoCheck).toBe(false)
+    expect((await api.settings.get()).updates).toEqual({ autoCheck: false, autoDownload: false })
   })
 
   it('keeps optional secrets private and explicitly synchronizes kit TOML', async () => {
@@ -107,6 +109,48 @@ describe('desktop preload → main → Cordis', () => {
     expect(readFileSync(kernel.ctx.storage.databasePath).includes('vision-test-only')).toBe(false)
     await api.credentials.save({ ...config, enabled: false }, { action: 'clear' })
     await api.credentials.sync('to-kit')
+  })
+
+  it('reads rc1 settings and provider IDs from SQLite and preserves profile edits through a legacy save', async () => {
+    const { storage } = kernel.ctx
+    const old = await api.settings.get()
+    const legacy: ProviderConfig = {
+      id: 'rc1', provider: 'openai', name: 'Remote', enabled: true, models: ['gpt-5', 'legacy'],
+      baseUrl: 'https://example.test/v1',
+    }
+    const key = 'provider:rc1'
+    const secret = 'sk-a-never-render-this-xyz9'
+    try {
+      storage.saveConfig('settings', { updates: { autoCheck: false, mirrorUrl: 'https://mirror.test' } })
+      expect(await api.settings.get()).toMatchObject({
+        closeToTray: true, launchAtLogin: false, updates: { autoCheck: false, autoDownload: true, mirrorUrl: 'https://mirror.test' },
+      })
+      expect(await api.workspace.defaultDir()).toBe(join(homedir(), 'Documents', 'ModusProjects'))
+      await api.settings.update({ defaultWorkspaceDir: home, closeToTray: false, launchAtLogin: true })
+      expect(await api.workspace.defaultDir()).toBe(home)
+      await expect(api.settings.update({ defaultWorkspaceDir: '../invalid' })).rejects.toThrow()
+      storage.saveConfig(key, legacy)
+      storage.secrets.set(key, secret)
+      const loaded = (await api.providers.list()).find(item => item.id === legacy.id)!
+      expect(loaded.modelProfiles?.map(p => p.id)).toEqual(legacy.models)
+      expect(loaded.apiKeyPreview).toBe('sk-a••••••••xyz9')
+      expect(JSON.stringify(loaded)).not.toContain(secret)
+      const profile = { ...loaded.modelProfiles![0]!, displayName: 'Selected', maxOutputTokens: 1234 }
+      const saved = await api.providers.save({ ...loaded, models: [], modelProfiles: [profile] })
+      expect(saved.models).toEqual(['gpt-5'])
+      expect(storage.getConfig(key)).not.toHaveProperty('apiKeyPreview')
+      const edited = await api.providers.save({ ...legacy, models: ['gpt-5', 'new'] })
+      expect(edited.modelProfiles?.[0]).toEqual(profile)
+      expect(edited.modelProfiles?.map(p => p.id)).toEqual(['gpt-5', 'new'])
+      expect(storage.getConfig(key)).toMatchObject({ models: edited.models, modelProfiles: edited.modelProfiles })
+      await expect(api.providers.save({ ...edited, baseUrl: 'https://other.test' })).rejects.toThrow('Re-enter')
+      const cleared = await api.providers.save(edited, { action: 'clear' })
+      expect(cleared.hasApiKey).toBe(false)
+      expect(cleared).not.toHaveProperty('apiKeyPreview')
+    } finally {
+      storage.saveConfig('settings', old)
+      await api.providers.remove(legacy.id)
+    }
   })
 
   it('discovers the real embedded tools, initializes the workspace, and scans all six stages', async () => {
@@ -176,6 +220,31 @@ describe('desktop preload → main → Cordis', () => {
     off()
   }, 60_000)
 
+  it('creates one confirmed project below the default directory without a picker and rejects other missing roots', async () => {
+    const old = await api.settings.get()
+    const directory = join(home, 'new folder', 'ModusProjects')
+    const intake = { confirmed: true, use_defaults: true, preset: 'cumcm', title: 'Water',
+      problem_scope: 'all', data_source: 'workspace_data', run_mode: 'auto', decision_checkpoints: 'milestone_summary',
+      figure_style: 'academic', figure_palette: 'auto_cns' } as const
+    const approve = vi.mocked(host.authorize)
+    approve.mockClear()
+    try {
+      await api.settings.update({ defaultWorkspaceDir: directory })
+      const target = join(directory, 'Water')
+      await expect(api.workspace.initialize(target, { ...intake, confirmed: false as never })).rejects.toThrow()
+      await expect(api.workspace.initialize(join(directory, 'nested', 'child'), intake)).rejects.toThrow()
+      await expect(api.workspace.initialize(join(directory, '..', 'escape'), intake)).rejects.toThrow()
+      expect(existsSync(directory)).toBe(false)
+      const ws = await api.workspace.initialize(target, intake)
+      expect(approve).not.toHaveBeenCalled()
+      expect(existsSync(join(target, '.mh', 'writing_spec.json'))).toBe(true)
+      expect(ws).toMatchObject({ name: 'Water', preset: 'cumcm' })
+      await api.workspace.removeRecent(ws.id)
+    } finally {
+      kernel.ctx.storage.saveConfig('settings', old)
+    }
+  }, 60_000)
+
   it('confines previews, file operations, terminal paths, and tool inputs', async () => {
     const { id, path } = await api.workspace.open(project)
     const file = { workspaceId: id, relativePath: 'reports/notes.md' }
@@ -234,8 +303,9 @@ describe('desktop preload → main → Cordis', () => {
   }, 60_000)
 
   it('streams a real HTTP provider into a stored session with user data and model override', async () => {
+    let body = ''
     const server = createServer((request, response) => {
-      request.resume()
+      request.on('data', chunk => { body += chunk })
       if (request.url === '/api/tags') return response.end(JSON.stringify({ models: [{ name: 'fixture' }] }))
       response.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
       response.end(JSON.stringify({ message: { role: 'assistant', content: '完成' }, done: true }) + '\n')
@@ -248,17 +318,32 @@ describe('desktop preload → main → Cordis', () => {
         id: 'demo', provider: 'ollama', name: 'Local', models: ['fixture'], enabled: true,
         baseUrl: 'http://127.0.0.1:' + address.port,
       } as const
-      const saved = await api.providers.save({ ...config, models: [...config.models] }, { action: 'set', value: 'test-only' })
+      const draft = { provider: config.provider, baseUrl: config.baseUrl }
+      const profiles = await api.providers.discover(draft)
+      expect(profiles.map(p => p.id)).toEqual(['fixture'])
+      expect((await api.providers.testDraft({ ...draft, model: 'fixture' })).ok).toBe(true)
+      expect(kernel.ctx.storage.getConfig('provider:demo')).toBeUndefined()
+      const saved = await api.providers.save({ ...config, models: [...config.models], modelProfiles: profiles }, { action: 'set', value: 'test-only' })
       expect(saved.hasApiKey).toBe(true)
+      expect(saved.apiKeyPreview).toBe('••••••••')
       expect(JSON.stringify(await api.providers.list())).not.toContain('test-only')
       expect((await api.providers.test(saved.id, 'fixture')).ok).toBe(true)
-      const model = { kind: 'llm', providerId: saved.id, model: 'fixture' } as const
+      const model = { kind: 'llm', providerId: saved.id, model: 'fixture', thinking: { enabled: true } } as const
       await api.settings.update({ defaultModel: model })
       const session = await api.agent.create({ model: { kind: 'cli', agent: 'codex' }, title: 'Demo project' })
       const attachment = await api.attachments.add({
         name: 'a.txt', mimeType: 'text/plain', bytes: new TextEncoder().encode('input'),
       })
-      await api.agent.send({ sessionId: session.id, text: '研究问题', model, attachmentIds: [attachment.id] })
+      const imported = await api.attachments.import(session.workspaceId!, attachment.id)
+      const other = await api.agent.create({ model, workspaceId: (await api.workspace.open(project)).id })
+      await expect(api.agent.send({ sessionId: other.id, text: 'Wrong workspace', attachmentIds: [attachment.id] }))
+        .rejects.toThrow('another workspace')
+      await api.agent.send({ sessionId: session.id, text: '研究问题', model, thinking: { enabled: false }, attachmentIds: [attachment.id] })
+      expect((await api.workspace.entries(session.workspaceId!, 'data')).map(f => f.name)).toEqual(['a.txt'])
+      expect((await api.agent.messages(session.id))[0]).toMatchObject({ attachments: [imported] })
+      await expect(api.agent.send({ sessionId: session.id, text: 'Already sent', attachmentIds: [attachment.id] }))
+        .rejects.toThrow('Attachment not found')
+      expect(JSON.parse(body)).toMatchObject({ think: false, options: { num_predict: profiles[0]!.maxOutputTokens } })
       expect((await api.agent.list(session.workspaceId))[0]).toMatchObject({ status: 'completed', model })
       expect((await api.agent.messages(session.id)).at(-1)?.content).toBe('完成')
       expect(taken('agent.stream').length).toBeGreaterThan(0)

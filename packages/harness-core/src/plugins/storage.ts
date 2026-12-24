@@ -2,13 +2,13 @@ import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { matchesRunQuery } from '@modus/shared'
+import { matchesRunQuery, normalizeProviderConfig } from '@modus/shared'
 import type {
   AgentMessage, AgentSession, ApprovalCard, ApprovalResponse, ProviderConfig, RunFilter, RunRecord,
   SecretChange, ToolCall, Workspace,
 } from '@modus/shared'
 import { definePlugin } from '../plugin'
-import { KitConfig, syncKitConfig } from '../storage/config'
+import { KitConfig, syncKitConfig, syncKitConfigAsync } from '../storage/config'
 import { migrate, transaction } from '../storage/schema'
 import { LocalSecretStore, type SecretStore } from '../storage/secrets'
 
@@ -49,6 +49,16 @@ export class Storage {
 
   async readSecret(id: string): Promise<string | undefined> {
     return this.secrets.getAsync ? this.secrets.getAsync(id) : this.secrets.get(id)
+  }
+
+  async changeSecret(id: string, change: SecretChange): Promise<void> {
+    if (change.action === 'set') {
+      if (this.secrets.setAsync) return this.secrets.setAsync(id, change.value)
+      this.secrets.set(id, change.value)
+    } else {
+      if (this.secrets.deleteAsync) return this.secrets.deleteAsync(id)
+      this.secrets.delete(id)
+    }
   }
 
   private constructor(options: StorageOptions, private readonly onRun?: (run: RunRecord) => void) {
@@ -247,12 +257,36 @@ export class Storage {
   saveConfig(id: string, value: unknown): void { this.save('configs', id, value) }
   getConfig<T>(id: string): T | undefined { return this.get('configs', id) }
 
-  saveProvider(config: ProviderConfig, key?: SecretChange) {
+  private prepareProvider(config: ProviderConfig) {
     const id = 'provider:' + config.id
+    // Editors from rc1 only send model IDs. Preserve edits for IDs they kept.
+    if (!config.modelProfiles) {
+      const previous = this.getConfig<ProviderConfig>(id)
+      if (previous?.provider === config.provider && previous.modelProfiles) {
+        const ids = new Set(config.models.map(model => model.trim()))
+        config = { ...config, modelProfiles: previous.modelProfiles.filter(p => ids.has(p.id)) }
+      }
+    }
+    const normalized = normalizeProviderConfig(config)
+    if (!normalized.models.length) throw new Error('At least one model is required')
+    return { id, normalized }
+  }
+
+  saveProvider(config: ProviderConfig, key?: SecretChange) {
+    const { id, normalized } = this.prepareProvider(config)
     if (key?.action === 'set') this.secrets.set(id, key.value)
     if (key?.action === 'clear') this.secrets.delete(id)
-    this.saveConfig(id, config)
+    this.saveConfig(id, normalized)
+    return normalized
   }
+
+  async saveProviderAsync(config: ProviderConfig, key?: SecretChange) {
+    const { id, normalized } = this.prepareProvider(config)
+    if (key) await this.changeSecret(id, key)
+    this.saveConfig(id, normalized)
+    return normalized
+  }
+
   deleteConfig(id: string): void { this.delete('configs', id) }
 
   listConfigs<T>(prefix = ''): Record<string, T> {
@@ -262,6 +296,10 @@ export class Storage {
 
   syncConfig(direction: 'from-kit' | 'to-kit'): void {
     syncKitConfig(this, direction)
+  }
+
+  syncConfigAsync(direction: 'from-kit' | 'to-kit'): Promise<void> {
+    return syncKitConfigAsync(this, direction)
   }
 }
 

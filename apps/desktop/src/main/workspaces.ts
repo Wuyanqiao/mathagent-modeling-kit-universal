@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
-import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { guardArguments, WorkspaceInspector, type HarnessContext } from '@modus/harness-core'
 import { PIPELINE_STAGES, type Attachment, type ConfirmedIntake, type Pipeline, type Workspace } from '@modus/shared'
 import type { DesktopHost } from './host'
+import { settings } from './settings'
 
 const maxAttachment = 32 * 1024 * 1024
 const mime: Record<string, string> = {
@@ -16,6 +18,7 @@ const mime: Record<string, string> = {
 /** Keep pending imports out of the project until explicitly added or sent to a session. */
 export class Attachments {
   private readonly staged = new Map<string, { meta: Attachment; bytes: Uint8Array }>()
+  private readonly imported = new Map<string, { workspaceId: string; file: Attachment & { relativePath: string } }>()
 
   constructor(private readonly ctx: HarnessContext) {}
 
@@ -55,11 +58,27 @@ export class Attachments {
     if (existsSync(ws.path(relativePath))) relativePath = 'data/' + id.slice(0, 8) + '-' + meta.name
     writeFileSync(ws.path(relativePath), bytes, { flag: 'wx', mode: 0o600 })
     this.ctx.publish('workspace.files', { workspaceId, relativePath })
-    this.remove(id)
-    return { ...meta, relativePath }
+    this.staged.delete(id)
+    const file = { ...meta, relativePath }
+    this.imported.set(id, { workspaceId, file })
+    return file
   }
 
-  remove(id: string) { this.staged.delete(id) }
+  // The wizard imports before a session exists. Reuse its workspace-bound handle
+  // once, including when the user had to configure a model before sending.
+  forMessage(ws: WorkspaceInspector, workspaceId: string, id: string) {
+    const prior = this.imported.get(id)
+    if (prior && prior.workspaceId !== workspaceId) throw new Error('Attachment belongs to another workspace')
+    const file = prior?.file ?? this.import(ws, workspaceId, id)
+    ws.path(file.relativePath)
+    this.imported.delete(id)
+    return file
+  }
+
+  remove(id: string) {
+    this.staged.delete(id)
+    this.imported.delete(id)
+  }
 }
 
 export class Workspaces {
@@ -71,6 +90,28 @@ export class Workspaces {
   private readonly scans = new Map<string, Promise<Pipeline>>()
 
   constructor(private readonly ctx: HarnessContext, private readonly host: DesktopHost) {}
+
+  defaultDir() {
+    return settings(this.ctx).defaultWorkspaceDir ?? join(homedir(), 'Documents', 'ModusProjects')
+  }
+
+  private createProjectFolder(path: string) {
+    const parent = dirname(path)
+    if (relative(this.defaultDir(), parent) !== '' && !this.selected.has(parent)) {
+      throw new Error('Choose a project folder inside the default or selected directory')
+    }
+    if (path.replaceAll('\\', '/').split('/').includes('..') || /[<>:"/\\|?*]/.test(basename(path))) {
+      throw new Error('Invalid project folder')
+    }
+    mkdirSync(parent, { recursive: true })
+    if (lstatSync(parent).isSymbolicLink()) throw new Error('Project directory changed. Choose the folder again.')
+    // Resolve Windows short names and the macOS /var alias before checking the child.
+    const base = new WorkspaceInspector(parent)
+    const child = base.path(basename(path))
+    if (dirname(child) !== base.root || child === base.root) throw new Error('Invalid project folder')
+    mkdirSync(child)
+    this.selected.add(child)
+  }
 
   async choose() {
     const path = await this.host.chooseDirectory()
@@ -129,6 +170,7 @@ export class Workspaces {
   async open(path: string, intake?: ConfirmedIntake, title?: string) {
     if (!isAbsolute(path)) throw new Error('Choose a local directory')
     const { storage, bridge } = this.ctx
+    if (intake?.confirmed === true && !existsSync(path)) this.createProjectFolder(path)
     const ws = new WorkspaceInspector(path)
     const old = storage.listWorkspaces().find(item => relative(item.path, ws.root) === '')
     if (!old && !this.selected.has(ws.root)) await this.host.authorize('workspace', ws.root)

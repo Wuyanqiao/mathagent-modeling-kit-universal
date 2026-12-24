@@ -1,3 +1,4 @@
+import { win32 } from 'node:path'
 import type { InstallerAsset, ReleaseAsset, ReleaseManifest, UpdaterState } from '@modus/shared'
 import { definePlugin } from '../plugin'
 import { ReleaseClient } from '../updater/client'
@@ -7,7 +8,8 @@ import { findRelease, type UpdaterOptions } from '../updater/releases'
 export type { UpdaterOptions }
 
 export type InstallAction =
-  | { kind: 'launch-installer'; path: string }
+  | { kind: 'launch-installer'; path: string; args: string[]; currentInstallDir?: string }
+  | { kind: 'replace-mac-app'; path: string; currentInstallDir: string; guidance: string; sha256: string }
   | { kind: 'open-dmg'; path: string; guidance: string }
 
 export interface PortableDownload {
@@ -34,10 +36,29 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : 'Update failed'
 }
 
+function installAction(asset: InstallerAsset, path: string, currentInstallDir?: string): InstallAction {
+  if (asset.kind === 'nsis') {
+    if (!currentInstallDir) return { kind: 'launch-installer', path, args: [] }
+    if (!win32.isAbsolute(currentInstallDir) || /["\0\r\n]/.test(currentInstallDir)) {
+      throw new Error('Invalid Windows installation directory')
+    }
+    // NSIS consumes the rest of the command line after /D=. The host must pass it last and unquoted.
+    return { kind: 'launch-installer', path, currentInstallDir, args: ['/D=' + currentInstallDir] }
+  }
+  const guidance = 'Drag Modus.app to Applications. For a trusted unsigned copy, run xattr -cr /Applications/Modus.app'
+  // The host still needs to check writability and fall back to opening the DMG if replacement fails.
+  if (currentInstallDir === '/Applications/Modus.app') {
+    return { kind: 'replace-mac-app', path, currentInstallDir, guidance, sha256: asset.sha256 }
+  }
+  return { kind: 'open-dmg', path, guidance }
+}
+
 export class Updater {
   private options: UpdaterOptions
   private current: UpdaterState = { status: 'idle' }
   private active: { cancel: AbortController; task: Promise<unknown>; background: boolean } | undefined
+  private downloading: Promise<UpdaterState> | undefined
+  private timer: NodeJS.Timeout | undefined
   private disposed = false
 
   constructor(private readonly ctx: UpdaterContext) {
@@ -56,7 +77,7 @@ export class Updater {
 
   private set(state: UpdaterState) {
     this.current = state
-    this.ctx.publish('updater.changed', this.state())
+    if (!this.disposed) this.ctx.publish('updater.changed', this.state())
     return this.state()
   }
 
@@ -70,7 +91,8 @@ export class Updater {
   private async run<T>(operation: (signal: AbortSignal) => Promise<T>, background = false): Promise<T> {
     this.prepareOperation()
     const cancel = new AbortController()
-    const task = Promise.resolve().then(() => operation(cancel.signal))
+    // A superseded discovery may still be closing its proxy. Keep teardown in the same task chain.
+    const task = Promise.resolve(this.active?.task).catch(() => {}).then(() => operation(cancel.signal))
     this.active = { cancel, task, background }
     try {
       return await task
@@ -85,28 +107,65 @@ export class Updater {
     try { return await operation(client) } finally { await client.close() }
   }
 
-  check({ background = false } = {}): Promise<UpdaterState> {
-    if (background && (this.disposed || this.active || this.current.status !== 'idle')) {
-      return Promise.resolve(this.state())
+  /** Only the host starts polling, so tests and non-desktop consumers stay offline by default. */
+  startAutoCheck(intervalMs = 6 * 60 * 60 * 1000) {
+    if (this.disposed) throw new Error('Updater disposed')
+    if (!Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 0x7fffffff) {
+      throw new Error('Invalid update check interval')
     }
-    return this.run(async signal => {
+    clearInterval(this.timer)
+    const tick = () => { void this.check({ background: true }).catch(() => {}) }
+    this.timer = setInterval(tick, intervalMs)
+    this.timer.unref()
+    tick()
+  }
+
+  stopAutoCheck() {
+    clearInterval(this.timer)
+    this.timer = undefined
+    if (this.active?.background) this.active.cancel.abort()
+  }
+
+  async check({ background = false, autoDownload = this.options.autoDownload !== false } = {}): Promise<UpdaterState> {
+    if (background && (this.disposed || this.active || this.current.status === 'installing')) return this.state()
+    const result = await this.run(async signal => {
       if (!background) this.set({ status: 'checking' })
       try {
         const manifest = await this.online(signal, client => findRelease(client, this.options))
         signal.throwIfAborted()
-        if (!manifest && background) return this.state()
+        if (!manifest && background) return
         if (!manifest) return this.set({ status: 'up-to-date', checkedAt: new Date().toISOString() })
-        return this.set({ status: 'available', manifest, asset: installer(manifest, this.options) })
+        const asset = installer(manifest, this.options)
+        const previous = this.current
+        if (background && 'asset' in previous && previous.asset.url === asset.url && previous.asset.sha256 === asset.sha256) {
+          if (previous.status === 'available' && !autoDownload) return
+          if (previous.status === 'ready') {
+            // Suppress duplicate notifications only while the cached file is still intact.
+            try {
+              await verifyFile(previous.path, asset, signal)
+              return
+            } catch { signal.throwIfAborted() }
+          }
+        }
+        const available = this.set({ status: 'available', manifest, asset })
+        if (!signal.aborted) return available
       } catch (error) {
-        if (background) return this.state()
+        if (background) return
         if (signal.aborted) return this.set({ status: 'idle' })
         return this.set({ status: 'error', phase: 'check', message: message(error) })
       }
     }, background)
+    // Release the discovery lock first. A caller can still await download() to join this transfer.
+    if (result?.status === 'available' && autoDownload && !this.disposed && !this.active &&
+        this.current.status === 'available') {
+      void this.download().catch(() => {})
+    }
+    return result ?? this.state()
   }
 
   download(): Promise<UpdaterState> {
-    return this.run(async signal => {
+    if (this.downloading) return this.downloading
+    this.downloading = this.run(async signal => {
       const available = this.current
       if (available.status !== 'available') throw new Error('Check for an available update before downloading')
       const { manifest, asset } = available
@@ -114,7 +173,10 @@ export class Updater {
       try {
         const path = await this.online(signal, client => downloadFile(
           client, this.ctx.options.dataDir, asset, signal,
-          (downloadedBytes, totalBytes) => this.set({ status: 'downloading', manifest, asset, downloadedBytes, totalBytes }),
+          (downloadedBytes, totalBytes) => {
+            phase = 'download'
+            this.set({ status: 'downloading', manifest, asset, downloadedBytes, totalBytes })
+          },
           () => {
             phase = 'verify'
             this.set({ status: 'verifying', manifest, asset })
@@ -126,7 +188,8 @@ export class Updater {
         if (signal.aborted) return this.set(available)
         return this.set({ status: 'error', phase, message: message(error) })
       }
-    })
+    }).finally(() => { this.downloading = undefined })
+    return this.downloading
   }
 
   /** A portable ZIP never enters the installer's ready/launch state. */
@@ -153,12 +216,9 @@ export class Updater {
       try {
         await verifyFile(ready.path, ready.asset, signal)
         signal.throwIfAborted()
+        const action = installAction(ready.asset, ready.path, this.options.currentInstallDir)
         this.set({ ...ready, status: 'installing' })
-        if (ready.asset.kind === 'nsis') return { kind: 'launch-installer', path: ready.path }
-        return {
-          kind: 'open-dmg', path: ready.path,
-          guidance: 'Drag Modus.app to Applications. For a trusted unsigned copy, run xattr -cr /Applications/Modus.app',
-        }
+        return action
       } catch (error) {
         if (!signal.aborted) this.set({ status: 'error', phase: 'install', message: message(error) })
         throw error
@@ -173,8 +233,14 @@ export class Updater {
     await active.task.catch(() => {})
   }
 
+  /** The OS may decline an installer handoff or open manual DMG instructions. */
+  resumeAfterHandoff() {
+    if (this.current.status === 'installing') this.set({ ...this.current, status: 'ready' })
+  }
+
   async dispose() {
     this.disposed = true
+    this.stopAutoCheck()
     await this.abort()
   }
 }

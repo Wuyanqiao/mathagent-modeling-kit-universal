@@ -7,7 +7,7 @@ import {
 } from '@modus/shared'
 import { DesktopExtensions } from './extensions'
 import type { DesktopHost } from './host'
-import { checkModel, settings, settingsHandlers } from './settings'
+import { checkModel, checkThinking, settings, settingsHandlers } from './settings'
 import { Attachments, Workspaces } from './workspaces'
 
 export function desktopRun(record: RunRecord): RunRecord {
@@ -76,6 +76,7 @@ export async function createDesktopHandlers(harness: ModusHarness, host: Desktop
     'app.openHelp': () => host.openHelp(),
 
     'workspace.list': async () => storage.listWorkspaces(),
+    'workspace.defaultDir': async () => workspaces.defaultDir(),
     'workspace.chooseDirectory': () => workspaces.choose(),
     'workspace.open': path => workspaces.open(path),
     'workspace.initialize': (path, intake) => workspaces.open(path, intake),
@@ -160,16 +161,17 @@ export async function createDesktopHandlers(harness: ModusHarness, host: Desktop
       return session
     },
     'agent.messages': async id => storage.listMessages(id),
-    'agent.send': async ({ sessionId, text, attachmentIds = [], model }) => {
+    'agent.send': async ({ sessionId, text, attachmentIds = [], model, thinking }) => {
       const session = storage.getSession(sessionId)
       if (!session?.workspaceId) throw new Error('Session workspace not found')
       const { workspaceId } = session
       const ws = workspaces.inspect(workspaceId)
       checkModel(model ?? session.model)
+      checkThinking(thinking)
       await agent.send({
-        sessionId, workspace: ws.root, workspaceId, text, model: model ?? session.model,
+        sessionId, workspace: ws.root, workspaceId, text, model: model ?? session.model, ...(thinking && { thinking }),
         policy: settings(ctx).executionPolicy,
-        attachments: attachmentIds.map(id => attachments.import(ws, workspaceId, id)),
+        attachments: attachmentIds.map(id => attachments.forMessage(ws, workspaceId, id)),
       })
     },
     'agent.respond': async response => agent.respond(response),

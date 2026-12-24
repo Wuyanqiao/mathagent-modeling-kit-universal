@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Bot, CheckCircle2, Download, Gauge, KeyRound, Laptop, MonitorCog, Moon, Palette, RefreshCw, ShieldCheck,
+  Bot, CheckCircle2, Download, FolderOpen, Gauge, KeyRound, Laptop, MonitorCog, Moon, Palette, RefreshCw, ShieldCheck,
   ShieldQuestion, Sun, Terminal, Zap,
 } from 'lucide-react'
 import { EXECUTION_POLICIES, LOCALES, MODUS_VERSION, type Locale } from '@modus/shared'
@@ -64,10 +64,11 @@ function Policy() {
 }
 
 function Appearance() {
-  const { settings, update, t } = useModus()
+  const { settings, update, t, l, info } = useModus()
+  const { value: directory } = useSnapshot(window.modus.workspace.defaultDir)
   const { run, busy } = useAction()
   const icons = { light: Sun, dark: Moon, system: Laptop }
-  return <div className="card stack">
+  return <><div className="card stack">
     <h3>{t('settings.theme')}</h3>
     <div className="grid3">
       {(['light', 'dark', 'system'] as const).map(theme => {
@@ -85,6 +86,23 @@ function Appearance() {
       </select>
     </label>
   </div>
+  <div className="card stack">
+    <h3>{t('settings.defaultWorkspaceDir')}</h3>
+    <div className="row">
+      <input readOnly className="flex-1" aria-label={t('settings.defaultWorkspaceDir')}
+        value={settings.defaultWorkspaceDir ?? directory ?? ''} title={settings.defaultWorkspaceDir ?? directory}/>
+      <button disabled={busy} onClick={() => run(async () => {
+        const defaultWorkspaceDir = await window.modus.workspace.chooseDirectory()
+        if (defaultWorkspaceDir) await update({ defaultWorkspaceDir })
+      })}><FolderOpen/>{l('更改位置', 'Change folder')}</button>
+    </div>
+    {info.platform !== 'linux' && (['closeToTray', 'launchAtLogin'] as const).map(key =>
+      <label className="row" key={key}>
+        <input type="checkbox" disabled={busy} checked={settings[key]}
+          onChange={e => run(() => update({ [key]: e.target.checked }))}/>
+        {t(`settings.${key}`)}
+      </label>)}
+  </div></>
 }
 
 const dmgCommand = 'xattr -cr /Applications/Modus.app'
@@ -95,14 +113,16 @@ function Updates() {
   const { value: state, accept, refresh } = useSnapshot(window.modus.updater.state)
   const { busy, run } = useAction()
   const [autoCheck, setAutoCheck] = useState(settings.updates.autoCheck)
+  const [autoDownload, setAutoDownload] = useState(settings.updates.autoDownload)
   const [mirrorUrl, setMirror] = useState(settings.updates.mirrorUrl ?? '')
   const [proxyUrl, setProxy] = useState(settings.updates.proxyUrl ?? '')
   useEffect(() => window.modus.on('updater.changed', accept), [accept])
   const save = async () => {
     if (mirrorUrl.trim() === (settings.updates.mirrorUrl ?? '') && proxyUrl.trim() === (settings.updates.proxyUrl ?? '')
-        && autoCheck === settings.updates.autoCheck) return
+        && autoCheck === settings.updates.autoCheck && autoDownload === settings.updates.autoDownload) return
     await window.modus.settings.update({ updates: {
-      autoCheck, ...(mirrorUrl.trim() && { mirrorUrl: mirrorUrl.trim() }), ...(proxyUrl.trim() && { proxyUrl: proxyUrl.trim() }),
+      autoCheck, autoDownload,
+      ...(mirrorUrl.trim() && { mirrorUrl: mirrorUrl.trim() }), ...(proxyUrl.trim() && { proxyUrl: proxyUrl.trim() }),
     } })
   }
   const cancellable = state && ['checking', 'downloading', 'verifying'].includes(state.status)
@@ -144,11 +164,11 @@ function Updates() {
           <Download size={16}/>{t('updater.download')}
         </button>}
         {state.status === 'ready' && state.verified && <button className="primary self-start" disabled={busy}
-          onClick={() => run(window.modus.updater.install)}>{t(mac ? 'updater.openDmg' : 'updater.install')}</button>}
+          onClick={() => run(window.modus.updater.install)}><RefreshCw size={16}/>{t('updater.overwrite')}</button>}
       </>}
       <small className="mg-warning">{t('updater.unsigned')}</small>
       {mac && <div className="mg-panel">
-        <p>{l('将 Modus.app 拖到「应用程序」。确认来源可信后，如系统仍阻止打开，可在终端执行以下命令。', 'Drag Modus.app to Applications. If macOS blocks a trusted copy, run this in Terminal.')}</p>
+        <p>{l('若无法自动覆盖，请将 Modus.app 拖到「应用程序」。确认来源可信后，如系统仍阻止打开，可在终端执行以下命令。', 'If automatic replacement is unavailable, drag Modus.app to Applications. If macOS blocks a trusted copy, run this in Terminal.')}</p>
         <div className="row"><code>{dmgCommand}</code><Copy text={dmgCommand}/></div>
       </div>}
     </div>
@@ -157,11 +177,15 @@ function Updates() {
       const check = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === 'check'
       void run(async () => {
         await save()
-        if (check) accept(await window.modus.updater.check())
+        if (check) {
+          await window.modus.updater.check()
+          await refresh()
+        }
         else toast(t('common.success'))
       })
     }}>
       <label className="row"><input disabled={locked} type="checkbox" checked={autoCheck} onChange={e => setAutoCheck(e.target.checked)}/>{t('updater.autoCheck')}</label>
+      <label className="row"><input disabled={locked} type="checkbox" checked={autoDownload} onChange={e => setAutoDownload(e.target.checked)}/>{t('updater.autoDownload')}</label>
       <div className="grid2">
         <label>{t('updater.mirror')}<input type="url" disabled={locked} value={mirrorUrl} onChange={e => setMirror(e.target.value)} placeholder="https://…"/></label>
         <label>{t('updater.proxy')}<input type="url" disabled={locked} value={proxyUrl} onChange={e => setProxy(e.target.value)} placeholder="http://127.0.0.1:7890"/></label>

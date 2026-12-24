@@ -10,6 +10,10 @@ export interface UpdaterOptions extends UpdateNetwork {
   arch?: string
   /** Defaults to true for installations already on a prerelease. */
   includePrereleases?: boolean
+  /** Download matching installers after a successful check. Defaults to true. */
+  autoDownload?: boolean
+  /** Supplied by the host for installed copies only. On macOS this is the full .app path. */
+  currentInstallDir?: string
 }
 
 type Raw = Record<string, unknown>

@@ -9,29 +9,48 @@ const defaults: Partial<Record<LlmProvider, string>> = {
   ollama: 'http://127.0.0.1:11434',
 }
 
-function endpoint(config: LlmConfig, format: Protocol, discovery: boolean) {
-  const base = config.baseUrl?.trim() || defaults[config.provider]
+function providerUrl(provider: LlmProvider, baseUrl?: string) {
+  const base = baseUrl?.trim() || defaults[provider]
   if (!base || !URL.canParse(base)) throw new Error('A valid model provider base URL is required')
   const url = new URL(base)
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
     throw new Error('Provider URL must use HTTP(S) and contain no credentials or fragment')
   }
+  return url
+}
+
+/** Compare the same normalized origins that fetch will use, including provider defaults. */
+export function providerOrigin(provider: LlmProvider, baseUrl?: string) {
+  return providerUrl(provider, baseUrl).origin
+}
+
+function endpoint(config: LlmConfig, format: Protocol, discovery: boolean, cursor?: string) {
+  const url = providerUrl(config.provider, config.baseUrl)
   let path = url.pathname.replace(/\/+$/, '')
   if (format === 'ollama') {
     path = path.replace(/\/(?:v1|api(?:\/(?:chat|tags))?)$/, '')
     url.pathname = `${path}/api/${discovery ? 'tags' : 'chat'}`
   } else if (format === 'gemini') {
+    path = path.replace(/\/models(?:\/[^/]+:(?:streamGenerateContent|generateContent))?$/, '') || '/v1beta'
+    if (discovery) {
+      url.pathname = path + '/models'
+      url.searchParams.delete('alt')
+      if (config.apiKey?.trim()) url.searchParams.set('key', config.apiKey.trim())
+      if (cursor) url.searchParams.set('pageToken', cursor)
+      return url
+    }
     const model = config.model.replace(/^models\//, '')
     if (!model) throw new Error('A Gemini model ID is required')
-    path = path.replace(/\/models(?:\/[^/]+:(?:streamGenerateContent|generateContent))?$/, '') || '/v1beta'
     const method = config.stream === false ? 'generateContent' : 'streamGenerateContent'
     url.pathname = `${path}/models/${encodeURIComponent(model)}:${method}`
     if (config.stream !== false) url.searchParams.set('alt', 'sse')
     else url.searchParams.delete('alt')
   } else {
-    const suffix = { chat: '/chat/completions', responses: '/responses', claude: '/messages' }[format]
+    const suffix = discovery ? '/models' : { chat: '/chat/completions', responses: '/responses', claude: '/messages' }[format]
+    path = path.replace(/\/(?:chat\/completions|responses|messages|models)$/, '').replace(/(?:\/v1){2,}$/, '/v1')
     if (!path && ['openai', 'anthropic'].includes(config.provider)) path = '/v1'
-    url.pathname = path.endsWith(suffix) ? path : path + suffix
+    url.pathname = path + suffix
+    if (cursor && format === 'claude') url.searchParams.set('after_id', cursor)
   }
   return url
 }
@@ -44,7 +63,7 @@ function requestHeaders(config: LlmConfig, format: Protocol, discovery: boolean)
       : format === 'ollama' ? 'application/x-ndjson' : 'text/event-stream')
     if (format === 'claude') headers.set('anthropic-version', '2023-06-01')
     const key = config.apiKey?.trim()
-    if (key) {
+    if (key && !(format === 'gemini' && discovery)) {
       if (format === 'claude') headers.set('x-api-key', key)
       else if (format === 'gemini') headers.set('x-goog-api-key', key)
       else headers.set('authorization', `Bearer ${key}`)
@@ -130,11 +149,11 @@ async function* events(chunks: AsyncIterable<string>, ndjson: boolean) {
 
 /** A timeout covers each period of network inactivity, including the initial connection. */
 export async function* request(
-  format: Protocol, config: LlmConfig, signal: AbortSignal, body?: object,
+  format: Protocol, config: LlmConfig, signal: AbortSignal, body?: object, cursor?: string,
 ): AsyncGenerator<JsonObject | null> {
   signal.throwIfAborted()
   const discovery = body === undefined
-  const url = endpoint(config, format, discovery)
+  const url = endpoint(config, format, discovery, cursor)
   const headers = requestHeaders(config, format, discovery)
   const controller = new AbortController()
   const combined = AbortSignal.any([controller.signal, signal])

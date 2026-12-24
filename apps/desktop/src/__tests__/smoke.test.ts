@@ -47,12 +47,14 @@ function hiddenWindow(toolCount = 38) {
     }
     doc.body.append(button)
   }
+  const save = vi.fn()
   const modus = {
     app: { info: vi.fn() }, settings: { get: vi.fn() }, mcp: { status: vi.fn() },
+    providers: { save },
     kit: { tools: async () => Array.from({ length: toolCount }) },
   }
   const renderer = createContext({
-    document: doc, window: { modus },
+    document: doc, window: { modus }, HTMLInputElement, Event,
     requestAnimationFrame: (callback: FrameRequestCallback) => queueMicrotask(() => callback(++frames)),
   })
   let pending = ''
@@ -69,7 +71,7 @@ function hiddenWindow(toolCount = 38) {
   })
   const webContents = { on: vi.fn(), executeJavaScript: (script: string) => runInContext(script, renderer), invalidate, capturePage }
   const win = { loadURL: vi.fn(), webContents } as unknown as BrowserWindow
-  return { win, root, capturePage, invalidate }
+  return { win, root, capturePage, invalidate, save }
 }
 
 it('saves the painted page and theme under every filename despite one stale readback', async () => {
@@ -109,3 +111,36 @@ it('leaves the compositor alone when screenshots are disabled', async () => {
   expect(invalidate).not.toHaveBeenCalled()
   expect(capturePage).not.toHaveBeenCalled()
 })
+
+it('captures both quick-start pages, the advanced groups and a model editor after the standard pages', async () => {
+  const { win, root, save, invalidate } = hiddenWindow()
+  const doc = root.ownerDocument
+  const main = doc.querySelector('main')!
+  function show(html: string) {
+    main.insertAdjacentHTML('beforeend', html)
+    for (const el of main.querySelectorAll('*')) {
+      el.checkVisibility = () => true
+      el.scrollIntoView = vi.fn()
+    }
+  }
+  doc.addEventListener('click', e => {
+    const target = e.target as HTMLElement
+    if (target.matches('[data-nav=workbench]')) show('<div class="home"><button class="quick"></button></div>')
+    if (target.matches('.quick')) show('<div class="quick-start"><button data-preset="cumcm"></button><input aria-label="赛题名称"><button data-wizard-next></button></div>')
+    if (target.matches('[data-wizard-next]')) show('<button data-wizard-advanced></button>')
+    if (target.matches('[data-wizard-advanced]')) {
+      show('<nav data-wizard-groups>' + '<button></button>'.repeat(8) + '</nav><div class="modal-title"><button></button></div>')
+    }
+    if (target.matches('[data-wizard-groups] button')) target.setAttribute('aria-pressed', 'true')
+    if (target.matches('[data-nav=settings]')) show('<div class="provider-card"><button class="model-expand"></button></div>')
+    if (target.matches('.model-expand')) show('<div class="provider-card"><input name="contextWindow"></div>')
+  })
+  await smokeTest(win, 'modus://app/index.html', directory, true)
+  expect(save).toHaveBeenCalledOnce()
+  expect(invalidate).toHaveBeenCalledTimes(20)
+  for (const theme of ['light', 'dark']) {
+    for (const page of ['wizard-quick', 'wizard-style', 'wizard-advanced', 'model-editor']) {
+      expect(writeFile).toHaveBeenCalledWith(join(directory, page + '-' + theme + '.png'), expect.any(Buffer))
+    }
+  }
+}, 15_000)

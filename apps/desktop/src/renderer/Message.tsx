@@ -24,7 +24,7 @@ export function Message({ message, workspaceId }: { message: AgentMessage; works
 }
 
 function Approval({ card, workspaceId }: { card: ApprovalCard; workspaceId: string }) {
-  const { t, report } = useModus()
+  const { t, l, report } = useModus()
   const [note, setNote] = useState('')
   const [option, setOption] = useState('')
   const [editing, setEditing] = useState(false)
@@ -39,8 +39,10 @@ function Approval({ card, workspaceId }: { card: ApprovalCard; workspaceId: stri
   const cardId = card.id
   const choices = card.kind === 'figure-selection' ? card.candidates : card.kind === 'human-gate' ? card.options : []
   return <section className="card stack approval">
-    <h3>{t(`approval.${card.kind}`)} · {card.title}</h3>
-    <p>{card.description}</p>
+    <h3>{t(`approval.${card.kind}`)} · {card.kind === 'intake' ? card.checklist.answers.title || t('intake.title') : card.title}</h3>
+    <p>{card.kind === 'intake'
+      ? l('请核对赛题、数据和交付要求。可以沿用推荐设置，也可以按组调整。', 'Review the problem, data and deliverables. Keep the recommendations or edit individual groups.')
+      : card.description}</p>
     {card.kind === 'execution' && <><b>{t(`approval.${card.reason}`)}</b><pre>{JSON.stringify(card.arguments, null, 2)}</pre></>}
     {card.status === 'pending' && !submitted ? <>
       <div className="grid2">{choices.map(o => <button key={o.id} aria-pressed={option === o.id}

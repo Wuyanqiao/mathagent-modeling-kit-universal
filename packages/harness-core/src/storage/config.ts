@@ -1,4 +1,5 @@
 import { parse, stringify } from 'smol-toml'
+import type { SecretChange } from '@modus/shared'
 import type { Storage } from '../plugins/storage'
 import { readOptional, writePrivate } from './private-files'
 
@@ -144,30 +145,63 @@ export class KitConfig {
   }
 }
 
-export function syncKitConfig(storage: Storage, direction: 'from-kit' | 'to-kit'): void {
-  const fromKit = direction === 'from-kit'
-  const file = fromKit ? storage.config.read() : {}
-  for (const section of sections) {
-    const id = 'kit:' + section
-    const source = fromKit ? file[section] : storage.getConfig<Settings>(id)
-    const secretKey = secretKeys[section]
-    const secret = secretKey && (fromKit ? source?.[secretKey] : storage.secrets.get(id))
-    if (!source && !secret) continue
-    const values: Settings = {}
-    for (const key of fields[section]) {
-      const value = source?.[key]
-      if (typeof value === 'boolean' || typeof value === 'string' || Number.isFinite(value)) values[key] = value
-    }
-    if (fromKit) {
-      if (secretKey) {
-        if (typeof secret === 'string' && secret.trim()) storage.secrets.set(id, secret)
-        else storage.secrets.delete(id)
-      }
-      storage.saveConfig(id, values)
-    } else {
-      if (secretKey) values[secretKey] = secret ?? ''
-      file[section] = values
-    }
+function sectionValues(section: Section, source?: Settings): Settings {
+  const values: Settings = {}
+  for (const key of fields[section]) {
+    const value = source?.[key]
+    if (typeof value === 'boolean' || typeof value === 'string' || Number.isFinite(value)) values[key] = value
   }
-  if (!fromKit) storage.config.write(file)
+  return values
+}
+
+function* kitImports(file: KitSettings) {
+  for (const section of sections) {
+    const source = file[section]
+    if (!source) continue
+    const secretKey = secretKeys[section]
+    let change: SecretChange | undefined
+    if (secretKey) {
+      const secret = source[secretKey]
+      change = typeof secret === 'string' && secret.trim() ? { action: 'set', value: secret } : { action: 'clear' }
+    }
+    yield { id: 'kit:' + section, values: sectionValues(section, source), change }
+  }
+}
+
+function exportKit(storage: Storage, secrets: Record<string, string | undefined>) {
+  const file: KitSettings = {}
+  for (const section of sections) {
+    const source = storage.getConfig<Settings>('kit:' + section)
+    const secretKey = secretKeys[section]
+    if (!source && !secrets[section]) continue
+    const values = sectionValues(section, source)
+    if (secretKey) values[secretKey] = secrets[section] ?? ''
+    file[section] = values
+  }
+  storage.config.write(file)
+}
+
+export function syncKitConfig(storage: Storage, direction: 'from-kit' | 'to-kit'): void {
+  if (direction === 'to-kit') {
+    const secrets: Record<string, string | undefined> = {}
+    for (const section of Object.keys(secretKeys)) secrets[section] = storage.secrets.get('kit:' + section)
+    return exportKit(storage, secrets)
+  }
+  for (const { id, values, change } of kitImports(storage.config.read())) {
+    if (change?.action === 'set') storage.secrets.set(id, change.value)
+    if (change?.action === 'clear') storage.secrets.delete(id)
+    storage.saveConfig(id, values)
+  }
+}
+
+export async function syncKitConfigAsync(storage: Storage, direction: 'from-kit' | 'to-kit'): Promise<void> {
+  if (direction === 'to-kit') {
+    const secrets: Record<string, string | undefined> = {}
+    for (const section of Object.keys(secretKeys)) secrets[section] = await storage.readSecret('kit:' + section)
+    return exportKit(storage, secrets)
+  }
+  for (const { id, values, change } of kitImports(storage.config.read())) {
+    if (change) await storage.changeSecret(id, change)
+    storage.saveConfig(id, values)
+  }
 }

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -41,6 +41,7 @@ let home
 const app = Object.assign(new EventEmitter(), {
   isPackaged,
   getAppPath: () => appPath,
+  getPath(name) { assert.equal(name, 'exe'); return process.execPath },
   setName() {}, setPath(name, path) { if (name === 'userData') home = path }, disableHardwareAcceleration() {},
   enableSandbox() { sandbox = true },
   whenReady: async () => {},
@@ -59,7 +60,8 @@ async function waitFor(check) {
     if (check()) return
     await delay(100)
   }
-  throw new Error('DOM condition timed out: ' + check)
+  const error = dom.window.document.querySelector('.toast, .error, [role=alert]')?.textContent
+  throw new Error('DOM condition timed out: ' + check + (error ? '\n' + error : ''))
 }
 
 async function exercise(window, contents) {
@@ -71,10 +73,13 @@ async function exercise(window, contents) {
   await waitFor(() => find('[data-ready]'))
   assert.equal((await modus.app.info()).keyring, 'local')
   assert.equal((await modus.settings.get()).updates.autoCheck, true)
+  assert.equal((await modus.settings.get()).updates.autoDownload, true)
   assert.equal((await modus.updater.state()).status, 'idle')
   assert.equal((await modus.kit.tools()).length, 38)
   assert.equal((await modus.kit.presets()).length, 23)
-  // Click through the real kit's eight groups and persist a confirmed intake.
+  // Exercise both wizard pages against a temporary project root, never ~/Documents.
+  const projects = join(home, 'competition')
+  await modus.settings.update({ defaultWorkspaceDir: projects })
   const button = label => [...document.querySelectorAll('button')].find(b => b.textContent === label)
   const enter = (name, value) => {
     const el = find('input[aria-label="' + name + '"]')
@@ -82,26 +87,33 @@ async function exercise(window, contents) {
     el.dispatchEvent(new window.Event('input', { bubbles: true }))
   }
   find('.quick').click()
-  await waitFor(() => document.querySelectorAll('.preset').length === 23)
-  const preset = [...document.querySelectorAll('.preset')].find(b => b.textContent.includes('CUMCM'))
-  ;(preset ?? find('.preset')).click()
-  await waitFor(() => document.querySelectorAll('.intake-grid nav button').length === 8)
-  enter('赛题或项目标题', 'Smoke project')
-  await delay(10)
-  enter('求解子问题范围', 'all')
-  await delay(10)
-  button('下一步').click()
-  await waitFor(() => button('pasted'))
-  button('pasted').click()
-  await delay(10)
-  find('.modal input[type=checkbox]').click()
-  await waitFor(() => button('核对开工确认单')?.disabled === false)
-  button('核对开工确认单').click()
-  await waitFor(() => button('确认并创建工作区'))
+  await waitFor(() => find('[data-preset=cumcm]'))
+  find('[data-preset=cumcm]').click()
+  enter('赛题名称', 'Smoke project')
+  await waitFor(() => find('[data-wizard-next]')?.disabled === false)
+  find('[data-wizard-next]').click()
+  await waitFor(() => find('[data-wizard-advanced]'))
+  find('[data-wizard-advanced]').click()
+  await waitFor(() => document.querySelectorAll('[data-wizard-groups] button').length === 8)
+  for (const group of document.querySelectorAll('[data-wizard-groups] button')) {
+    group.click()
+    await waitFor(() => group.getAttribute('aria-pressed') === 'true')
+    const raw = /follow_preset|single_and_multipanel|offline_gallery|auto_cns|preset_auto|workspace_data/
+    assert.doesNotMatch(find('.modal').textContent, raw)
+    for (const input of document.querySelectorAll('.intake-fields input[type=text], .intake-fields textarea')) {
+      assert.doesNotMatch(input.value, raw)
+      assert.doesNotMatch(input.placeholder, raw)
+    }
+  }
   assert.equal((await modus.workspace.list()).length, 0)
-  button('确认并创建工作区').click()
+  await waitFor(() => find('button[aria-label="立即开工"]')?.disabled === false)
+  find('button[aria-label="立即开工"]').click()
   await waitFor(() => document.querySelectorAll('.stages li').length === 6)
   assert.equal((await modus.workspace.list()).length, 1)
+  assert.equal((await modus.workspace.list())[0].path, await realpath(join(projects, 'Smoke project')))
+  assert.equal((await modus.settings.get()).executionPolicy, 'sprint')
+  assert.ok(button('去配置模型即可开工'))
+  assert.match(find('.composer textarea').value, /Smoke project/)
   assert.equal(find('.toast')?.textContent, undefined)
   find('.new-task').click()
   await waitFor(() => find('.home'))
@@ -212,7 +224,7 @@ class BrowserWindow extends EventEmitter {
 // Replace only the native Electron binding. The shipped main module dispatches
 // requests via its actual origin checks, preload methods and Cordis services.
 globalThis.native = {
-  app, BrowserWindow, ipcMain, clipboard: {}, shell: {},
+  app, BrowserWindow, ipcMain, clipboard: {}, shell: {}, Menu: null, Tray: null, Notification: null, nativeImage: null,
   dialog: {
     async showOpenDialog() {
       const path = join(home, 'competition')

@@ -36,6 +36,18 @@ def test_macos_icon():
     assert offset == len(data)
 
 
+def test_macos_tray_templates():
+    with Image.open(BRANDING / "chameleon-blue.png") as mascot:
+        silhouette = mascot.getchannel("A")
+    for size, suffix in ((16, ""), (32, "@2x")):
+        with Image.open(BRANDING / f"tray-icon-macTemplate{suffix}.png") as image:
+            assert image.format == "PNG" and image.mode == "RGBA"
+            assert image.size == (size, size)
+            assert image.getextrema() == ((0, 0), (0, 0), (0, 0), (0, 255))
+            alpha = silhouette.resize(image.size, Image.Resampling.LANCZOS)
+            assert image.getchannel("A").tobytes() == alpha.tobytes()
+
+
 def test_desktop_pngs():
     for path, size in {
         BUILD / "icon.png": (512, 512),

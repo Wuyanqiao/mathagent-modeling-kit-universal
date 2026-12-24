@@ -175,7 +175,7 @@ export interface IntakeQuestion {
   required_without_default?: boolean
   status: 'error' | 'supplied' | 'defaulted' | 'conditional' | 'missing'
   applicable?: boolean
-  choices: string[] | null
+  choices: (string | boolean)[] | null
   choice_labels?: Record<string, string>
   default: JsonValue
   value: JsonValue

@@ -1,7 +1,7 @@
 import type { IpcChannel, IpcEventChannel, IpcHandlers, ModusApi } from '@modus/shared'
 
 export const events = {
-  'app.changed': true, 'settings.changed': true, 'workspace.changed': true,
+  'app.changed': true, 'app.navigate': true, 'settings.changed': true, 'workspace.changed': true,
   'workspace.files': true, 'workspace.progress': true, 'agent.session': true, 'agent.stream': true,
   'runtime.progress': true, 'mcp.status': true, 'mcp.event': true, 'extensions.changed': true,
   'runs.changed': true, 'updater.changed': true,
@@ -18,6 +18,7 @@ export function createRendererApi(
       info: call('app.info'), window: call('app.window'), copyText: call('app.copyText'), openHelp: call('app.openHelp'),
     },
     workspace: {
+      defaultDir: call('workspace.defaultDir'),
       list: call('workspace.list'), chooseDirectory: call('workspace.chooseDirectory'), open: call('workspace.open'),
       initialize: call('workspace.initialize'), pin: call('workspace.pin'), removeRecent: call('workspace.removeRecent'),
       reveal: call('workspace.reveal'), openTerminal: call('workspace.openTerminal'), progress: call('workspace.progress'),
@@ -33,6 +34,7 @@ export function createRendererApi(
       respond: call('agent.respond'), abort: call('agent.abort'),
     },
     providers: {
+      discover: call('providers.discover'), testDraft: call('providers.testDraft'),
       list: call('providers.list'), save: call('providers.save'), remove: call('providers.remove'), test: call('providers.test'),
     },
     credentials: {

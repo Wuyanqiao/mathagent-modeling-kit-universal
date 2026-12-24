@@ -95,12 +95,9 @@ export class DesktopExtensions {
         const server = manifest.server
         if (server.transport === 'stdio') {
           await this.host.authorize('extension', [server.command, ...server.args].join(' '))
-        } else {
-          if (token?.action === 'set') storage.secrets.set(key, token.value)
-          if (token?.action === 'clear') storage.secrets.delete(key)
-        }
+        } else if (token) await storage.changeSecret(key, token)
         const config = server.transport === 'stdio'
-          ? { ...server, id } : { ...server, id, hasBearerToken: !!storage.secrets.get(key) }
+          ? { ...server, id } : { ...server, id, hasBearerToken: !!(await storage.readSecret(key)) }
         await extensions.addServer(config)
         return this.status(key)
       },

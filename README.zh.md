@@ -4,7 +4,7 @@
 
 # MODUS — Math Modeling Harness
 
-[![Release candidate](https://img.shields.io/badge/MODUS-v0.0.1rc1-0B63F6)](CHANGELOG.md)
+[![Release candidate](https://img.shields.io/badge/MODUS-v0.0.1rc2-0B63F6)](CHANGELOG.md)
 ![Desktop](https://img.shields.io/badge/Desktop-Windows%20%7C%20macOS-344566)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB)
 [![MCP](https://img.shields.io/badge/MCP-38%20tools-096C73)](packages/shared/src/kit.ts)
@@ -22,28 +22,28 @@ MODUS 是面向数学建模竞赛与科研的开源桌面智能体。在同一�
 
 ## 下载安装
 
-在 [GitHub Releases](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) 找到 **MODUS v0.0.1rc1**，下载对应平台的文件和 `SHA256SUMS.txt`。公开发布前，可在 [GitHub Actions](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/actions) 中打开 `modus-release` 分支上成功完成的 **Release Modus** 构建，下载并解压 `modus-release-bundle`。
+在 [GitHub Releases](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases) 找到 **MODUS v0.0.1rc2**，下载对应平台的文件和 `SHA256SUMS.txt`。公开发布前，可在 [GitHub Actions](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/actions) 中打开 `modus-release` 分支上成功完成的 **Release Modus** 构建，下载并解压 `modus-release-bundle`。
 
 | 平台 | 文件 | 校验通过后的操作 |
 | --- | --- | --- |
-| Windows x64 安装版 | `Modus-Setup-0.0.1-rc.1-win-x64.exe` | 运行 NSIS 安装程序。 |
-| Windows x64 便携版 | `Modus-0.0.1-rc.1-win-x64-portable.zip` | 完整解压到固定目录，打开 `Modus.exe`。 |
-| macOS · Apple 芯片 | `Modus-0.0.1-rc.1-mac-arm64.dmg` | 打开 DMG，将 `Modus.app` 拖入「应用程序」。 |
-| macOS · Intel | `Modus-0.0.1-rc.1-mac-x64.dmg` | 打开 DMG，将 `Modus.app` 拖入「应用程序」。 |
+| Windows x64 安装版 | `Modus-Setup-0.0.1-rc.2-win-x64.exe` | 运行 NSIS 安装程序。 |
+| Windows x64 便携版 | `Modus-0.0.1-rc.2-win-x64-portable.zip` | 完整解压到固定目录，打开 `Modus.exe`。 |
+| macOS · Apple 芯片 | `Modus-0.0.1-rc.2-mac-arm64.dmg` | 打开 DMG，将 `Modus.app` 拖入「应用程序」。 |
+| macOS · Intel | `Modus-0.0.1-rc.2-mac-x64.dmg` | 打开 DMG，将 `Modus.app` 拖入「应用程序」。 |
 
 **本版未经发布者签名。** Windows 版本未签名，macOS 版本仅使用临时签名（ad hoc），未经 Apple 公证。请先确认下载文件和校验清单来自本仓库的同一版本。在下载目录中运行对应命令，按实际下载的文件名替换示例。将完整 SHA-256 与 `SHA256SUMS.txt` 中的同名条目逐位比对。若不一致，请停止安装。校验值可用于验证文件完整性，无法证明发布者身份。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Modus-Setup-0.0.1-rc.1-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\Modus-Setup-0.0.1-rc.2-win-x64.exe
 ```
 
 ```sh
-shasum -a 256 Modus-0.0.1-rc.1-mac-arm64.dmg
+shasum -a 256 Modus-0.0.1-rc.2-mac-arm64.dmg
 ```
 
 Windows 可能提示发布者未知。请仅在来源可信且校验通过后继续。macOS 上，如已确认来源可信、校验通过且已将应用拖入「应用程序」，系统仍然阻止打开时，可在终端执行 `xattr -cr /Applications/Modus.app`。这条命令会递归清除该应用的扩展属性，包括隔离标记。
 
-**更新中心**位于**设置 → 软件更新**。应用默认自动检查 GitHub Releases，可关闭自动检查、手动检查或设置镜像及 HTTP 代理。查看更新说明后点击「下载更新」，待 SHA-256 校验通过，再启动 Windows 安装程序或打开 macOS 磁盘映像。如需继续使用 Windows 便携版，请手动下载新版便携 ZIP。
+**更新中心**位于**设置 → 软件更新**。应用默认在启动时及之后每六小时检查 GitHub Releases，在后台下载可用的安装包并校验 SHA-256。可关闭自动检查、手动检查或设置镜像及 HTTP 代理。请在查看更新说明后再启动 Windows 安装程序或打开 macOS 磁盘映像。如需继续使用 Windows 便携版，请手动下载新版便携 ZIP。
 
 ## 上手体验
 
@@ -128,11 +128,11 @@ HTTP 和 SSE 默认关闭，仅绑定本机回环地址。可设置 Bearer 访�
 - **本地记录。** 数据、代码和论文保存在工作区。MODUS 默认将会话和运行记录写入 `~/.modus/modus.sqlite`，将本机 MCP 事件摘要写入 `~/.modus/mcp-events.jsonl`，不上传使用情况遥测。分享导出的报告前，请检查是否包含敏感输入。
 - **凭证存储。** Electron 的 `safeStorage` 使用 Windows DPAPI 或 macOS 钥匙串保护已保存的密钥。系统加密不可用时，设置页会提示，应用改用本机密钥文件加密。请妥善保护整个 `~/.modus/` 目录。生图 `[image]`、视觉质检 `[vision]`、外部审稿 `[reviewer]` 和文献增强 `[scholar]` 四项凭证均可留空。主动同步到 `~/.mathagent/config.toml` 时，对应密钥会以明文写入。
 - **联网范围。** 远程模型、CLI Agent、文献检索和外部服务可能将提示词、附件或查询发给服务商，并产生费用。离线工作时，请提前准备好依赖与模型，关闭自动更新检查，使用本地工具或本机 Ollama。
-- **执行审批。** 内置 Agent 默认使用**平衡模式**，自动处理工作区内的常规任务，关键决策和付费工具需确认。**严格逐步确认模式**会额外询问脚本执行和文件写入。**竞赛全自动冲刺模式**在开工确认后连续执行。外部客户端的权限需单独设置。
+- **执行审批。** 内置 Agent 默认使用**平衡模式**，自动处理工作区内的常规任务，关键决策和付费工具需确认。**严格逐步确认模式**会额外询问脚本执行和文件写入。**全自动模式**在开工确认后连续执行，自主完成模型决策、图表选稿、编译和质检。已配置的外部工具可能产生费用，调用前不再逐次确认。外部客户端的权限需单独设置。
 
 ## MathAgent Modeling Kit
 
-[独立套件](packages/mathagent-kit/) 无需 Electron，可在 Windows、macOS 和 Linux 使用。从同一[发行页](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases)下载 `mathagent-modeling-kit-universal-v0.0.1rc1.zip` 和配套的 `.sha256` 文件。校验完成后解压到单独的新文件夹。压缩包沿用 MODUS 的发布标签，包内 Python 套件独立显示自身版本 `2.0.1rc1`。
+[独立套件](packages/mathagent-kit/) 无需 Electron，可在 Windows、macOS 和 Linux 使用。从同一[发行页](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/releases)下载 `mathagent-modeling-kit-universal-v0.0.1rc2.zip` 和配套的 `.sha256` 文件。校验完成后解压到单独的新文件夹。压缩包沿用 MODUS 的发布标签，包内 Python 套件独立显示自身版本 `2.0.1rc1`。
 
 激活 Python 3.11 及以上版本的环境后，在包含 `requirements.txt` 的目录中运行以下命令检查套件。
 
@@ -188,6 +188,6 @@ python packages/mathagent-kit/bin/mma_entry.py capabilities --check
 | `pnpm build:companion` | 独立套件 ZIP 和 SHA-256 校验文件 |
 | `pnpm build:manifest` | 将四个桌面端文件和独立套件 ZIP 集中到 `dist/release/` 后，生成 `latest.json` 和 `SHA256SUMS.txt` |
 
-推送到 `modus-release` 分支或手动触发[发布工作流](.github/workflows/release-modus.yml)时，构建产物会上传至 GitHub Actions。推送匹配的 `v0.0.1rc1` 标签还会发布 GitHub 预发行版。npm 和 electron-builder 使用 `0.0.1-rc.1`。详见[构建说明](scripts/README.md)和[更新日志](CHANGELOG.md)。
+推送到 `modus-release` 分支或手动触发[发布工作流](.github/workflows/release-modus.yml)时，构建产物会上传至 GitHub Actions。推送匹配的 `v0.0.1rc2` 标签还会发布 GitHub 预发行版。npm 和 electron-builder 使用 `0.0.1-rc.2`。详见[构建说明](scripts/README.md)和[更新日志](CHANGELOG.md)。
 
 [MIT 许可证](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [反馈问题](https://github.com/Wuyanqiao/mathagent-modeling-kit-universal/issues)

@@ -203,9 +203,9 @@ export class Extensions {
     const key = 'mcp:' + id
     const server = this.storage.getConfig<ServerConfig>(key)
     if (server?.transport === 'stdio') {
-      for (const k of server.envKeys ?? []) this.storage.secrets.delete(key + ':' + k)
+      for (const k of server.envKeys ?? []) await this.storage.changeSecret(key + ':' + k, { action: 'clear' })
     }
-    this.storage.secrets.delete(key)
+    await this.storage.changeSecret(key, { action: 'clear' })
     this.storage.deleteConfig(key)
     this.errors.delete(id)
     this.changed()

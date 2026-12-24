@@ -50,8 +50,11 @@ export interface AppSettings {
   theme: Theme
   executionPolicy: ExecutionPolicy
   defaultModel?: ModelTarget
+  closeToTray: boolean
+  launchAtLogin: boolean
+  defaultWorkspaceDir?: string
   python: PythonConfig
-  updates: { autoCheck: boolean; mirrorUrl?: string; proxyUrl?: string }
+  updates: { autoCheck: boolean; autoDownload: boolean; mirrorUrl?: string; proxyUrl?: string }
 }
 
 export const MCP_HTTP_HOST = '127.0.0.1'

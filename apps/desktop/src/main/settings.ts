@@ -1,22 +1,31 @@
+import { isAbsolute } from 'node:path'
 import {
   CREDENTIAL_KINDS, DEFAULT_EXECUTION_POLICY, DEFAULT_LOCALE, EXECUTION_POLICIES, LLM_PROVIDERS, LOCALES,
+  normalizeProviderConfig,
   type AppSettings, type CredentialConfig, type CredentialKind, type CredentialStatus, type IpcHandlers,
-  type ModelTarget, type ProviderConfig, type ProviderStatus, type SecretChange,
+  type ModelTarget, type ProviderConfig, type ProviderStatus, type SecretChange, type ThinkingSelection,
 } from '@modus/shared'
-import { mirrorUrl, type HarnessContext } from '@modus/harness-core'
+import { maskApiKey, mirrorUrl, providerOrigin, type HarnessContext } from '@modus/harness-core'
 import type { DesktopHost } from './host'
 
 const defaults: Omit<AppSettings, 'python'> = {
-  locale: DEFAULT_LOCALE, theme: 'light', executionPolicy: DEFAULT_EXECUTION_POLICY, updates: { autoCheck: true },
+  locale: DEFAULT_LOCALE, theme: 'light', executionPolicy: DEFAULT_EXECUTION_POLICY,
+  closeToTray: true, launchAtLogin: false, updates: { autoCheck: true, autoDownload: true },
 }
 
 export function settings(ctx: HarnessContext): AppSettings {
-  return { ...defaults, ...ctx.storage.getConfig<AppSettings>('settings'), python: ctx.python.config }
+  const saved = ctx.storage.getConfig<AppSettings>('settings')
+  return { ...defaults, ...saved, updates: { ...defaults.updates, ...saved?.updates }, python: ctx.python.config }
+}
+
+export function checkThinking(thinking?: ThinkingSelection) {
+  if (thinking !== undefined && (typeof thinking?.enabled !== 'boolean' ||
+      thinking.level !== undefined && typeof thinking.level !== 'string')) throw new Error('Invalid thinking selection')
 }
 
 export function checkModel(model: ModelTarget) {
   if (model.kind === 'cli' && ['codex', 'claude-code', 'dsh'].includes(model.agent)) return
-  if (model.kind === 'llm' && model.providerId?.trim() && model.model?.trim()) return
+  if (model.kind === 'llm' && model.providerId?.trim() && model.model?.trim()) return checkThinking(model.thinking)
   throw new Error('Invalid model selection')
 }
 
@@ -61,10 +70,10 @@ export function settingsHandlers(ctx: HarnessContext, host: DesktopHost):
     return state
   }
 
-  function configureUpdates({ mirrorUrl, proxyUrl }: AppSettings['updates']) {
+  function configureUpdates({ mirrorUrl, proxyUrl, autoDownload }: AppSettings['updates']) {
     checkUrl(mirrorUrl)
     checkUrl(proxyUrl)
-    updater.configure({ ...ctx.options.updater, ...(mirrorUrl && { mirrorUrl }), ...(proxyUrl && { proxyUrl }) })
+    updater.configure({ ...ctx.options.updater, autoDownload, ...(mirrorUrl && { mirrorUrl }), ...(proxyUrl && { proxyUrl }) })
   }
 
   const initial = settings(ctx)
@@ -75,13 +84,16 @@ export function settingsHandlers(ctx: HarnessContext, host: DesktopHost):
     const old = settings(ctx)
     const { python: next, ...value } = { ...old, ...patch }
     if (!LOCALES.includes(value.locale) || !EXECUTION_POLICIES.includes(value.executionPolicy) ||
-        !['light', 'dark', 'system'].includes(value.theme) || typeof value.updates.autoCheck !== 'boolean') {
+        !['light', 'dark', 'system'].includes(value.theme) ||
+        [value.closeToTray, value.launchAtLogin, value.updates.autoCheck, value.updates.autoDownload].some(v => typeof v !== 'boolean') ||
+        (value.defaultWorkspaceDir !== undefined && !isAbsolute(value.defaultWorkspaceDir))) {
       throw new Error('Invalid settings')
     }
     if (value.defaultModel) checkModel(value.defaultModel)
     mirrorUrl(next)
     if (next.source === 'custom' && !next.executable?.trim()) throw new Error('Python executable required')
-    if (old.updates.mirrorUrl !== value.updates.mirrorUrl || old.updates.proxyUrl !== value.updates.proxyUrl) {
+    if (old.updates.mirrorUrl !== value.updates.mirrorUrl || old.updates.proxyUrl !== value.updates.proxyUrl ||
+        old.updates.autoDownload !== value.updates.autoDownload) {
       configureUpdates(value.updates)
     }
     if (patch.python) storage.saveConfig('python', next)
@@ -101,19 +113,19 @@ export function settingsHandlers(ctx: HarnessContext, host: DesktopHost):
     }
   }
 
-  async function provider(config: ProviderConfig): Promise<ProviderStatus> {
+  async function provider(input: ProviderConfig): Promise<ProviderStatus> {
+    const config = normalizeProviderConfig(input)
     const capabilities: ProviderStatus['capabilities'] = ['streaming', 'reasoning', 'tools']
-    if (config.provider !== 'deepseek') capabilities.push('images')
-    if (['anthropic', 'anthropic-compatible', 'gemini'].includes(config.provider) || config.openaiApi === 'responses') {
-      capabilities.push('pdf')
-    }
-    return { ...config, hasApiKey: !!await storage.readSecret('provider:' + config.id), capabilities }
+    if (config.modelProfiles.some(p => p.inputTypes.includes('image'))) capabilities.push('images')
+    if (config.modelProfiles.some(p => p.inputTypes.includes('pdf'))) capabilities.push('pdf')
+    const apiKeyPreview = maskApiKey(await storage.readSecret('provider:' + config.id))
+    return { ...config, hasApiKey: !!apiKeyPreview, ...(apiKeyPreview && { apiKeyPreview }), capabilities }
   }
 
-  function credential(kind: CredentialKind): CredentialStatus {
+  async function credential(kind: CredentialKind): Promise<CredentialStatus> {
     const id = 'kit:' + kind
     const data = storage.getConfig<Record<string, unknown>>(id) ?? {}
-    const common = { enabled: data.enabled === true, hasApiKey: !!storage.secrets.get(id) }
+    const common = { enabled: data.enabled === true, hasApiKey: !!(await storage.readSecret(id)) }
     const baseUrl = String(data.base_url ?? '')
     const model = String(data.model ?? '')
     switch (kind) {
@@ -137,21 +149,29 @@ export function settingsHandlers(ctx: HarnessContext, host: DesktopHost):
     'settings.update': async patch => update(patch),
 
     'providers.list': () => Promise.all(Object.values(storage.listConfigs<ProviderConfig>('provider:')).map(provider)),
+    'providers.discover': input => ctx.providers.discover(input),
+    'providers.testDraft': input => ctx.providers.testDraft(input),
     'providers.save': async (input, key) => {
       const { id, name, provider: kind, baseUrl, models, openaiApi, enabled } = input
       if (!id?.trim() || !name?.trim() || !LLM_PROVIDERS.includes(kind) || typeof enabled !== 'boolean' ||
-          !Array.isArray(models) || !models.length || !models.every(m => typeof m === 'string' && m.trim())) {
+          !Array.isArray(models) || !models.every(m => typeof m === 'string' && m.trim()) ||
+          (openaiApi !== undefined && !['responses', 'chat-completions'].includes(openaiApi))) {
         throw new Error('Invalid model provider')
       }
       checkUrl(baseUrl)
       checkKey(key)
-      const config = { id, name, provider: kind, baseUrl, models, enabled, ...(openaiApi && { openaiApi }) }
-      storage.saveProvider(config, key)
+      const previous = storage.getConfig<ProviderConfig>('provider:' + id)
+      if (!key && previous &&
+          (kind !== previous.provider || providerOrigin(kind, baseUrl) !== providerOrigin(previous.provider, previous.baseUrl)) &&
+          await storage.readSecret('provider:' + id)) {
+        throw new Error('Re-enter or clear the API key when changing the provider or server')
+      }
+      const config = await storage.saveProviderAsync(input, key)
       clearDefault(id, config)
       return provider(config)
     },
     'providers.remove': async id => {
-      storage.secrets.delete('provider:' + id)
+      await storage.changeSecret('provider:' + id, { action: 'clear' })
       storage.deleteConfig('provider:' + id)
       clearDefault(id)
     },
@@ -161,21 +181,20 @@ export function settingsHandlers(ctx: HarnessContext, host: DesktopHost):
       return ctx.providers.testConnection({ ...config, model, apiKey: await storage.readSecret('provider:' + id) })
     },
 
-    'credentials.list': async () => CREDENTIAL_KINDS.map(credential),
+    'credentials.list': () => Promise.all(CREDENTIAL_KINDS.map(credential)),
     'credentials.save': async (config, key) => {
       if (!CREDENTIAL_KINDS.includes(config.kind)) throw new Error('Invalid credential kind')
       checkUrl(config.baseUrl)
       checkKey(key)
       const id = 'kit:' + config.kind
+      if (key) await storage.changeSecret(id, key)
       storage.saveConfig(id, credentialFields(config))
-      if (key?.action === 'set') storage.secrets.set(id, key.value)
-      if (key?.action === 'clear') storage.secrets.delete(id)
       return credential(config.kind)
     },
     'credentials.sync': async direction => {
       if (direction !== 'from-kit' && direction !== 'to-kit') throw new Error('Invalid sync direction')
-      storage.syncConfig(direction)
-      return CREDENTIAL_KINDS.map(credential)
+      await storage.syncConfigAsync(direction)
+      return Promise.all(CREDENTIAL_KINDS.map(credential))
     },
 
     'runtime.doctor': () => python.doctor(),
@@ -187,6 +206,14 @@ export function settingsHandlers(ctx: HarnessContext, host: DesktopHost):
     'updater.check': () => updater.check(),
     'updater.download': async () => { await updater.download() },
     'updater.cancel': () => updater.abort(),
-    'updater.install': async () => host.install(await updater.install()),
+    'updater.install': async () => {
+      const action = await updater.install()
+      try {
+        if (await host.install(action) === 'manual') updater.resumeAfterHandoff()
+      } catch (error) {
+        updater.resumeAfterHandoff()
+        throw error
+      }
+    },
   }
 }
